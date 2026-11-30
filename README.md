@@ -136,14 +136,14 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 | `numpy` | required | BSD-3-Clause | Copyright (c) 2005-2025, NumPy Developers | https://github.com/numpy/numpy |
 | `scipy` | required | BSD-3-Clause | Copyright © 2001, 2002 Enthought, Inc. / Copyright © 2003-2019 SciPy Developers | https://github.com/scipy/scipy |
 | `matplotlib` | required | Matplotlib License (PSF-based) | Copyright (c) 2012- Matplotlib Development Team | https://github.com/matplotlib/matplotlib |
-| `opencv-python-headless` | required | MIT (opencv-python scripts), Apache-2.0 (OpenCV), LGPL-2.1 (bundled FFmpeg), see [LICENSE-3RD-PARTY.txt](https://github.com/opencv/opencv-python/blob/master/LICENSE-3RD-PARTY.txt) | ? | https://github.com/opencv/opencv-python |
+| `opencv-python-headless` | required | MIT (opencv-python scripts), Apache-2.0 (OpenCV), LGPL-2.1 (bundled FFmpeg), see [LICENSE-3RD-PARTY.txt](https://github.com/opencv/opencv-python/blob/master/LICENSE-3RD-PARTY.txt) | OpenCV: Copyright (C) 2000-2025 Intel Corporation, OpenCV Foundation and other contributors, see [LICENSE](https://github.com/opencv/opencv/blob/master/LICENSE) | https://github.com/opencv/opencv-python |
 | `pysolve-gn` | required | GPL-3.0-or-later | Copyright (C) 2026 Artezaru | https://github.com/Artezaru/pysolve-gn |
 | `py3dframe` | optional (`frames`) | Apache-2.0 | Copyright 2025 Artezaru | https://github.com/Artezaru/py3dframe |
 | `pyzernike-polynomials` | optional (`zernike`) | Apache-2.0 | Copyright 2025 Artezaru | https://github.com/Artezaru/pyzernike |
 | `meshio` | optional (`meshio`) | MIT | Copyright (c) 2015-2021 Nico Schlömer et al. | https://github.com/nschloe/meshio |
 | `vtk` | optional (`vtk`) | BSD-3-Clause | See [Copyright.txt](https://gitlab.kitware.com/vtk/vtk/-/raw/master/Copyright.txt) | https://vtk.org/ |
 | `pyvista` | optional (`pyvista`) | MIT | Copyright (c) 2017-2026 The PyVista Developers | https://github.com/pyvista/pyvista |
-| `open3d` | optional (`open3d`) | MIT | ? | https://github.com/isl-org/Open3D |
+| `open3d` | optional (`open3d`) | MIT | Copyright (c) 2018-2026 www.open3d.org | https://github.com/isl-org/Open3D |
 | `h5py` | optional (`hdf5`) | BSD-3-Clause | Copyright (c) 2008 Andrew Collette and contributors | https://github.com/h5py/h5py |
 
 ### Citations
