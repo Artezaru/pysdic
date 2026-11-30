@@ -148,8 +148,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 
 ### Citations
 
-The ray casting on 3D meshes uses [Open3D](https://github.com/isl-org/Open3D). If you use this feature in an
-academic project, please cite:
+The ray casting on 3D meshes uses [Open3D](https://github.com/isl-org/Open3D). 
 
 ```bibtex
 @article{Zhou2018,
@@ -159,7 +158,3 @@ academic project, please cite:
     year      = {2018},
 }
 ```
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program.  If not, see <https://www.gnu.org/licenses/>.
