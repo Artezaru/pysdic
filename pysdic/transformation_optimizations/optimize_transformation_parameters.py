@@ -44,11 +44,30 @@ from .._validation import (
 # Internal helpers
 # ======================================================================
 def _split_parameters(
-    seq_transformations: Sequence[Transformation], parameters: numpy.ndarray
+    seq_transformations: Sequence[Transformation],
+    parameters: numpy.ndarray,
+    seq_parameters: Optional[Sequence[Optional[ArrayLike]]] = None,
+    seq_optimize: Optional[Sequence[bool]] = None,
 ) -> List[numpy.ndarray]:
-    # Split the global parameter vector into the parameters of each transformation
-    stops = numpy.cumsum([t.n_parameters for t in seq_transformations])
-    return [p.copy() for p in numpy.split(parameters, stops[:-1])]
+    # Split the global parameter vector into the parameters of each transformation.
+    # The fixed transformations (seq_optimize False) are not in the vector: their parameters
+    # are copied from seq_parameters (or from the transformation if None).
+    n_transformations = len(seq_transformations)
+    if seq_parameters is None:
+        seq_parameters = [None] * n_transformations
+    if seq_optimize is None:
+        seq_optimize = [True] * n_transformations
+    split, start = [], 0
+    for t, p, optimize in zip(seq_transformations, seq_parameters, seq_optimize):
+        if optimize:
+            split.append(parameters[start : start + t.n_parameters].copy())
+            start += t.n_parameters
+        else:
+            if p is not None:
+                t = t.copy()  # The given transformation is not modified
+                t.set_parameters(p)
+            split.append(numpy.asarray(t.parameters, dtype=float).ravel().copy())
+    return split
 
 
 def _build_operators(
@@ -59,6 +78,7 @@ def _build_operators(
     seq_parameters: Optional[Sequence[Optional[ArrayLike]]] = None,
     *,
     seq_kwargs: Optional[Sequence[Optional[Dict[str, Any]]]] = None,
+    seq_optimize: Optional[Sequence[bool]] = None,
     mode: str = "rJ",
     filter_nans: bool = False,
     sparse: bool = False,
@@ -80,12 +100,17 @@ def _build_operators(
     A transformation can be used in several chains (for example the same intrinsic transformation
     for several views): its parameters are shared by these chains.
 
-    The optimized vector :math:`\vec{p}` is the concatenation of the parameters of **all** the
-    transformations, in the order of ``seq_transformations``:
+    The optimized vector :math:`\vec{p}` is the concatenation of the parameters of the **optimized**
+    transformations (all of them by default, see ``seq_optimize``), in the order of ``seq_transformations``.
+    For example with ``seq_optimize=[True, False, True]``:
 
     .. math::
 
-        \vec{p} = \begin{bmatrix} \vec{p}_0 & \vec{p}_1 & \dots & \vec{p}_{N_T - 1} \end{bmatrix}
+        \vec{p} = \begin{bmatrix} \vec{p}_0 & \vec{p}_2 \end{bmatrix}
+
+    The fixed transformations keep their initial parameters: their Jacobians are not computed
+    (``bypass_dp`` of :class:`pysdic.ComposedTransformation`) and only the columns of the optimized
+    transformations are kept.
 
     For each chain :math:`C_c`, with input points :math:`X_c` and output points :math:`Y_c`, the residuals
     and their Jacobian with respect to the parameters of the chain are:
@@ -96,7 +121,7 @@ def _build_operators(
         \qquad
         J_c(\vec{p}) = \frac{\partial C_c(X_c; \vec{p})}{\partial \vec{p}}
 
-    The problem solved is :math:`\min_{\vec{p}} \frac{1}{2} \sum_c \|\vec{r}_c(\vec{p})\|^2`.
+    The problem solved is :math:`\min_{\vec{p}} \frac{1}{2} \sum_c \|\vec{r}_c(\vec{p})\|^2` (with the linear loss).
     Two modes are available to give it to ``pysolvegn``:
 
     - ``"rJ"``: the residuals of all the chains are stacked in a single vector
@@ -129,9 +154,10 @@ def _build_operators(
     Parameters
     ----------
     seq_transformations : Sequence[Transformation]
-        The transformations :math:`(T_0, T_1, ..., T_{N_T-1})` whose parameters are optimized.
-        Each transformation must appear only once, must not be locked and must support
-        ``apply`` with ``dp`` (and ``dx`` if it is not the first of a chain).
+        The transformations :math:`(T_0, T_1, ..., T_{N_T-1})` of the chains.
+        Each transformation must appear only once and must support ``apply`` with ``dp``
+        (and ``dx`` if it is not the first of a chain). The optimized transformations must
+        not be locked.
 
     seq_chains : Sequence[Sequence[Integral]]
         The chains :math:`(C_0, C_1, ..., C_{N_C-1})`, each chain being a non-empty sequence of
@@ -154,12 +180,18 @@ def _build_operators(
         (or None) per transformation of ``seq_transformations``. They are the same for all the chains
         using the transformation.
 
+    seq_optimize : Optional[Sequence[bool]], optional (default: ``None``)
+        One boolean per transformation of ``seq_transformations``: ``True`` if its parameters are
+        optimized, ``False`` if they are fixed to their initial values. ``None`` means all the
+        transformations are optimized. Each chain must contain at least one optimized transformation.
+
     mode : str, optional (default: ``"rJ"``)
         The mode of the operators, ``"rJ"`` or ``"gH"``.
 
     filter_nans : bool, optional (default: ``False``)
         If True, the equations with non-finite residuals or Jacobians (for example points outside
         the domain of a transformation) are set to zero, and a ``RuntimeWarning`` is emitted.
+        If False, the non-finite values are given to the solver without check or warning.
 
     sparse : bool, optional (default: ``False``)
         If True, the Jacobian (mode ``"rJ"``) or the Hessian (mode ``"gH"``) is returned as a
@@ -189,7 +221,7 @@ def _build_operators(
         mode ``"rJ"`` (the cost is computed by ``pysolvegn`` from the residuals and the loss).
 
     numpy.ndarray
-        The initial parameters :math:`\vec{p}` with shape :math:`(N_p,)`.
+        The initial parameters :math:`\vec{p}` of the optimized transformations with shape :math:`(N_p,)`.
 
     """
     # ------------- options -------------
@@ -207,22 +239,39 @@ def _build_operators(
         )
     if len(seq_transformations) == 0:
         raise ValueError("Input 'seq_transformations' must contain at least one Transformation.")
+    n_transformations = len(seq_transformations)
+
+    # ------------- optimized transformations -------------
+    if seq_optimize is None:
+        seq_optimize = [True] * n_transformations
+    if not isinstance(seq_optimize, (Sequence, numpy.ndarray)):
+        raise TypeError(
+            f"Input 'seq_optimize' must be a sequence of booleans (or None). Got type {type(seq_optimize)}."
+        )
+    if len(seq_optimize) != n_transformations:
+        raise ValueError(
+            f"Input 'seq_optimize' must contain one boolean per transformation ({n_transformations}). "
+            f"Got {len(seq_optimize)}."
+        )
+    seq_optimize = [_validate_bool(o, f"seq_optimize[{k}]") for k, o in enumerate(seq_optimize)]
+    if not any(seq_optimize):
+        raise ValueError("Input 'seq_optimize' must contain at least one True (one optimized transformation).")
+
     for k, t in enumerate(seq_transformations):
         if not isinstance(t, Transformation):
             raise TypeError(
                 f"Input 'seq_transformations[{k}]' must be a Transformation. Got type {type(t)}."
             )
-        if t.is_locked:
+        if seq_optimize[k] and t.is_locked:
             raise ValueError(
                 f"The parameters of seq_transformations[{k}] ({t.__class__.__name__}) are locked. "
-                f"Remove it from the optimized transformations or use a ReparametrizedTransformation."
+                f"Fix it with seq_optimize[{k}]=False or use a ReparametrizedTransformation."
             )
     if len({id(t) for t in seq_transformations}) != len(seq_transformations):
         raise ValueError(
             "Each transformation must appear only once in seq_transformations. "
             "Use the same index in several chains to share a transformation."
         )
-    n_transformations = len(seq_transformations)
 
     # ------------- initial parameters -------------
     if seq_parameters is None:
@@ -246,15 +295,16 @@ def _build_operators(
                 f"and no initial parameters are given in seq_parameters."
             )
     initial_parameters = numpy.concatenate(
-        [numpy.asarray(t.parameters, dtype=float).ravel() for t in transformations]
+        [numpy.asarray(t.parameters, dtype=float).ravel() for t, o in zip(transformations, seq_optimize) if o]
     )
 
+    # The fixed transformations have no columns in the global vector (n_p counted as 0)
     parameter_starts = numpy.concatenate(
-        [[0], numpy.cumsum([t.n_parameters for t in transformations])]
+        [[0], numpy.cumsum([t.n_parameters if o else 0 for t, o in zip(transformations, seq_optimize)])]
     ).astype(int)
     n_total_parameters = int(parameter_starts[-1])
     if n_total_parameters == 0:
-        raise ValueError("The transformations have no parameters to optimize.")
+        raise ValueError("The optimized transformations have no parameters to optimize.")
 
     # ------------- chains -------------
     if not isinstance(seq_chains, Sequence):
@@ -271,6 +321,11 @@ def _build_operators(
             raise ValueError(f"Input 'seq_chains[{c}]' must not be empty.")
         if len(set(chain)) != len(chain):
             raise ValueError(f"Input 'seq_chains[{c}]' must not contain duplicate indices. Got {chain}.")
+        if not any(seq_optimize[k] for k in chain):
+            raise ValueError(
+                f"Input 'seq_chains[{c}]' must contain at least one optimized transformation "
+                f"(see seq_optimize). Got {chain}."
+            )
     n_chains = len(seq_chains)
 
     compositions = [ComposedTransformation([transformations[k] for k in chain]) for chain in seq_chains]
@@ -316,7 +371,16 @@ def _build_operators(
             [numpy.arange(parameter_starts[k], parameter_starts[k + 1]) for k in chain]
         ).astype(int)
         for chain in seq_chains
-    ]  # Columns of the global vector for the parameters of each chain
+    ]  # Columns of the global vector for the parameters of each chain (optimized transformations only)
+    chain_bypass_dp = [[not seq_optimize[k] for k in chain] for chain in seq_chains]  # Fixed: dp not computed
+    chain_local_columns = []  # Columns of the optimized transformations in the Jacobian dp of each composition
+    for chain in seq_chains:
+        local_starts = numpy.concatenate([[0], numpy.cumsum([transformations[k].n_parameters for k in chain])])
+        chain_local_columns.append(
+            numpy.concatenate(
+                [numpy.arange(local_starts[i], local_starts[i + 1]) for i, k in enumerate(chain) if seq_optimize[k]]
+            ).astype(int)
+        )
     n_equations = [x.shape[0] * c.output_dim for x, c in zip(inputs, compositions)]
     equation_starts = numpy.concatenate([[0], numpy.cumsum(n_equations)]).astype(int)
     n_total_equations = int(equation_starts[-1])
@@ -330,9 +394,12 @@ def _build_operators(
 
     def chain_operators(c: int, derivatives: bool) -> Tuple[numpy.ndarray, Optional[numpy.ndarray], int]:
         # Residuals (n_eq_c,) and Jacobian (n_eq_c, n_p_c) (None if not derivatives) of the chain c
-        result = compositions[c].apply(inputs[c], dp=derivatives, kwargs=chain_kwargs[c])
+        result = compositions[c].apply(
+            inputs[c], dp=derivatives, kwargs=chain_kwargs[c], bypass_dp=chain_bypass_dp[c]
+        )
         residuals = (result.x - outputs[c]).ravel()
-        jacobian = result.jacobian_dp.reshape(n_equations[c], -1) if derivatives else None
+        # The columns of the fixed transformations are NaN (bypassed): only the optimized ones are kept
+        jacobian = result.jacobian_dp.reshape(n_equations[c], -1)[:, chain_local_columns[c]] if derivatives else None
         n_bad = 0
         if filter_nans:
             bad_rows = ~numpy.isfinite(residuals)
@@ -352,7 +419,8 @@ def _build_operators(
         derivatives = need_J or need_g or need_H
 
         for k, t in enumerate(transformations):
-            t.set_parameters(parameters[parameter_starts[k] : parameter_starts[k + 1]])
+            if seq_optimize[k]:
+                t.set_parameters(parameters[parameter_starts[k] : parameter_starts[k + 1]])
 
         residuals = numpy.empty(n_total_equations, dtype=float) if need_r else None
         jacobian = numpy.zeros((n_total_equations, n_total_parameters)) if need_J and not sparse else None
@@ -460,6 +528,7 @@ def build_chains_transformation_term(
     seq_parameters: Optional[Sequence[Optional[ArrayLike]]] = None,
     *,
     seq_kwargs: Optional[Sequence[Optional[Dict[str, Any]]]] = None,
+    seq_optimize: Optional[Sequence[bool]] = None,
     mode: str = "rJ",
     weight: Real = 1.0,
     loss: Optional[Union[str, Callable]] = None,
@@ -477,10 +546,13 @@ def build_chains_transformation_term(
 
     .. math::
 
-        \min_{\vec{p}} \frac{1}{2} \sum_c \sum_j \rho\left( \| C_c(X_{c,j}; \vec{p}) - Y_{c,j} \|^2 \right)
+        \min_{\vec{p}} \frac{1}{2} \sum_c \sum_j \sum_d \rho\left( \left( C_c(X_{c,j}; \vec{p}) - Y_{c,j} \right)_d^2 \right)
 
-    where :math:`\vec{p}` is the concatenation of the parameters of all the transformations,
-    in the order of ``seq_transformations``, and :math:`\rho` is the loss function.
+    where :math:`\vec{p}` is the concatenation of the parameters of the optimized transformations
+    (all of them by default, see ``seq_optimize``), in the order of ``seq_transformations``, and :math:`\rho`
+    is the loss function. As in ``pysolvegn``, :math:`\rho` is applied to each **scalar** residual: the
+    components :math:`d` of a point (for example :math:`u` and :math:`v` in pixels) are treated separately,
+    not through the norm of the point.
 
     All the chains are gathered in a **single term** with the same loss and weight. To give different
     losses or weights to some chains, call this function once per group of chains **with the same**
@@ -497,8 +569,8 @@ def build_chains_transformation_term(
     .. note::
 
         The term works on copies of the transformations: the given transformations are never modified.
-        To optimize only some parameters of a transformation, give a :class:`pysdic.ReparametrizedTransformation`
-        or use the ``parametrization`` argument of ``pysolvegn.solve``.
+        To fix whole transformations, use ``seq_optimize``. To optimize only some parameters of a transformation,
+        give a :class:`pysdic.ReparametrizedTransformation` or use the ``parametrization`` argument of ``pysolvegn.solve``.
 
     .. seealso::
 
@@ -509,8 +581,9 @@ def build_chains_transformation_term(
     Parameters
     ----------
     seq_transformations : Sequence[Transformation]
-        The transformations :math:`(T_0, T_1, ..., T_{N_T-1})` whose parameters are optimized.
-        Each transformation must appear only once and must not be locked.
+        The transformations :math:`(T_0, T_1, ..., T_{N_T-1})` of the chains.
+        Each transformation must appear only once. The optimized transformations must not be locked
+        (a fixed transformation can be locked).
 
     seq_chains : Sequence[Sequence[Integral]]
         The chains, each chain being a non-empty sequence of indices of ``seq_transformations``
@@ -525,17 +598,25 @@ def build_chains_transformation_term(
 
     seq_parameters : Optional[Sequence[Optional[ArrayLike]]], optional (default: ``None``)
         The initial parameters of each transformation. ``None`` means the current parameters.
+        The parameters of the fixed transformations (see ``seq_optimize``) are set to these values.
 
     seq_kwargs : Optional[Sequence[Optional[Dict[str, Any]]]], optional (default: ``None``)
         Additional keyword arguments passed to the ``apply`` method of each transformation: one dictionary
         (or None) per transformation of ``seq_transformations``. They are the same for all the chains
         using the transformation.
 
+    seq_optimize : Optional[Sequence[bool]], optional (default: ``None``)
+        One boolean per transformation of ``seq_transformations``: ``True`` if its parameters are
+        optimized, ``False`` if they are fixed to their initial values (``seq_parameters`` or current
+        parameters). ``None`` means all the transformations are optimized. Each chain must contain at
+        least one optimized transformation, otherwise its residuals do not depend on :math:`\vec{p}`.
+
     mode : str, optional (default: ``"rJ"``)
         The mode of the term, ``"rJ"`` or ``"gH"``.
 
     weight : Real, optional (default: ``1.0``)
-        The weight of the term.
+        The weight of the term. It must be strictly positive (``pysolvegn.Term`` refuses
+        zero or negative weights).
 
     loss : Optional[Union[str, Callable]], optional (default: ``None``)
         The loss function of the term (see ``pysolvegn.Term``), only for the mode ``"rJ"``.
@@ -547,7 +628,9 @@ def build_chains_transformation_term(
         Only for the mode ``"rJ"``, no effect on the ``"linear"`` loss.
 
     filter_nans : bool, optional (default: ``False``)
-        If True, the equations with non-finite residuals or Jacobians are set to zero.
+        If True, the equations with non-finite residuals or Jacobians are set to zero, and a
+        ``RuntimeWarning`` is emitted. If False, NaN or infinite values (for example points outside
+        the domain of a transformation) reach the solver without check or warning.
 
     sparse : bool, optional (default: ``False``)
         If True, the Jacobian (``"rJ"``) or the Hessian (``"gH"``) is a ``scipy.sparse.csr_matrix``.
@@ -577,7 +660,9 @@ def build_chains_transformation_term(
         The term to give to ``pysolvegn.solve``.
 
     numpy.ndarray
-        The initial parameters :math:`\vec{p}` with shape :math:`(N_p,)`, to use as ``p0``.
+        The initial parameters :math:`\vec{p}` with shape :math:`(N_p,)`, to use as ``p0``. It contains
+        only the parameters of the optimized transformations, concatenated in the order of ``seq_transformations``
+        (the fixed transformations are skipped).
 
 
     Examples
@@ -596,8 +681,20 @@ def build_chains_transformation_term(
         )
         result = pysolvegn.solve(term, p0, max_iteration=50, xtol=1e-10, damping="lm-diag")
 
+    With a known camera, only the extrinsics are optimized: ``p0`` and ``result.parameters`` contain
+    only the parameters of ``extrinsic_0`` and ``extrinsic_1``:
+
+    .. code-block:: python
+
+        term, p0 = build_chains_transformation_term(
+            seq_transformations, seq_chains, [world_0, world_1], [image_0, image_1],
+            seq_optimize=[True, True, False, False],
+        )
+        result = pysolvegn.solve(term, p0, max_iteration=50, xtol=1e-10, damping="lm-diag")
+        p_e0, p_e1 = numpy.split(result.parameters, [extrinsic_0.n_parameters])
+
     """
-    weight = _validate_real(weight, "weight", finite=True)
+    weight = _validate_real(weight, "weight", positive=True, finite=True)
     loss_scale = _validate_real(loss_scale, "loss_scale", positive=True, finite=True)
     use_cache = _validate_bool(use_cache, "use_cache")
     if mode == "gH" and (loss not in (None, "linear") or loss_scale != 1.0):
@@ -613,6 +710,7 @@ def build_chains_transformation_term(
         seq_outputs,
         seq_parameters,
         seq_kwargs=seq_kwargs,
+        seq_optimize=seq_optimize,
         mode=mode,
         filter_nans=filter_nans,
         sparse=sparse,
@@ -658,7 +756,9 @@ def build_transformation_term(
 
     .. math::
 
-        \min_{\vec{p}} \frac{1}{2} \sum_j \rho\left( \| T(X_j; \vec{p}) - Y_j \|^2 \right)
+        \min_{\vec{p}} \frac{1}{2} \sum_j \sum_d \rho\left( \left( T(X_j; \vec{p}) - Y_j \right)_d^2 \right)
+
+    where :math:`\rho` is the loss function, applied to each component :math:`d` of the residuals.
 
     .. seealso::
 
@@ -723,6 +823,7 @@ def optimize_chains_transformation_parameters(
     seq_parameters: Optional[Sequence[Optional[ArrayLike]]] = None,
     *,
     seq_kwargs: Optional[Sequence[Optional[Dict[str, Any]]]] = None,
+    seq_optimize: Optional[Sequence[bool]] = None,
     mode: str = "rJ",
     loss: Optional[Union[str, Callable]] = None,
     loss_scale: Real = 1.0,
@@ -741,6 +842,15 @@ def optimize_chains_transformation_parameters(
 
         (p_0, p_1, p_2), result = optimize_chains_transformation_parameters([T_0, T_1, T_2], ...)
 
+    With ``seq_optimize``, the list is still aligned with ``seq_transformations``, and the fixed
+    transformations get a copy of their initial parameters:
+
+    .. code-block:: python
+
+        (p_0, p_1, p_2), result = optimize_chains_transformation_parameters(
+            [T_0, T_1, T_2], ..., seq_optimize=[True, False, True]
+        )  # p_1: initial parameters of T_1
+
     The ``pysolvegn.SolveResult`` gives the convergence information (``success``, ``message``, ``cost``,
     ``n_iterations``, ``history``, ...).
 
@@ -757,7 +867,7 @@ def optimize_chains_transformation_parameters(
 
     Parameters
     ----------
-    seq_transformations, seq_chains, seq_inputs, seq_outputs, seq_parameters, seq_kwargs, mode, loss, loss_scale, filter_nans, sparse, use_cache
+    seq_transformations, seq_chains, seq_inputs, seq_outputs, seq_parameters, seq_kwargs, seq_optimize, mode, loss, loss_scale, filter_nans, sparse, use_cache
         See :func:`pysdic.build_chains_transformation_term`.
 
     **solve_kwargs
@@ -770,7 +880,9 @@ def optimize_chains_transformation_parameters(
     Returns
     -------
     List[numpy.ndarray]
-        The optimized parameters of each transformation, in the order of ``seq_transformations``.
+        The parameters of each transformation, in the order of ``seq_transformations`` (one element
+        per transformation, even with ``seq_optimize``). The fixed transformations get a copy of their
+        initial parameters.
 
     pysolvegn.SolveResult
         The result of ``pysolvegn.solve``.
@@ -789,6 +901,7 @@ def optimize_chains_transformation_parameters(
         seq_outputs,
         seq_parameters,
         seq_kwargs=seq_kwargs,
+        seq_optimize=seq_optimize,
         mode=mode,
         loss=loss,
         loss_scale=loss_scale,
@@ -797,7 +910,7 @@ def optimize_chains_transformation_parameters(
         use_cache=use_cache,
     )
     result = pysolvegn.solve(term, initial_parameters, **solve_kwargs)
-    return _split_parameters(seq_transformations, result.parameters), result
+    return _split_parameters(seq_transformations, result.parameters, seq_parameters, seq_optimize), result
 
 
 def optimize_transformation_parameters(
@@ -821,7 +934,9 @@ def optimize_transformation_parameters(
 
     .. math::
 
-        \min_{\vec{p}} \frac{1}{2} \sum_j \rho\left( \| T(X_j; \vec{p}) - Y_j \|^2 \right)
+        \min_{\vec{p}} \frac{1}{2} \sum_j \sum_d \rho\left( \left( T(X_j; \vec{p}) - Y_j \right)_d^2 \right)
+
+    where :math:`\rho` is the loss function, applied to each component :math:`d` of the residuals.
 
     .. note::
 

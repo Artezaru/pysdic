@@ -138,6 +138,13 @@ def _resolve_image_vectors(
     return _as_array(vectors, name, numpy.float64, shape=(n_rows, 2), finite=False)
 
 
+def _image_data(image: Image) -> numpy.ndarray:
+    # Data of an Image, which must not be empty
+    if image.image is None:
+        raise ValueError("The given Image has no data.")
+    return image.image
+
+
 class ImagePlotter(object):
     r"""
     A plotter for the geometrical objects of pysdic (:class:`pysdic.PointCloud`,
@@ -149,6 +156,21 @@ class ImagePlotter(object):
     ``set_title`` and ``show``. It also draws the regions of interest of the images with
     ``add_roi``.
 
+    The **sensor size** :math:`(H, W)` is fixed when the plotter is created (the axes
+    depend on it). The camera used to project the objects and the default image can be
+    changed at any time with :meth:`set_camera`, :meth:`set_image` and :meth:`set_view`,
+    as long as they match the sensor size. A camera can also be given for one call only
+    with the ``camera`` argument of :meth:`add_point_cloud`, :meth:`add_mesh` and
+    :meth:`add_integration_points`, for example to draw the same mesh projected with and
+    without distortion:
+
+    .. code-block:: python
+
+        plotter = ImagePlotter(image)  # Sensor size of the image, no camera
+        plotter.add_image()
+        plotter.add_mesh(mesh, camera=camera_with_distortion, edge_color="red")
+        plotter.add_mesh(mesh, camera=camera_without_distortion, edge_color="blue")
+
     The plot is in the **image coordinate system** :math:`(x, y)` in pixels: :math:`x`
     is the column index and :math:`y` the row index (pointing downwards). The centers of
     the pixels are at integer coordinates, so the sensor covers
@@ -156,7 +178,7 @@ class ImagePlotter(object):
 
     The objects are drawn as follows, according to their dimension :math:`E`:
 
-    - With ``projected=None`` (default): if a camera is set and :math:`E` is the input
+    - With ``projected=None`` (default): if a camera is set (or given) and :math:`E` is the input
       dimension of the camera, the points are projected with
       :meth:`pysdic.Camera.project`. Otherwise :math:`E` must be 2 and the points are
       drawn as image points :math:`(x, y)`.
@@ -168,10 +190,17 @@ class ImagePlotter(object):
 
     Parameters
     ----------
-    source: Union[:class:`pysdic.Camera`, :class:`pysdic.View`, Tuple[Integral, Integral]]
-        The camera (used to project the objects), the view (its camera and its image, the
-        default of :meth:`add_image`) or the sensor size ``(height, width)`` in pixels
-        (only image points can then be drawn). The sensor size cannot be changed.
+    source: Union[:class:`pysdic.Camera`, :class:`pysdic.View`, :class:`pysdic.Image`, Tuple[Integral, Integral]]
+        Sets the sensor size, which cannot be changed afterwards:
+
+        - A tuple ``(height, width)`` in pixels: only the sensor size, the plotter has
+          no camera and no image.
+        - An :class:`pysdic.Image`: the size of the image, which becomes the default
+          image (see :meth:`set_image`).
+        - A :class:`pysdic.Camera`: the size of its sensor, and the camera is used to
+          project the objects (see :meth:`set_camera`).
+        - A :class:`pysdic.View`: the size of its sensor, its camera and its image (see
+          :meth:`set_view`).
 
     figsize: Optional[Tuple[Real, Real]], optional
         The size of the new figure in inches (width, height). Default: ``(8, 6)``.
@@ -192,33 +221,39 @@ class ImagePlotter(object):
 
     """
 
-    __slots__ = ["_height", "_width", "_camera", "_view_image", "_figure", "_ax", "_colorbars"]
+    __slots__ = ["_height", "_width", "_camera", "_image", "_figure", "_ax", "_colorbars"]
 
     def __init__(
         self,
-        source: Union[Camera, View, Tuple[Integral, Integral]],
+        source: Union[Camera, View, Image, Tuple[Integral, Integral]],
         *,
         figsize: Optional[Tuple[Real, Real]] = None,
         ax: Optional[matplotlib.axes.Axes] = None,
     ) -> None:
         self._camera = None
-        self._view_image = None
+        self._image = None
         if isinstance(source, View):
-            self._camera, self._view_image = source.camera, source.image
+            size = (source.camera.sensor_height, source.camera.sensor_width)
         elif isinstance(source, Camera):
-            self._camera = source
+            size = (source.sensor_height, source.sensor_width)
+        elif isinstance(source, Image):
+            size = _image_data(source).shape[:2]
         elif isinstance(source, (tuple, list)) and len(source) == 2:
-            pass
+            size = source
         else:
             raise TypeError(
-                "Input 'source' must be a Camera, a View or a tuple (height, width). "
+                "Input 'source' must be a Camera, a View, an Image or a tuple (height, width). "
                 f"Got type {type(source)}."
             )
-        if self._camera is not None:
-            self._height, self._width = self._camera.sensor_height, self._camera.sensor_width
-        else:
-            self._height = _validate_integer(source[0], "height", min_value=1)
-            self._width = _validate_integer(source[1], "width", min_value=1)
+        self._height = _validate_integer(size[0], "height", min_value=1)
+        self._width = _validate_integer(size[1], "width", min_value=1)
+        # The camera and the image are set with the same checks as afterwards
+        if isinstance(source, View):
+            self.set_view(source)
+        elif isinstance(source, Camera):
+            self.set_camera(source)
+        elif isinstance(source, Image):
+            self.set_image(source)
 
         if ax is not None:
             if figsize is not None:
@@ -275,12 +310,32 @@ class ImagePlotter(object):
         r"""
         [Get] the camera used to project the objects, or None.
 
+        .. seealso::
+
+            :meth:`set_camera` to change it.
+
         Returns
         -------
         Optional[:class:`pysdic.Camera`]
             The camera of the plotter.
         """
         return self._camera
+
+    @property
+    def image(self) -> Optional[Image]:
+        r"""
+        [Get] the default image of :meth:`add_image` and :meth:`add_roi`, or None.
+
+        .. seealso::
+
+            :meth:`set_image` to change it.
+
+        Returns
+        -------
+        Optional[:class:`pysdic.Image`]
+            The image of the plotter.
+        """
+        return self._image
 
     @property
     def sensor_height(self) -> int:
@@ -305,6 +360,117 @@ class ImagePlotter(object):
             The width of the sensor.
         """
         return self._width
+
+    # ===================================================================
+    # Camera and image
+    # ===================================================================
+    def _check_camera(self, camera: Any, name: str) -> Camera:
+        # A camera whose sensor size is the one of the plotter
+        if not isinstance(camera, Camera):
+            raise TypeError(f"Input '{name}' must be a Camera. Got type {type(camera)}.")
+        size = (camera.sensor_height, camera.sensor_width)
+        if size != (self._height, self._width):
+            raise ValueError(
+                f"The sensor size (height, width) {size} of '{name}' does not match the "
+                f"sensor size of the plotter {(self._height, self._width)}."
+            )
+        return camera
+
+    def set_camera(self, camera: Optional[Union[Camera, View]]) -> None:
+        r"""
+        Set the camera used to project the objects drawn afterwards (the objects already
+        drawn are not changed).
+
+        .. seealso::
+
+            The ``camera`` argument of :meth:`add_point_cloud`, :meth:`add_mesh` and
+            :meth:`add_integration_points` to use another camera for one call only.
+
+        Parameters
+        ----------
+        camera: Optional[Union[:class:`pysdic.Camera`, :class:`pysdic.View`]]
+            The camera, or a view whose camera is used (its image is ignored, see
+            :meth:`set_view`). The size of its sensor must be the sensor size of the
+            plotter. If None, the plotter has no camera: only image points can then be
+            drawn, unless a camera is given to the call.
+
+        Raises
+        ------
+        TypeError
+            If ``camera`` is not a :class:`pysdic.Camera`, a :class:`pysdic.View` or None.
+
+        ValueError
+            If the sensor size of the camera does not match the plotter.
+
+        """
+        if isinstance(camera, View):
+            camera = camera.camera
+        self._camera = None if camera is None else self._check_camera(camera, "camera")
+
+    def set_image(self, image: Optional[Image]) -> None:
+        r"""
+        Set the default image of :meth:`add_image` and :meth:`add_roi` (the image already
+        drawn is not changed).
+
+        Parameters
+        ----------
+        image: Optional[:class:`pysdic.Image`]
+            The image, of height and width equal to the sensor size of the plotter. A
+            :class:`pysdic.View` is not accepted: use :meth:`set_view`. If None, the
+            plotter has no default image.
+
+        Raises
+        ------
+        TypeError
+            If ``image`` is not a :class:`pysdic.Image` or None (e.g. a View).
+
+        ValueError
+            If the image has no data or does not match the sensor size.
+
+        """
+        if image is None:
+            self._image = None
+            return
+        if isinstance(image, View):
+            raise TypeError("Input 'image' must be an Image, not a View: use 'set_view' or 'view.image'.")
+        if not isinstance(image, Image):
+            raise TypeError(f"Input 'image' must be an Image. Got type {type(image)}.")
+        size = tuple(_image_data(image).shape[:2])
+        if size != (self._height, self._width):
+            raise ValueError(
+                f"The image (height, width) {size} does not match the sensor size of the "
+                f"plotter {(self._height, self._width)}."
+            )
+        self._image = image
+
+    def set_view(self, view: View) -> None:
+        r"""
+        Set the camera and the default image of the plotter from a view (see
+        :meth:`set_camera` and :meth:`set_image`).
+
+        Parameters
+        ----------
+        view: :class:`pysdic.View`
+            The view, whose sensor size must be the sensor size of the plotter.
+
+        Raises
+        ------
+        TypeError
+            If ``view`` is not a :class:`pysdic.View`.
+
+        ValueError
+            If the sensor size of the view does not match the plotter.
+
+        """
+        if not isinstance(view, View):
+            raise TypeError(f"Input 'view' must be a View. Got type {type(view)}.")
+        camera = self._check_camera(view.camera, "view")
+        self.set_image(view.image)  # Checked before changing the camera
+        self._camera = camera
+
+    def _resolve_camera(self, camera: Optional[Camera]) -> Optional[Camera]:
+        # Camera of one call: the given one (checked) or the camera of the plotter
+        return self._camera if camera is None else self._check_camera(camera, "camera")
 
     # ===================================================================
     # Figure methods
@@ -453,7 +619,7 @@ class ImagePlotter(object):
         image: Optional[Union[:class:`pysdic.Image`, ArrayLike]], optional
             The image to draw, of height and width equal to the sensor size: an
             :class:`pysdic.Image` or an array (e.g. a map of residuals). If None, the
-            image of the view given to the plotter is used.
+            image of the plotter is used (see :meth:`set_image`).
 
         channel: Optional[Integral], optional
             The index of a channel to draw as a grayscale image. By default, all the
@@ -486,7 +652,7 @@ class ImagePlotter(object):
             If ``image`` has a wrong type.
 
         ValueError
-            If no image is given without view, if the image does not match the sensor
+            If no image is given and the plotter has no image, if the image does not match the sensor
             size, has a wrong number of channels, or if ``clim`` is invalid.
 
         IndexError
@@ -494,13 +660,11 @@ class ImagePlotter(object):
 
         """
         if image is None:
-            if self._view_image is None:
-                raise ValueError("Input 'image' is required when the plotter is not built from a View.")
-            image = self._view_image
+            if self._image is None:
+                raise ValueError("Input 'image' is required when the plotter has no image (see 'set_image').")
+            image = self._image
         if isinstance(image, Image):
-            if image.image is None:
-                raise ValueError("The given Image has no data.")
-            data = image.image
+            data = _image_data(image)
         else:
             data = numpy.asarray(image)
             if not (numpy.issubdtype(data.dtype, numpy.integer) or numpy.issubdtype(data.dtype, numpy.floating)):
@@ -554,25 +718,30 @@ class ImagePlotter(object):
     # ===================================================================
     # Geometrical objects
     # ===================================================================
-    def _to_image_points(self, coordinates: numpy.ndarray, projected: Optional[bool]) -> numpy.ndarray:
-        # Image points (N, 2) of points (N, E): projected with the camera or used directly
+    def _to_image_points(
+        self, coordinates: numpy.ndarray, projected: Optional[bool], camera: Optional[Camera]
+    ) -> numpy.ndarray:
+        # Image points (N, 2) of points (N, E): projected with the camera (already resolved with
+        # '_resolve_camera') or used directly
         projected = _validate_bool(projected, "projected") if projected is not None else None
         E = coordinates.shape[1]
         if projected is None:
-            projected = self._camera is not None and E == self._camera.input_dim
+            projected = camera is not None and E == camera.input_dim
         if projected:
-            if self._camera is None:
-                raise ValueError("A camera is required to project the points: build the plotter from a Camera or a View.")
-            if E != self._camera.input_dim:
+            if camera is None:
                 raise ValueError(
-                    f"The points must have the input dimension of the camera ({self._camera.input_dim}) "
+                    "A camera is required to project the points: set one with 'set_camera' or give 'camera'."
+                )
+            if E != camera.input_dim:
+                raise ValueError(
+                    f"The points must have the input dimension of the camera ({camera.input_dim}) "
                     f"to be projected. Got E={E}."
                 )
-            return self._camera.project(coordinates).image_points
+            return camera.project(coordinates).image_points
         if E != 2:
             raise ValueError(
                 "The points must be 2D image points (x, y) when they are not projected "
-                f"(camera input dimension: {None if self._camera is None else self._camera.input_dim}). Got E={E}."
+                f"(camera input dimension: {None if camera is None else camera.input_dim}). Got E={E}."
             )
         return coordinates
 
@@ -625,6 +794,7 @@ class ImagePlotter(object):
         point_cloud: Union[PointCloud, ArrayLike],
         *,
         projected: Optional[bool] = None,
+        camera: Optional[Camera] = None,
         warp_by: Optional[Union[str, ArrayLike]] = None,
         color: Color = "black",
         size: Real = 5.0,
@@ -659,6 +829,10 @@ class ImagePlotter(object):
         projected: Optional[bool], optional
             Whether to project the points with the camera (see :class:`pysdic.ImagePlotter`).
             By default, chosen with the dimension of the points.
+
+        camera: Optional[:class:`pysdic.Camera`], optional
+            The camera used to project the points in this call only, with the sensor size
+            of the plotter. By default, the camera of the plotter (see :meth:`set_camera`).
 
         warp_by: Optional[Union[str, ArrayLike]], optional
             The displacement added to the points before the projection: the name of a
@@ -731,11 +905,12 @@ class ImagePlotter(object):
         Raises
         ------
         TypeError
-            If ``point_cloud`` has a wrong type.
+            If ``point_cloud`` or ``camera`` has a wrong type.
 
         ValueError
             If the point cloud is empty, if the points cannot be projected or drawn, if
-            an input has a wrong shape, or if no point can be displayed.
+            an input has a wrong shape, if the sensor size of ``camera`` does not match the
+            plotter, or if no point can be displayed.
 
         IndexError
             If ``property_axis`` is out of range.
@@ -751,8 +926,9 @@ class ImagePlotter(object):
         bar = _validate_kwargs(bar, "bar")
         show_points_index = _validate_bool(show_points_index, "show_points_index")
         N = point_cloud.n_points
+        camera = self._resolve_camera(camera)
 
-        image_points = self._to_image_points(_warped_coordinates(point_cloud, warp_by, "point cloud"), projected)
+        image_points = self._to_image_points(_warped_coordinates(point_cloud, warp_by, "point cloud"), projected, camera)
         display_mask = _as_bool_mask(mask, N) if mask is not None else numpy.ones(N, dtype=bool)
         display_mask = display_mask & numpy.isfinite(image_points).all(axis=1)
         property_values = None
@@ -789,6 +965,7 @@ class ImagePlotter(object):
         mesh: Mesh,
         *,
         projected: Optional[bool] = None,
+        camera: Optional[Camera] = None,
         warp_by: Optional[Union[str, ArrayLike]] = None,
         vertex_color: Color = "black",
         vertex_size: Real = 5.0,
@@ -841,6 +1018,11 @@ class ImagePlotter(object):
             Whether to project the vertices with the camera (see
             :class:`pysdic.ImagePlotter`). By default, chosen with the dimension of the
             vertices.
+
+        camera: Optional[:class:`pysdic.Camera`], optional
+            The camera used to project the vertices (and the centers of the elements) in
+            this call only, with the sensor size of the plotter. By default, the camera of
+            the plotter (see :meth:`set_camera`).
 
         warp_by: Optional[Union[str, ArrayLike]], optional
             The displacement added to the vertices before the projection: the name of a
@@ -930,12 +1112,13 @@ class ImagePlotter(object):
         Raises
         ------
         TypeError
-            If ``mesh`` is not a :class:`pysdic.Mesh`.
+            If ``mesh`` is not a :class:`pysdic.Mesh` or ``camera`` is not a
+            :class:`pysdic.Camera`.
 
         ValueError
             If the mesh is empty or has no element type, if the vertices cannot be
-            projected or drawn, if an input has a wrong shape, or if nothing can be
-            displayed.
+            projected or drawn, if an input has a wrong shape, if the sensor size of
+            ``camera`` does not match the plotter, or if nothing can be displayed.
 
         IndexError
             If ``property_axis`` is out of range.
@@ -957,6 +1140,7 @@ class ImagePlotter(object):
         bar = _validate_kwargs(bar, "bar")
         show_vertices_index = _validate_bool(show_vertices_index, "show_vertices_index")
         show_elements_index = _validate_bool(show_elements_index, "show_elements_index")
+        camera = self._resolve_camera(camera)
         if vertex_property is not None and element_property is not None:
             raise ValueError("Only one of 'vertex_property' and 'element_property' can be given.")
         if vertex_vectors is not None and element_vectors is not None:
@@ -966,7 +1150,7 @@ class ImagePlotter(object):
         contours = mesh.elements[:, _CONTOUR_NODES[mesh.element_type]]  # (N_e, N_c)
 
         coordinates = _warped_coordinates(mesh.vertices, warp_by, "mesh vertices")  # (N_v, E)
-        image_points = self._to_image_points(coordinates, projected)  # (N_v, 2)
+        image_points = self._to_image_points(coordinates, projected, camera)  # (N_v, 2)
         finite_vertices = numpy.isfinite(image_points).all(axis=1)
 
         vertex_display = _as_bool_mask(vertex_mask, N_v, "vertex_mask") if vertex_mask is not None else numpy.ones(N_v, dtype=bool)
@@ -1048,7 +1232,7 @@ class ImagePlotter(object):
                 mesh.connectivity, element_vectors, N_e, "element_vectors", "mesh connectivity"
             )
             centers = fem.compute_elements_centers(coordinates, mesh.elements, mesh.element_type)  # (N_e, E)
-            self._add_arrows(self._to_image_points(centers, projected), vector_values, face_display, vector_scale, vector_color)
+            self._add_arrows(self._to_image_points(centers, projected, camera), vector_values, face_display, vector_scale, vector_color)
 
         if show_vertices_index:
             self._add_index_labels(image_points, vertex_display, vertex_index_color, index_font_size)
@@ -1056,7 +1240,7 @@ class ImagePlotter(object):
         if show_elements_index:
             centers = fem.compute_elements_centers(coordinates, mesh.elements, mesh.element_type)  # (N_e, E)
             self._add_index_labels(
-                self._to_image_points(centers, projected), face_display, element_index_color, index_font_size
+                self._to_image_points(centers, projected, camera), face_display, element_index_color, index_font_size
             )
 
     def add_integration_points(
@@ -1065,6 +1249,7 @@ class ImagePlotter(object):
         mesh: Mesh,
         *,
         projected: Optional[bool] = None,
+        camera: Optional[Camera] = None,
         warp_by: Optional[Union[str, ArrayLike]] = None,
         color: Color = "black",
         size: Real = 5.0,
@@ -1101,7 +1286,7 @@ class ImagePlotter(object):
         mesh: :class:`pysdic.Mesh`
             The mesh in which the points are located.
 
-        projected: Optional[bool], optional
+        projected, camera:
             See :meth:`add_point_cloud`.
 
         warp_by: Optional[Union[str, ArrayLike]], optional
@@ -1136,7 +1321,7 @@ class ImagePlotter(object):
         ------
         TypeError
             If ``integration_points`` is not a :class:`pysdic.IntegrationPoints` or
-            ``mesh`` is not a :class:`pysdic.Mesh`.
+            ``mesh`` is not a :class:`pysdic.Mesh`, or see :meth:`add_point_cloud`.
 
         ValueError
             If the points are not consistent with the mesh, or see :meth:`add_point_cloud`.
@@ -1144,6 +1329,7 @@ class ImagePlotter(object):
         """
         if not isinstance(mesh, Mesh):
             raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
+        camera = self._resolve_camera(camera)  # Checked before the interpolation
         mesh.validate_integration_points(integration_points)
         locations = mesh.compute_property_interpolation(
             _warped_coordinates(mesh.vertices, warp_by, "mesh vertices"),
@@ -1154,6 +1340,7 @@ class ImagePlotter(object):
         self.add_point_cloud(
             point_cloud,
             projected=projected,
+            camera=camera,
             color=color,
             size=size,
             opacity=opacity,
@@ -1267,8 +1454,8 @@ class ImagePlotter(object):
         ----------
         roi: Optional[Tuple[Integral, Integral, Integral, Integral]], optional
             The ROI ``(x, y, width, height)`` in pixels, inside the sensor. If None, the ROI
-            of the image of the view given to the plotter is used (the whole sensor if this
-            image has no ROI).
+            of the image of the plotter is used (see :meth:`set_image`), or the whole sensor
+            if this image has no ROI.
 
         face_color, face_opacity, show_face:
             The color, opacity (in :math:`[0, 1]`) and visibility of the face. By default,
@@ -1284,13 +1471,13 @@ class ImagePlotter(object):
             If ``roi`` is not a tuple of 4 integers.
 
         ValueError
-            If no ROI is given without view, or if the ROI is out of the sensor.
+            If no ROI is given and the plotter has no image, or if the ROI is out of the sensor.
 
         """
         if roi is None:
-            if self._view_image is None:
-                raise ValueError("Input 'roi' is required when the plotter is not built from a View.")
-            roi = self._view_image.roi
+            if self._image is None:
+                raise ValueError("Input 'roi' is required when the plotter has no image (see 'set_image').")
+            roi = self._image.roi
             if roi is None:
                 roi = (0, 0, self._width, self._height)
         try:

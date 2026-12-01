@@ -144,6 +144,29 @@ print("Optimized q:", numpy.round(radial_distortion.parameters, 4))
 print("Optimized p:", numpy.round(radial_distortion.transformation.parameters, 4))
 
 # %%
+# Fixing some transformations
+# ---------------------------
+#
+# When the camera is already calibrated, only the extrinsics are estimated. ``seq_optimize``
+# gives one boolean per transformation: ``True`` if it is optimized, ``False`` if it is fixed
+# to its initial parameters (``seq_parameters`` or its current parameters). A fixed
+# transformation can be locked, and each chain must contain at least one optimized transformation.
+#
+# The returned list is still aligned with the sequence of transformations: the fixed
+# transformations get a copy of their initial parameters.
+
+seq_optimize = [True] * n_views + [False, False]  # Extrinsics optimized, distortion and intrinsic fixed
+seq_parameters = initial_parameters[:n_views] + [true_distortion.parameters, true_intrinsic.parameters]
+optimized_parameters, result = optimize_chains_transformation_parameters(
+    extrinsics + [distortion, intrinsic], chains, inputs, image_points,
+    seq_parameters=seq_parameters, seq_optimize=seq_optimize, max_iteration=50, xtol=1e-10,
+)
+print(f"Success: {result.success}, {result.parameters.size} optimized parameters ({n_views} x 6)")
+print("Fixed intrinsic:", optimized_parameters[index_intrinsic])  # Unchanged
+print("True extrinsic 0:     ", numpy.round(true_extrinsics[0].parameters, 4))
+print("Optimized extrinsic 0:", numpy.round(optimized_parameters[0], 4))
+
+# %%
 # Modes of the problem
 # --------------------
 #

@@ -32,7 +32,7 @@ def compute_wave_speckle(
     wavelength: Real = 0.25,
     n_waves: Integral = 40,
     gray_levels: Tuple[Real, Real] = (20.0, 235.0),
-    seed: Optional[Integral] = 0,
+    seed: Optional[Integral] = None,
     gradient: bool = False,
 ) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
     r"""
@@ -111,7 +111,7 @@ def compute_wave_speckle(
         Bounds :math:`(g_{min}, g_{max})` of the gray levels, finite with
         :math:`g_{min} < g_{max}`.
 
-    seed : Integral, optional (default: ``0``)
+    seed : Integral, optional (default: ``None``)
         Seed of the random generator (``numpy.random.default_rng``). If None, the
         pattern is different at each call.
 
