@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Optimizing the parameters of transformations &#8212; pysdic 2.3.0 documentation</title>
+    <title>Optimizing the parameters of transformations &#8212; pysdic 2.4.0 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=c3c8ae58"></script>
+    <script src="../../_static/documentation_options.js?v=4d935f96"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -128,7 +128,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.3.0 documentation</p>
+    <p class="title logo__title">pysdic 2.4.0 documentation</p>
   
 </a></div>
     
@@ -420,8 +420,9 @@ to download the full example code.</p>
 <li><p><a class="reference internal" href="#single-transformation" id="id1">Single transformation</a></p></li>
 <li><p><a class="reference internal" href="#camera-calibration" id="id2">Camera calibration</a></p></li>
 <li><p><a class="reference internal" href="#optimizing-only-some-parameters" id="id3">Optimizing only some parameters</a></p></li>
-<li><p><a class="reference internal" href="#modes-of-the-problem" id="id4">Modes of the problem</a></p></li>
-<li><p><a class="reference internal" href="#combining-terms" id="id5">Combining terms</a></p></li>
+<li><p><a class="reference internal" href="#fixing-some-transformations" id="id4">Fixing some transformations</a></p></li>
+<li><p><a class="reference internal" href="#modes-of-the-problem" id="id5">Modes of the problem</a></p></li>
+<li><p><a class="reference internal" href="#combining-terms" id="id6">Combining terms</a></p></li>
 </ul>
 </nav>
 <p>The parameters of transformations are estimated from pairs of input and output points,
@@ -556,6 +557,32 @@ Optimized p: [-0.1442  0.0159  0.      0.      0.    ]
 </pre></div>
 </div>
 </section>
+<section id="fixing-some-transformations">
+<h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Fixing some transformations</a><a class="headerlink" href="#fixing-some-transformations" title="Link to this heading">#</a></h2>
+<p>When the camera is already calibrated, only the extrinsics are estimated. <code class="docutils literal notranslate"><span class="pre">seq_optimize</span></code>
+gives one boolean per transformation: <code class="docutils literal notranslate"><span class="pre">True</span></code> if it is optimized, <code class="docutils literal notranslate"><span class="pre">False</span></code> if it is fixed
+to its initial parameters (<code class="docutils literal notranslate"><span class="pre">seq_parameters</span></code> or its current parameters). A fixed
+transformation can be locked, and each chain must contain at least one optimized transformation.</p>
+<p>The returned list is still aligned with the sequence of transformations: the fixed
+transformations get a copy of their initial parameters.</p>
+<div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">seq_optimize</span></a> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_views</span></a> <span class="o">+</span> <span class="p">[</span><span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">]</span>  <span class="c1"># Extrinsics optimized, distortion and intrinsic fixed</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">seq_parameters</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">initial_parameters</span></a><span class="p">[</span><span class="p">:</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_views</span></a><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-property reference internal" href="../../api/morphisms/_generated/pysdic.Transformation.parameters.html#pysdic.Transformation.parameters" title="pysdic.Transformation.parameters"><span class="n">true_distortion</span><span class="o">.</span><span class="n">parameters</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-property reference internal" href="../../api/morphisms/_generated/pysdic.Transformation.parameters.html#pysdic.Transformation.parameters" title="pysdic.Transformation.parameters"><span class="n">true_intrinsic</span><span class="o">.</span><span class="n">parameters</span></a><span class="p">]</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">optimized_parameters</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysolvegn sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://artezaru.github.io/pysolve-gn/_autosummary/pysolvegn.SolveResult.html#pysolvegn.SolveResult" title="pysolvegn.SolveResult"><span class="n">result</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/computer_vision/optimize_chains_transformation_parameters.html#pysdic.optimize_chains_transformation_parameters" title="pysdic.optimize_chains_transformation_parameters"><span class="n">optimize_chains_transformation_parameters</span></a><span class="p">(</span><span class="w">
+</span>    <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">extrinsics</span></a> <span class="o">+</span> <span class="p">[</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/morphisms/BrownDistortion.html#pysdic.BrownDistortion" title="pysdic.BrownDistortion"><span class="n">distortion</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/morphisms/PinholeIntrinsic.html#pysdic.PinholeIntrinsic" title="pysdic.PinholeIntrinsic"><span class="n">intrinsic</span></a><span class="p">]</span><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">chains</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">inputs</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">image_points</span></a><span class="p">,</span><span class="w">
+</span>    <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">seq_parameters</span></a><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">seq_parameters</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">seq_optimize</span></a><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">seq_optimize</span></a><span class="p">,</span> <span class="n">max_iteration</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">xtol</span><span class="o">=</span><span class="mf">1e-10</span><span class="p">,</span><span class="w">
+</span><span class="p">)</span><span class="w">
+</span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="s2">Success: </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="bool"><span class="n">result</span><span class="o">.</span><span class="n">success</span></a><span class="si">}</span><span class="s2">, </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">result</span><span class="o">.</span><span class="n">parameters</span><span class="o">.</span><span class="n">size</span></a><span class="si">}</span><span class="s2"> optimized parameters (</span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_views</span></a><span class="si">}</span><span class="s2"> x 6)</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
+</span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="s2">Fixed intrinsic:</span><span class="s2">&quot;</span><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">optimized_parameters</span></a><span class="p">[</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">index_intrinsic</span></a><span class="p">]</span><span class="p">)</span>  <span class="c1"># Unchanged</span><span class="w">
+</span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="s2">True extrinsic 0:     </span><span class="s2">&quot;</span><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-function reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.round.html#numpy.round" title="numpy.round"><span class="n">numpy</span><span class="o">.</span><span class="n">round</span></a><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">true_extrinsics</span></a><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">parameters</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span><span class="p">)</span><span class="w">
+</span><span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="s2">Optimized extrinsic 0:</span><span class="s2">&quot;</span><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-function reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.round.html#numpy.round" title="numpy.round"><span class="n">numpy</span><span class="o">.</span><span class="n">round</span></a><span class="p">(</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="list"><span class="n">optimized_parameters</span></a><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span><span class="p">)</span><span class="w">
+</span></pre></div></div>
+<div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Success: True, 36 optimized parameters (6 x 6)
+Fixed intrinsic: [1200. 1210.  640.  480.]
+True extrinsic 0:      [-0.211   0.0478  0.1576 -0.0541 -0.0251  1.    ]
+Optimized extrinsic 0: [-0.2113  0.0469  0.1575 -0.0541 -0.0251  1.0001]
+</pre></div>
+</div>
+</section>
 <section id="modes-of-the-problem">
 <h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Modes of the problem</a><a class="headerlink" href="#modes-of-the-problem" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -599,7 +626,7 @@ the first view gets a lower weight.</p>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Intrinsic with weighted views: [1200.88 1211.    643.97  482.84]
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.107 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.123 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-gallery-computer-vision-example-optimize-parameters-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/f86fd3aa636754e4c2f397fa22ee8b47/example_optimize_parameters.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">example_optimize_parameters.ipynb</span></code></a></p>
@@ -665,6 +692,7 @@ the first view gets a lower weight.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#single-transformation">Single transformation</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#camera-calibration">Camera calibration</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#optimizing-only-some-parameters">Optimizing only some parameters</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fixing-some-transformations">Fixing some transformations</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#modes-of-the-problem">Modes of the problem</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#combining-terms">Combining terms</a></li>
 </ul>

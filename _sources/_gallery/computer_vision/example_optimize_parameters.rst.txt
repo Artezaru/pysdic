@@ -240,6 +240,51 @@ The full parameters :math:`\vec{p}` are those of its ``transformation`` attribut
 
 .. GENERATED FROM PYTHON SOURCE LINES 147-157
 
+Fixing some transformations
+---------------------------
+
+When the camera is already calibrated, only the extrinsics are estimated. ``seq_optimize``
+gives one boolean per transformation: ``True`` if it is optimized, ``False`` if it is fixed
+to its initial parameters (``seq_parameters`` or its current parameters). A fixed
+transformation can be locked, and each chain must contain at least one optimized transformation.
+
+The returned list is still aligned with the sequence of transformations: the fixed
+transformations get a copy of their initial parameters.
+
+.. GENERATED FROM PYTHON SOURCE LINES 157-169
+
+.. code-block:: Python
+
+
+    seq_optimize = [True] * n_views + [False, False]  # Extrinsics optimized, distortion and intrinsic fixed
+    seq_parameters = initial_parameters[:n_views] + [true_distortion.parameters, true_intrinsic.parameters]
+    optimized_parameters, result = optimize_chains_transformation_parameters(
+        extrinsics + [distortion, intrinsic], chains, inputs, image_points,
+        seq_parameters=seq_parameters, seq_optimize=seq_optimize, max_iteration=50, xtol=1e-10,
+    )
+    print(f"Success: {result.success}, {result.parameters.size} optimized parameters ({n_views} x 6)")
+    print("Fixed intrinsic:", optimized_parameters[index_intrinsic])  # Unchanged
+    print("True extrinsic 0:     ", numpy.round(true_extrinsics[0].parameters, 4))
+    print("Optimized extrinsic 0:", numpy.round(optimized_parameters[0], 4))
+
+
+
+
+
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Success: True, 36 optimized parameters (6 x 6)
+    Fixed intrinsic: [1200. 1210.  640.  480.]
+    True extrinsic 0:      [-0.211   0.0478  0.1576 -0.0541 -0.0251  1.    ]
+    Optimized extrinsic 0: [-0.2113  0.0469  0.1575 -0.0541 -0.0251  1.0001]
+
+
+
+
+.. GENERATED FROM PYTHON SOURCE LINES 170-180
+
 Modes of the problem
 --------------------
 
@@ -251,7 +296,7 @@ Modes of the problem
 
 Both modes give the same solution with the linear loss.
 
-.. GENERATED FROM PYTHON SOURCE LINES 157-164
+.. GENERATED FROM PYTHON SOURCE LINES 180-187
 
 .. code-block:: Python
 
@@ -275,7 +320,7 @@ Both modes give the same solution with the linear loss.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 165-173
+.. GENERATED FROM PYTHON SOURCE LINES 188-196
 
 Combining terms
 ---------------
@@ -286,7 +331,7 @@ losses) before ``pysolvegn.solve``. All the terms of a problem must be built wit
 **same** sequence of transformations, so that they share the vector of parameters. Here
 the first view gets a lower weight.
 
-.. GENERATED FROM PYTHON SOURCE LINES 173-185
+.. GENERATED FROM PYTHON SOURCE LINES 196-208
 
 .. code-block:: Python
 
@@ -318,7 +363,7 @@ the first view gets a lower weight.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.107 seconds)
+   **Total running time of the script:** (0 minutes 0.123 seconds)
 
 
 .. _sphx_glr_download__gallery_computer_vision_example_optimize_parameters.py:

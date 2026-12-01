@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>pysdic.ImagePlotter &#8212; pysdic 2.3.0 documentation</title>
+    <title>pysdic.ImagePlotter &#8212; pysdic 2.4.0 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=c3c8ae58"></script>
+    <script src="../../_static/documentation_options.js?v=4d935f96"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -128,7 +128,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.3.0 documentation</p>
+    <p class="title logo__title">pysdic 2.4.0 documentation</p>
   
 </a></div>
     
@@ -1306,13 +1306,26 @@ sensor of a camera, based on <code class="docutils literal notranslate"><span cl
 <code class="docutils literal notranslate"><span class="pre">add_point_cloud</span></code>, <code class="docutils literal notranslate"><span class="pre">add_mesh</span></code>, <code class="docutils literal notranslate"><span class="pre">add_integration_points</span></code>, <code class="docutils literal notranslate"><span class="pre">add_rectangle</span></code>,
 <code class="docutils literal notranslate"><span class="pre">set_title</span></code> and <code class="docutils literal notranslate"><span class="pre">show</span></code>. It also draws the regions of interest of the images with
 <code class="docutils literal notranslate"><span class="pre">add_roi</span></code>.</p>
+<p>The <strong>sensor size</strong> <span class="math notranslate nohighlight">\((H, W)\)</span> is fixed when the plotter is created (the axes
+depend on it). The camera used to project the objects and the default image can be
+changed at any time with <code class="xref py py-meth docutils literal notranslate"><span class="pre">set_camera()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">set_image()</span></code> and <code class="xref py py-meth docutils literal notranslate"><span class="pre">set_view()</span></code>,
+as long as they match the sensor size. A camera can also be given for one call only
+with the <code class="docutils literal notranslate"><span class="pre">camera</span></code> argument of <a class="reference internal" href="_generated/pysdic.ImagePlotter.add_point_cloud.html#pysdic.ImagePlotter.add_point_cloud" title="pysdic.ImagePlotter.add_point_cloud"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_point_cloud()</span></code></a>, <a class="reference internal" href="_generated/pysdic.ImagePlotter.add_mesh.html#pysdic.ImagePlotter.add_mesh" title="pysdic.ImagePlotter.add_mesh"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_mesh()</span></code></a> and
+<a class="reference internal" href="_generated/pysdic.ImagePlotter.add_integration_points.html#pysdic.ImagePlotter.add_integration_points" title="pysdic.ImagePlotter.add_integration_points"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_integration_points()</span></code></a>, for example to draw the same mesh projected with and
+without distortion:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">plotter</span> <span class="o">=</span> <span class="n">ImagePlotter</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>  <span class="c1"># Sensor size of the image, no camera</span>
+<span class="n">plotter</span><span class="o">.</span><span class="n">add_image</span><span class="p">()</span>
+<span class="n">plotter</span><span class="o">.</span><span class="n">add_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">camera</span><span class="o">=</span><span class="n">camera_with_distortion</span><span class="p">,</span> <span class="n">edge_color</span><span class="o">=</span><span class="s2">"red"</span><span class="p">)</span>
+<span class="n">plotter</span><span class="o">.</span><span class="n">add_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">camera</span><span class="o">=</span><span class="n">camera_without_distortion</span><span class="p">,</span> <span class="n">edge_color</span><span class="o">=</span><span class="s2">"blue"</span><span class="p">)</span>
+</pre></div>
+</div>
 <p>The plot is in the <strong>image coordinate system</strong> <span class="math notranslate nohighlight">\((x, y)\)</span> in pixels: <span class="math notranslate nohighlight">\(x\)</span>
 is the column index and <span class="math notranslate nohighlight">\(y\)</span> the row index (pointing downwards). The centers of
 the pixels are at integer coordinates, so the sensor covers
 <span class="math notranslate nohighlight">\([-0.5, W - 0.5] \times [-0.5, H - 0.5]\)</span>.</p>
 <p>The objects are drawn as follows, according to their dimension <span class="math notranslate nohighlight">\(E\)</span>:</p>
 <ul class="simple">
-<li><p>With <code class="docutils literal notranslate"><span class="pre">projected=None</span></code> (default): if a camera is set and <span class="math notranslate nohighlight">\(E\)</span> is the input
+<li><p>With <code class="docutils literal notranslate"><span class="pre">projected=None</span></code> (default): if a camera is set (or given) and <span class="math notranslate nohighlight">\(E\)</span> is the input
 dimension of the camera, the points are projected with
 <a class="reference internal" href="_generated/pysdic.Camera.project.html#pysdic.Camera.project" title="pysdic.Camera.project"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pysdic.Camera.project()</span></code></a>. Otherwise <span class="math notranslate nohighlight">\(E\)</span> must be 2 and the points are
 drawn as image points <span class="math notranslate nohighlight">\((x, y)\)</span>.</p></li>
@@ -1324,9 +1337,18 @@ non-finite vertex.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>source</strong> (Union[<a class="reference internal" href="Camera.html#pysdic.Camera" title="pysdic.Camera"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Camera</span></code></a>, <a class="reference internal" href="View.html#pysdic.View" title="pysdic.View"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.View</span></code></a>, Tuple[Integral, Integral]]) – The camera (used to project the objects), the view (its camera and its image, the
-default of <a class="reference internal" href="_generated/pysdic.ImagePlotter.add_image.html#pysdic.ImagePlotter.add_image" title="pysdic.ImagePlotter.add_image"><code class="xref py py-meth docutils literal notranslate"><span class="pre">add_image()</span></code></a>) or the sensor size <code class="docutils literal notranslate"><span class="pre">(height,</span> <span class="pre">width)</span></code> in pixels
-(only image points can then be drawn). The sensor size cannot be changed.</p></li>
+<li><p><strong>source</strong> (Union[<a class="reference internal" href="Camera.html#pysdic.Camera" title="pysdic.Camera"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Camera</span></code></a>, <a class="reference internal" href="View.html#pysdic.View" title="pysdic.View"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.View</span></code></a>, <a class="reference internal" href="Image.html#pysdic.Image" title="pysdic.Image"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Image</span></code></a>, Tuple[Integral, Integral]]) – <p>Sets the sensor size, which cannot be changed afterwards:</p>
+<ul>
+<li><p>A tuple <code class="docutils literal notranslate"><span class="pre">(height,</span> <span class="pre">width)</span></code> in pixels: only the sensor size, the plotter has
+no camera and no image.</p></li>
+<li><p>An <a class="reference internal" href="Image.html#pysdic.Image" title="pysdic.Image"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Image</span></code></a>: the size of the image, which becomes the default
+image (see <code class="xref py py-meth docutils literal notranslate"><span class="pre">set_image()</span></code>).</p></li>
+<li><p>A <a class="reference internal" href="Camera.html#pysdic.Camera" title="pysdic.Camera"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Camera</span></code></a>: the size of its sensor, and the camera is used to
+project the objects (see <code class="xref py py-meth docutils literal notranslate"><span class="pre">set_camera()</span></code>).</p></li>
+<li><p>A <a class="reference internal" href="View.html#pysdic.View" title="pysdic.View"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.View</span></code></a>: the size of its sensor, its camera and its image (see
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">set_view()</span></code>).</p></li>
+</ul>
+</p></li>
 <li><p><strong>figsize</strong> (<em>Optional</em><em>[</em><em>Tuple</em><em>[</em><em>Real</em><em>, </em><em>Real</em><em>]</em><em>]</em><em>, </em><em>optional</em>) – The size of the new figure in inches (width, height). Default: <code class="docutils literal notranslate"><span class="pre">(8,</span> <span class="pre">6)</span></code>.
 Cannot be given with <code class="docutils literal notranslate"><span class="pre">ax</span></code>.</p></li>
 <li><p><strong>ax</strong> (<em>Optional</em><em>[</em><a class="reference external" href="https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.html#matplotlib.axes.Axes" title="(in Matplotlib v3.11.2)"><em>matplotlib.axes.Axes</em></a><em>]</em><em>, </em><em>optional</em>) – Existing matplotlib axes to draw in (e.g. a subplot of a figure composed of
