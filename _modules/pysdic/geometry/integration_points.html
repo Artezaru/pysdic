@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.integration_points &#8212; pysdic 2.4.0 documentation</title>
+    <title>pysdic.geometry.integration_points &#8212; pysdic 3.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=4d935f96"></script>
+    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.4.0 documentation</p>
+    <p class="title logo__title">pysdic 3.0.0 documentation</p>
   
 </a></div>
     
@@ -464,9 +464,26 @@
 <span class="sd">    ``iter(integration_points)`` refer to the properties.</span>
 
 <span class="sd">    The methods never modify the integration points in place: the methods that change</span>
-<span class="sd">    the points (:meth:`filter_points`, :meth:`filter_elements`, :meth:`unlocate_points_by_index`,</span>
-<span class="sd">    ...) return new integration points. Only the setters (same number of points) and the</span>
-<span class="sd">    properties modify existing integration points.</span>
+<span class="sd">    the points return new integration points. Only the setters (same number of points) and</span>
+<span class="sd">    the properties modify existing integration points.</span>
+
+<span class="sd">    **Filtering.** These methods select points and **reject** the others:</span>
+
+<span class="sd">    - by point: :meth:`filter_points` (boolean mask), :meth:`remove_points` and</span>
+<span class="sd">      :meth:`keep_points` (indices), and :meth:`remove_unlocated`,</span>
+<span class="sd">    - by element: :meth:`filter_elements` (boolean mask), :meth:`remove_elements` and</span>
+<span class="sd">      :meth:`keep_elements` (element indices).</span>
+
+<span class="sd">    The parameter ``unlocate`` sets what happens to the rejected points:</span>
+
+<span class="sd">    - ``unlocate=False`` (default): they are **removed**, :math:`N_p` decreases,</span>
+<span class="sd">    - ``unlocate=True``: they are **unlocated**, :math:`N_p` is unchanged (element index</span>
+<span class="sd">      ``-1``, natural coordinates ``numpy.nan``, weights and properties kept).</span>
+
+<span class="sd">    The element methods also **require** the parameter ``renumber``: ``False`` to select</span>
+<span class="sd">    points on an unchanged mesh, ``True`` to follow the same operation on the mesh (the</span>
+<span class="sd">    element indices of the kept points are renumbered). They never affect the unlocated</span>
+<span class="sd">    points: use :meth:`remove_unlocated` to remove them.</span>
 
 <span class="sd">    .. note::</span>
 
@@ -1147,6 +1164,39 @@
         <span class="p">)</span></div>
 
 
+
+    <span class="c1"># =======================</span>
+    <span class="c1"># Filtering Methods</span>
+    <span class="c1"># =======================</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_apply_rejection</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">rejected</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">element_indices</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
+        <span class="c1"># Build the result of a filtering operation from a validated mask (N_p,) of the rejected</span>
+        <span class="c1"># points: they are removed (unlocate=False) or unlocated (unlocate=True).</span>
+        <span class="c1"># 'element_indices' (N_p,) replaces the current element indices (renumbering), if given.</span>
+        <span class="k">if</span> <span class="n">element_indices</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">element_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span>
+
+        <span class="k">if</span> <span class="n">unlocate</span><span class="p">:</span>
+            <span class="n">new_natural_coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_natural_coordinates</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">new_natural_coordinates</span><span class="p">[</span><span class="n">rejected</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span>
+            <span class="n">new_element_indices</span> <span class="o">=</span> <span class="n">element_indices</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">new_element_indices</span><span class="p">[</span><span class="n">rejected</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+            <span class="n">new_weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span>  <span class="c1"># Weights of the unlocated points are kept</span>
+            <span class="n">new_properties</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">propagate_properties</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">kept</span> <span class="o">=</span> <span class="o">~</span><span class="n">rejected</span>  <span class="c1"># Advanced indexing: copies</span>
+            <span class="n">new_natural_coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_natural_coordinates</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span>
+            <span class="n">new_element_indices</span> <span class="o">=</span> <span class="n">element_indices</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span>
+            <span class="n">new_weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span>
+            <span class="n">new_properties</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">kept</span><span class="p">)</span> <span class="k">if</span> <span class="n">propagate_properties</span> <span class="k">else</span> <span class="kc">None</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_new</span><span class="p">(</span><span class="n">new_natural_coordinates</span><span class="p">,</span> <span class="n">new_element_indices</span><span class="p">,</span> <span class="n">new_weights</span><span class="p">,</span> <span class="n">new_properties</span><span class="p">)</span>
+
     <span class="c1"># -----------------------</span>
     <span class="c1"># Points</span>
     <span class="c1"># -----------------------</span>
@@ -1156,16 +1206,33 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">mask</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the points selected by a boolean mask.</span>
+<span class="sd">        Keep the points selected by a boolean mask, and reject the others.</span>
+
+<span class="sd">        The **rejected** points (False in the mask) are:</span>
+
+<span class="sd">        - **removed** if ``unlocate=False`` (default): :math:`N_p` decreases,</span>
+<span class="sd">        - **unlocated** if ``unlocate=True``: :math:`N_p` is unchanged, their element</span>
+<span class="sd">          index is set to ``-1`` and their natural coordinates to ``numpy.nan``, their</span>
+<span class="sd">          weights and properties are kept.</span>
+
+<span class="sd">        The element indices of the kept points are never changed.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            - :meth:`remove_points` and :meth:`keep_points` to select the points by index.</span>
+<span class="sd">            - :meth:`remove_elements` to filter the points according to their element.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        mask: ArrayLike</span>
-<span class="sd">            A boolean array of shape :math:`(N_p,)`. The points with a True value are</span>
-<span class="sd">            kept.</span>
+<span class="sd">            A boolean array of shape :math:`(N_p,)`, True for the points to keep.</span>
+
+<span class="sd">        unlocate: bool, optional (default: ``False``)</span>
+<span class="sd">            If False, the rejected points are removed. If True, they are unlocated.</span>
 
 <span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the new integration points have no properties.</span>
@@ -1178,44 +1245,61 @@
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
-<span class="sd">            If the mask is not a boolean array (use :meth:`keep_points_by_index` for</span>
-<span class="sd">            indices).</span>
+<span class="sd">            If the mask is not a boolean array (use :meth:`keep_points` for indices).</span>
 
 <span class="sd">        ValueError</span>
 <span class="sd">            If the mask does not have the shape :math:`(N_p,)`.</span>
 
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import IntegrationPoints</span>
+
+<span class="sd">            integration_points = IntegrationPoints([[0.2], [0.5], [0.1]], [0, 1, 2])</span>
+
+<span class="sd">            removed = integration_points.filter_points([True, False, True])</span>
+<span class="sd">            print(removed.element_indices)  # [0 2]</span>
+
+<span class="sd">            unlocated = integration_points.filter_points([True, False, True], unlocate=True)</span>
+<span class="sd">            print(unlocated.element_indices)  # [ 0 -1  2]</span>
+
+<span class="sd">            # Remove the unlocated points</span>
+<span class="sd">            located = unlocated.remove_unlocated()</span>
+<span class="sd">            print(located.element_indices)  # [0 2]</span>
+
 <span class="sd">        """</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">_as_bool_mask</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">)</span>
+        <span class="n">unlocate</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">unlocate</span><span class="p">,</span> <span class="s2">"unlocate"</span><span class="p">)</span>
         <span class="n">propagate_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_properties</span><span class="p">,</span> <span class="s2">"propagate_properties"</span><span class="p">)</span>
-
-        <span class="c1"># Advanced indexing: copies</span>
-        <span class="n">new_natural_coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_natural_coordinates</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
-        <span class="n">new_element_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
-        <span class="n">new_weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
-
-        <span class="n">new_properties</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">propagate_properties</span><span class="p">:</span>
-            <span class="n">new_properties</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span>
-
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_new</span><span class="p">(</span><span class="n">new_natural_coordinates</span><span class="p">,</span> <span class="n">new_element_indices</span><span class="p">,</span> <span class="n">new_weights</span><span class="p">,</span> <span class="n">new_properties</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_apply_rejection</span><span class="p">(</span><span class="o">~</span><span class="n">mask</span><span class="p">,</span> <span class="n">unlocate</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="IntegrationPoints.remove_points_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.remove_points_by_index.html#pysdic.IntegrationPoints.remove_points_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">remove_points_by_index</span><span class="p">(</span>
+<div class="viewcode-block" id="IntegrationPoints.remove_points">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.remove_points.html#pysdic.IntegrationPoints.remove_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_points</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Remove the points with the given indices.</span>
+<span class="sd">        Reject the points with the given indices.</span>
+
+<span class="sd">        The **rejected** points (the given indices) are **removed** if</span>
+<span class="sd">        ``unlocate=False`` (default, :math:`N_p` decreases) or **unlocated** if</span>
+<span class="sd">        ``unlocate=True`` (:math:`N_p` unchanged). See :meth:`filter_points`.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        indices: ArrayLike</span>
 <span class="sd">            An integer array of shape :math:`(R,)` with the indices of the points to</span>
-<span class="sd">            remove, in :math:`[0, N_p)`. Duplicates are allowed.</span>
+<span class="sd">            reject, in :math:`[0, N_p)`. Duplicates are allowed.</span>
+
+<span class="sd">        unlocate: bool, optional (default: ``False``)</span>
+<span class="sd">            If False, the rejected points are removed. If True, they are unlocated.</span>
 
 <span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the new integration points have no properties.</span>
@@ -1223,7 +1307,7 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points without the given points.</span>
+<span class="sd">            The filtered integration points.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
@@ -1237,19 +1321,26 @@
         <span class="n">indices</span> <span class="o">=</span> <span class="n">_as_index_array</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">)</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="n">mask</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span>
+            <span class="n">mask</span><span class="p">,</span> <span class="n">unlocate</span><span class="o">=</span><span class="n">unlocate</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span>
+        <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="IntegrationPoints.keep_points_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.keep_points_by_index.html#pysdic.IntegrationPoints.keep_points_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">keep_points_by_index</span><span class="p">(</span>
+<div class="viewcode-block" id="IntegrationPoints.keep_points">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.keep_points.html#pysdic.IntegrationPoints.keep_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep_points</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the points with the given indices.</span>
+<span class="sd">        Keep the points with the given indices, and reject the others.</span>
+
+<span class="sd">        The **rejected** points (all the points not given) are **removed** if</span>
+<span class="sd">        ``unlocate=False`` (default, :math:`N_p` decreases) or **unlocated** if</span>
+<span class="sd">        ``unlocate=True`` (:math:`N_p` unchanged). See :meth:`filter_points`.</span>
 
 <span class="sd">        .. note::</span>
 
@@ -1261,13 +1352,16 @@
 <span class="sd">            An integer array of shape :math:`(R,)` with the indices of the points to</span>
 <span class="sd">            keep, in :math:`[0, N_p)`.</span>
 
+<span class="sd">        unlocate: bool, optional (default: ``False``)</span>
+<span class="sd">            If False, the rejected points are removed. If True, they are unlocated.</span>
+
 <span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the new integration points have no properties.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points with only the given points.</span>
+<span class="sd">            The filtered integration points.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
@@ -1281,90 +1375,23 @@
         <span class="n">indices</span> <span class="o">=</span> <span class="n">_as_index_array</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">)</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="n">mask</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">)</span></div>
-
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_points_in_elements</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-        <span class="c1"># Mask (N_p,) of the points located in the given elements (-1 selects the unlocated points)</span>
-        <span class="n">element_indices</span> <span class="o">=</span> <span class="n">_as_integer_array</span><span class="p">(</span>
-            <span class="n">element_indices</span><span class="p">,</span> <span class="s2">"element_indices"</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,),</span> <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(R,)"</span>
-        <span class="p">)</span>
-        <span class="k">if</span> <span class="n">element_indices</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">element_indices</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="o">-</span><span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Input 'element_indices' must contain element indices &gt;= 0, or -1 for "</span>
-                <span class="sa">f</span><span class="s2">"unlocated points. Got a minimum index of </span><span class="si">{</span><span class="n">element_indices</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">}</span><span class="s2">."</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">,</span> <span class="n">element_indices</span><span class="p">)</span>
-
-<div class="viewcode-block" id="IntegrationPoints.remove_points_by_element">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.remove_points_by_element.html#pysdic.IntegrationPoints.remove_points_by_element">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">remove_points_by_element</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Remove the points located in the given elements.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        element_indices: ArrayLike</span>
-<span class="sd">            An integer array of shape :math:`(R,)` with the indices of the elements</span>
-<span class="sd">            (``-1`` selects the unlocated points). Indices of elements without points</span>
-<span class="sd">            are allowed.</span>
-
-<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
-<span class="sd">            If False, the new integration points have no properties.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points without the points of the given elements.</span>
-
-<span class="sd">        """</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_points_in_elements</span><span class="p">(</span><span class="n">element_indices</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span><span class="o">~</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="IntegrationPoints.keep_points_by_element">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.keep_points_by_element.html#pysdic.IntegrationPoints.keep_points_by_element">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">keep_points_by_element</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the points located in the given elements.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        element_indices: ArrayLike</span>
-<span class="sd">            An integer array of shape :math:`(R,)` with the indices of the elements</span>
-<span class="sd">            (``-1`` selects the unlocated points). Indices of elements without points</span>
-<span class="sd">            are allowed.</span>
-
-<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
-<span class="sd">            If False, the new integration points have no properties.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points with only the points of the given elements.</span>
-
-<span class="sd">        """</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_points_in_elements</span><span class="p">(</span><span class="n">element_indices</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span>
+            <span class="n">mask</span><span class="p">,</span> <span class="n">unlocate</span><span class="o">=</span><span class="n">unlocate</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="IntegrationPoints.remove_unlocated">
 <a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.remove_unlocated.html#pysdic.IntegrationPoints.remove_unlocated">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">remove_unlocated</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_unlocated</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Remove the unlocated points (element index ``-1``).</span>
+<span class="sd">        Remove the unlocated points (element index ``-1``): :math:`N_p` decreases.</span>
+
+<span class="sd">        Useful after a filtering with ``unlocate=True``, to remove the unlocated points</span>
+<span class="sd">        once they are no longer needed. The element methods (:meth:`remove_elements`,</span>
+<span class="sd">        :meth:`keep_elements`, :meth:`filter_elements`) never affect the unlocated points,</span>
+<span class="sd">        so this method is the way to remove them.</span>
+
+<span class="sd">        Equivalent to ``filter_points(is_located())``.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1382,80 +1409,72 @@
         <span class="p">)</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_unlocate</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">mask</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-        <span class="c1"># Unlocate the points selected by a validated mask: element index -1 and NaN coordinates</span>
-        <span class="n">propagate_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_properties</span><span class="p">,</span> <span class="s2">"propagate_properties"</span><span class="p">)</span>
+    <span class="c1"># -----------------------</span>
+    <span class="c1"># Elements</span>
+    <span class="c1"># -----------------------</span>
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_as_element_set</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="c1"># Sorted unique (R,) int64 array of element indices &gt;= 0</span>
+        <span class="n">element_indices</span> <span class="o">=</span> <span class="n">_as_integer_array</span><span class="p">(</span>
+            <span class="n">value</span><span class="p">,</span> <span class="s2">"element_indices"</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,),</span> <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(R,)"</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">element_indices</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">element_indices</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Input 'element_indices' must contain element indices &gt;= 0. Got a minimum "</span>
+                <span class="sa">f</span><span class="s2">"index of </span><span class="si">{</span><span class="n">element_indices</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">element_indices</span><span class="p">)</span>
 
-        <span class="n">new_natural_coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_natural_coordinates</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">new_element_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">new_natural_coordinates</span><span class="p">[</span><span class="n">mask</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span>
-        <span class="n">new_element_indices</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_n_referenced_elements</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="c1"># 1 + the maximum element index of the located points (0 if no point is located)</span>
+        <span class="n">located_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">is_located</span><span class="p">()]</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">located_indices</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">+</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">located_indices</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">0</span>
 
-        <span class="n">new_properties</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">propagate_properties</span><span class="p">:</span>
-            <span class="n">new_properties</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_new</span><span class="p">(</span><span class="n">new_natural_coordinates</span><span class="p">,</span> <span class="n">new_element_indices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span><span class="p">,</span> <span class="n">new_properties</span><span class="p">)</span>
-
-<div class="viewcode-block" id="IntegrationPoints.unlocate_points_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.unlocate_points_by_index.html#pysdic.IntegrationPoints.unlocate_points_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">unlocate_points_by_index</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Unlocate the points with the given indices without removing them: their element</span>
-<span class="sd">        index is set to ``-1`` and their natural coordinates to ``numpy.nan``.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        indices: ArrayLike</span>
-<span class="sd">            An integer array of shape :math:`(R,)` with the indices of the points to</span>
-<span class="sd">            unlocate, in :math:`[0, N_p)`. Duplicates are allowed.</span>
-
-<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
-<span class="sd">            If False, the new integration points have no properties.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points with the given points unlocated.</span>
-
-<span class="sd">        Raises</span>
-<span class="sd">        ------</span>
-<span class="sd">        TypeError</span>
-<span class="sd">            If the indices are not integers.</span>
-
-<span class="sd">        IndexError</span>
-<span class="sd">            If an index is out of :math:`[0, N_p)`.</span>
-
-<span class="sd">        """</span>
-        <span class="n">indices</span> <span class="o">=</span> <span class="n">_as_index_array</span><span class="p">(</span><span class="n">indices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">)</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-        <span class="n">mask</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unlocate</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="IntegrationPoints.unlocate_points_by_element">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.unlocate_points_by_element.html#pysdic.IntegrationPoints.unlocate_points_by_element">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">unlocate_points_by_element</span><span class="p">(</span>
+<div class="viewcode-block" id="IntegrationPoints.remove_elements">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.remove_elements.html#pysdic.IntegrationPoints.remove_elements">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_elements</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">renumber</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Unlocate the points located in the given elements without removing them: their</span>
-<span class="sd">        element index is set to ``-1`` and their natural coordinates to ``numpy.nan``.</span>
+<span class="sd">        Reject the points located in the given elements.</span>
+
+<span class="sd">        The **rejected** points (located in the given elements) are **removed** if</span>
+<span class="sd">        ``unlocate=False`` (default, :math:`N_p` decreases) or **unlocated** if</span>
+<span class="sd">        ``unlocate=True`` (:math:`N_p` unchanged, see :meth:`filter_points`).</span>
+
+<span class="sd">        The parameter ``renumber`` is **required** and sets what happens to the element</span>
+<span class="sd">        indices of the other points:</span>
+
+<span class="sd">        - ``renumber=False``: they are unchanged. Use it to select points according to</span>
+<span class="sd">          their element, on an unchanged mesh.</span>
+<span class="sd">        - ``renumber=True``: they are renumbered as if the given elements were removed</span>
+<span class="sd">          from the mesh (an element :math:`e` becomes :math:`e - r`, with :math:`r` the</span>
+<span class="sd">          number of removed elements lower than :math:`e`). Use it after the same</span>
+<span class="sd">          operation on the mesh (see :meth:`pysdic.Mesh.remove_elements`).</span>
+
+<span class="sd">        The unlocated points (element index ``-1``) are never affected.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            :meth:`keep_elements` and :meth:`filter_elements`, which call this method.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        element_indices: ArrayLike</span>
-<span class="sd">            An integer array of shape :math:`(R,)` with the indices of the elements.</span>
-<span class="sd">            Indices of elements without points are allowed.</span>
+<span class="sd">            An integer array of shape :math:`(R,)` with the indices (:math:`\geq 0`) of</span>
+<span class="sd">            the elements. Duplicates and elements without points are allowed.</span>
+
+<span class="sd">        renumber: bool</span>
+<span class="sd">            Required. If True, the element indices of the other points are renumbered</span>
+<span class="sd">            for the mesh without the given elements. If False, they are unchanged.</span>
+
+<span class="sd">        unlocate: bool, optional (default: ``False``)</span>
+<span class="sd">            If False, the rejected points are removed. If True, they are unlocated.</span>
 
 <span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the new integration points have no properties.</span>
@@ -1463,31 +1482,142 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points with the points of the given elements unlocated.</span>
+<span class="sd">            The filtered integration points.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If ``renumber`` is missing, or if the element indices are not integers.</span>
+
+<span class="sd">        ValueError</span>
+<span class="sd">            If an element index is negative.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import IntegrationPoints</span>
+
+<span class="sd">            integration_points = IntegrationPoints([[0.2], [0.5], [0.1]], [0, 1, 2])</span>
+
+<span class="sd">            # Select points on the same mesh</span>
+<span class="sd">            selected = integration_points.remove_elements([1], renumber=False)</span>
+<span class="sd">            print(selected.element_indices)  # [0 2]</span>
+
+<span class="sd">            # The element 1 is removed from the mesh: the element 2 becomes 1</span>
+<span class="sd">            updated = integration_points.remove_elements([1], renumber=True, unlocate=True)</span>
+<span class="sd">            print(updated.element_indices)  # [ 0 -1  1]</span>
 
 <span class="sd">        """</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_points_in_elements</span><span class="p">(</span><span class="n">element_indices</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unlocate</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">)</span></div>
+        <span class="n">removed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_as_element_set</span><span class="p">(</span><span class="n">element_indices</span><span class="p">)</span>
+        <span class="n">renumber</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">renumber</span><span class="p">,</span> <span class="s2">"renumber"</span><span class="p">)</span>
+        <span class="n">unlocate</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">unlocate</span><span class="p">,</span> <span class="s2">"unlocate"</span><span class="p">)</span>
+        <span class="n">propagate_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_properties</span><span class="p">,</span> <span class="s2">"propagate_properties"</span><span class="p">)</span>
+
+        <span class="n">located</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_located</span><span class="p">()</span>
+        <span class="n">rejected</span> <span class="o">=</span> <span class="n">located</span> <span class="o">&amp;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">,</span> <span class="n">removed</span><span class="p">)</span>
+
+        <span class="n">new_element_indices</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">renumber</span><span class="p">:</span>
+            <span class="c1"># e -&gt; e - (number of removed elements &lt; e). Rejected points are dropped or set to -1 later.</span>
+            <span class="n">new_element_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">new_element_indices</span><span class="p">[</span><span class="n">located</span><span class="p">]</span> <span class="o">-=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span>
+                <span class="n">removed</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">[</span><span class="n">located</span><span class="p">],</span> <span class="n">side</span><span class="o">=</span><span class="s2">"left"</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_apply_rejection</span><span class="p">(</span><span class="n">rejected</span><span class="p">,</span> <span class="n">unlocate</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">,</span> <span class="n">new_element_indices</span><span class="p">)</span></div>
 
 
-    <span class="c1"># -----------------------</span>
-    <span class="c1"># Elements of the mesh</span>
-    <span class="c1"># -----------------------</span>
+<div class="viewcode-block" id="IntegrationPoints.keep_elements">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.keep_elements.html#pysdic.IntegrationPoints.keep_elements">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep_elements</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">renumber</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Keep the points located in the given elements, and reject the points located in</span>
+<span class="sd">        the other elements.</span>
+
+<span class="sd">        Equivalent to :meth:`remove_elements` with all the other elements (see it for</span>
+<span class="sd">        ``renumber`` and ``unlocate``). With ``renumber=True``, the kept elements are</span>
+<span class="sd">        renumbered :math:`0, 1, 2, \dots` in increasing order, as after</span>
+<span class="sd">        :meth:`pysdic.Mesh.keep_elements`.</span>
+
+<span class="sd">        The unlocated points (element index ``-1``) are never affected.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        element_indices: ArrayLike</span>
+<span class="sd">            An integer array of shape :math:`(R,)` with the indices (:math:`\geq 0`) of</span>
+<span class="sd">            the elements to keep. Duplicates and elements without points are allowed.</span>
+
+<span class="sd">        renumber: bool</span>
+<span class="sd">            Required. If True, the element indices of the kept points are renumbered</span>
+<span class="sd">            for the mesh with only the given elements. If False, they are unchanged.</span>
+
+<span class="sd">        unlocate: bool, optional (default: ``False``)</span>
+<span class="sd">            If False, the rejected points are removed. If True, they are unlocated.</span>
+
+<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
+<span class="sd">            If False, the new integration points have no properties.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
+<span class="sd">            The filtered integration points.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If ``renumber`` is missing, or if the element indices are not integers.</span>
+
+<span class="sd">        ValueError</span>
+<span class="sd">            If an element index is negative.</span>
+
+<span class="sd">        """</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_as_element_set</span><span class="p">(</span><span class="n">element_indices</span><span class="p">)</span>
+        <span class="c1"># The elements above the last referenced one do not change the result</span>
+        <span class="n">removed</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">setdiff1d</span><span class="p">(</span>
+            <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_referenced_elements</span><span class="p">()),</span> <span class="n">kept</span><span class="p">,</span> <span class="n">assume_unique</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">remove_elements</span><span class="p">(</span>
+            <span class="n">removed</span><span class="p">,</span>
+            <span class="n">renumber</span><span class="o">=</span><span class="n">renumber</span><span class="p">,</span>
+            <span class="n">unlocate</span><span class="o">=</span><span class="n">unlocate</span><span class="p">,</span>
+            <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="IntegrationPoints.filter_elements">
 <a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.filter_elements.html#pysdic.IntegrationPoints.filter_elements">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">filter_elements</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">mask</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">renumber</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+        <span class="n">unlocate</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Update the integration points after the elements of their mesh are filtered</span>
-<span class="sd">        with a boolean mask (see :meth:`pysdic.Mesh.filter_connectivity`).</span>
+<span class="sd">        Keep the points located in the elements selected by a boolean mask, and reject</span>
+<span class="sd">        the points located in the other elements.</span>
 
-<span class="sd">        The points of the removed elements are unlocated (element index ``-1`` and</span>
-<span class="sd">        natural coordinates ``numpy.nan``) but not removed, and the element indices of</span>
-<span class="sd">        the other points are renumbered like the elements of the filtered mesh.</span>
+<span class="sd">        Equivalent to :meth:`remove_elements` with the elements False in the mask (see</span>
+<span class="sd">        it for ``renumber`` and ``unlocate``). With ``renumber=True``, the element</span>
+<span class="sd">        indices are those of the mesh filtered with the same mask (see</span>
+<span class="sd">        :meth:`pysdic.Mesh.filter_elements`).</span>
+
+<span class="sd">        Use it with the ``element_mask`` returned by the mesh methods that remove</span>
+<span class="sd">        elements not chosen by the user (:meth:`pysdic.Mesh.filter_vertices`,</span>
+<span class="sd">        :meth:`pysdic.Mesh.remove_degenerate_elements`, ... with</span>
+<span class="sd">        ``return_element_mask=True``).</span>
+
+<span class="sd">        The unlocated points (element index ``-1``) are never affected.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1495,18 +1625,25 @@
 <span class="sd">            A boolean array of shape :math:`(N_e,)`, with :math:`N_e` the number of</span>
 <span class="sd">            elements of the mesh, True for the elements to keep.</span>
 
+<span class="sd">        renumber: bool</span>
+<span class="sd">            Required. If True, the element indices of the kept points are renumbered</span>
+<span class="sd">            for the filtered mesh. If False, they are unchanged.</span>
+
+<span class="sd">        unlocate: bool, optional (default: ``False``)</span>
+<span class="sd">            If False, the rejected points are removed. If True, they are unlocated.</span>
+
 <span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the new integration points have no properties.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points consistent with the filtered mesh.</span>
+<span class="sd">            The filtered integration points.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
-<span class="sd">            If the mask is not a boolean array.</span>
+<span class="sd">            If ``renumber`` is missing, or if the mask is not a boolean array.</span>
 
 <span class="sd">        IndexError</span>
 <span class="sd">            If a point refers to an element :math:`\geq N_e`.</span>
@@ -1519,128 +1656,29 @@
 <span class="sd">            from pysdic import IntegrationPoints</span>
 
 <span class="sd">            integration_points = IntegrationPoints([[0.2], [0.5], [0.1]], [0, 1, 2])</span>
-<span class="sd">            filtered = integration_points.filter_elements([True, False, True])</span>
-<span class="sd">            print(filtered.element_indices)  # [ 0 -1  1]</span>
+<span class="sd">            mask = [True, False, True]</span>
+
+<span class="sd">            print(integration_points.filter_elements(mask, renumber=False).element_indices)</span>
+<span class="sd">            # [0 2]</span>
+<span class="sd">            print(integration_points.filter_elements(mask, renumber=True).element_indices)</span>
+<span class="sd">            # [0 1]</span>
+<span class="sd">            print(integration_points.filter_elements(mask, renumber=True, unlocate=True).element_indices)</span>
+<span class="sd">            # [ 0 -1  1]</span>
 
 <span class="sd">        """</span>
         <span class="n">mask</span> <span class="o">=</span> <span class="n">_as_bool_mask</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"mask"</span><span class="p">)</span>
-        <span class="n">propagate_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_properties</span><span class="p">,</span> <span class="s2">"propagate_properties"</span><span class="p">)</span>
         <span class="n">n_elements</span> <span class="o">=</span> <span class="n">mask</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-
-        <span class="n">located</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_located</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">[</span><span class="n">located</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">n_elements</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_n_referenced_elements</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">n_elements</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">IndexError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"The integration points refer to elements out of the mask of </span><span class="si">{</span><span class="n">n_elements</span><span class="si">}</span><span class="s2"> "</span>
-                <span class="sa">f</span><span class="s2">"elements. Maximum element index found: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">}</span><span class="s2">."</span>
+                <span class="sa">f</span><span class="s2">"elements. Maximum element index found: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_n_referenced_elements</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
-
-        <span class="n">new_index</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">mask</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>  <span class="c1"># old element index -&gt; new element index (kept elements)</span>
-        <span class="n">new_element_indices</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_points</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
-        <span class="n">kept</span> <span class="o">=</span> <span class="n">located</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">kept</span><span class="p">[</span><span class="n">located</span><span class="p">]</span> <span class="o">=</span> <span class="n">mask</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">[</span><span class="n">located</span><span class="p">]]</span>
-        <span class="n">new_element_indices</span><span class="p">[</span><span class="n">kept</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_index</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_indices</span><span class="p">[</span><span class="n">kept</span><span class="p">]]</span>
-
-        <span class="n">new_natural_coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_natural_coordinates</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="n">new_natural_coordinates</span><span class="p">[</span><span class="n">located</span> <span class="o">&amp;</span> <span class="o">~</span><span class="n">kept</span><span class="p">,</span> <span class="p">:]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span>  <span class="c1"># Points of the removed elements</span>
-
-        <span class="n">new_properties</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">propagate_properties</span><span class="p">:</span>
-            <span class="n">new_properties</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_new</span><span class="p">(</span><span class="n">new_natural_coordinates</span><span class="p">,</span> <span class="n">new_element_indices</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_weights</span><span class="p">,</span> <span class="n">new_properties</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="IntegrationPoints.remove_elements">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.remove_elements.html#pysdic.IntegrationPoints.remove_elements">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">remove_elements</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-        <span class="n">n_elements</span><span class="p">:</span> <span class="n">Integral</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Update the integration points after elements are removed from their mesh (see</span>
-<span class="sd">        :meth:`pysdic.Mesh.remove_connectivity_by_index`).</span>
-
-<span class="sd">        Equivalent to :meth:`filter_elements` with a mask of :math:`N_e` elements, False</span>
-<span class="sd">        for the removed elements.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        element_indices: ArrayLike</span>
-<span class="sd">            An integer array of shape :math:`(R,)` with the indices of the removed</span>
-<span class="sd">            elements, in :math:`[0, N_e)`. Duplicates are allowed.</span>
-
-<span class="sd">        n_elements: Integral</span>
-<span class="sd">            The number of elements :math:`N_e` of the mesh before the removal.</span>
-
-<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
-<span class="sd">            If False, the new integration points have no properties.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points consistent with the new mesh.</span>
-
-<span class="sd">        Raises</span>
-<span class="sd">        ------</span>
-<span class="sd">        IndexError</span>
-<span class="sd">            If an element index is out of :math:`[0, N_e)`, or if a point refers to an</span>
-<span class="sd">            element :math:`\geq N_e`.</span>
-
-<span class="sd">        """</span>
-        <span class="n">n_elements</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="s2">"n_elements"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-        <span class="n">element_indices</span> <span class="o">=</span> <span class="n">_as_index_array</span><span class="p">(</span><span class="n">element_indices</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">,</span> <span class="s2">"element_indices"</span><span class="p">)</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-        <span class="n">mask</span><span class="p">[</span><span class="n">element_indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_elements</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">)</span></div>
-
-
-<div class="viewcode-block" id="IntegrationPoints.keep_elements">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.keep_elements.html#pysdic.IntegrationPoints.keep_elements">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">keep_elements</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span>
-        <span class="n">element_indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-        <span class="n">n_elements</span><span class="p">:</span> <span class="n">Integral</span><span class="p">,</span>
-        <span class="o">*</span><span class="p">,</span>
-        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Update the integration points after only some elements of their mesh are kept</span>
-<span class="sd">        (see :meth:`pysdic.Mesh.keep_connectivity_by_index`).</span>
-
-<span class="sd">        Equivalent to :meth:`filter_elements` with a mask of :math:`N_e` elements, True</span>
-<span class="sd">        for the kept elements.</span>
-
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        element_indices: ArrayLike</span>
-<span class="sd">            An integer array of shape :math:`(R,)` with the indices of the kept</span>
-<span class="sd">            elements, in :math:`[0, N_e)`. Duplicates are allowed.</span>
-
-<span class="sd">        n_elements: Integral</span>
-<span class="sd">            The number of elements :math:`N_e` of the mesh before the operation.</span>
-
-<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
-<span class="sd">            If False, the new integration points have no properties.</span>
-
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">            The integration points consistent with the new mesh.</span>
-
-<span class="sd">        Raises</span>
-<span class="sd">        ------</span>
-<span class="sd">        IndexError</span>
-<span class="sd">            If an element index is out of :math:`[0, N_e)`, or if a point refers to an</span>
-<span class="sd">            element :math:`\geq N_e`.</span>
-
-<span class="sd">        """</span>
-        <span class="n">n_elements</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="s2">"n_elements"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
-        <span class="n">element_indices</span> <span class="o">=</span> <span class="n">_as_index_array</span><span class="p">(</span><span class="n">element_indices</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">,</span> <span class="s2">"element_indices"</span><span class="p">)</span>
-        <span class="n">mask</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-        <span class="n">mask</span><span class="p">[</span><span class="n">element_indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_elements</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">remove_elements</span><span class="p">(</span>
+            <span class="n">numpy</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="n">mask</span><span class="p">),</span>
+            <span class="n">renumber</span><span class="o">=</span><span class="n">renumber</span><span class="p">,</span>
+            <span class="n">unlocate</span><span class="o">=</span><span class="n">unlocate</span><span class="p">,</span>
+            <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span><span class="p">,</span>
+        <span class="p">)</span></div>
 </div>
 
 </pre></div>

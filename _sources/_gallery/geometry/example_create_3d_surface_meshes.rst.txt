@@ -37,16 +37,18 @@ have a UV map, so they can be textured.
     - :ref:`example_create_2d_surface_meshes` for the 2D meshes (:math:`E = 2`).
     - :func:`pysdic.quadrangle_4_to_triangle_3` for the conversion of quadrangles into triangles.
 
-.. GENERATED FROM PYTHON SOURCE LINES 24-30
+.. GENERATED FROM PYTHON SOURCE LINES 24-32
 
 Height map
 ----------
 
 A height map is a surface :math:`z = f(x, y)`. The function is called once with the 2D
 grids of :math:`x` and :math:`y`. ``n_x`` and ``n_y`` are numbers of **vertices**: the
-vertex ``(i_x, i_y)`` is ``mesh.coordinates[i_y * n_x + i_x]``.
+vertex ``(i_x, i_y)`` is ``mesh.coordinates[i_y * n_x + i_x]``, and the element between
+the vertices ``(i_x, i_y)`` and ``(i_x + 1, i_y + 1)`` is
+``mesh.elements[i_y * (n_x - 1) + i_x]``. The normals point towards :math:`+z`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 30-50
+.. GENERATED FROM PYTHON SOURCE LINES 32-53
 
 .. code-block:: Python
 
@@ -64,6 +66,7 @@ vertex ``(i_x, i_y)`` is ``mesh.coordinates[i_y * n_x + i_x]``.
     )
     print(heightmap)
     print(f"Vertex (i_x=3, i_y=2): {heightmap.coordinates[2 * n_x + 3]}")
+    print(f"Element (i_x=3, i_y=2): {heightmap.elements[2 * (n_x - 1) + 3]}")
 
     plotter = Plotter3D()
     plotter.add_mesh(heightmap, face_color="lightblue", edge_color="black", vertex_size=4)
@@ -85,17 +88,17 @@ vertex ``(i_x, i_y)`` is ``mesh.coordinates[i_y * n_x + i_x]``.
 
     Mesh(n_vertices=150, n_dimensions=3, n_elements=126, n_vertices_per_element=4)
       - Element Type: 'quadrangle_4'
-      - Element property: 'uvmap' with shape (126, 8)
     Vertex (i_x=3, i_y=2): [-0.57142857 -0.55555556  0.05078834]
+    Element (i_x=3, i_y=2): [33 34 49 48]
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 51-52
+.. GENERATED FROM PYTHON SOURCE LINES 54-55
 
 Non-uniform grids are given with ``x_array`` and ``y_array`` instead of the bounds.
 
-.. GENERATED FROM PYTHON SOURCE LINES 52-64
+.. GENERATED FROM PYTHON SOURCE LINES 55-67
 
 .. code-block:: Python
 
@@ -123,7 +126,7 @@ Non-uniform grids are given with ``x_array`` and ``y_array`` instead of the boun
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 65-71
+.. GENERATED FROM PYTHON SOURCE LINES 68-74
 
 From quadrangles to triangles
 -----------------------------
@@ -132,7 +135,7 @@ Each quadrangle :math:`q` is split into the triangles :math:`2q` and :math:`2q +
 along one of its diagonals. The vertices, the properties and the UV map are kept. The
 meshes are displayed side by side with ``warp_by``.
 
-.. GENERATED FROM PYTHON SOURCE LINES 71-90
+.. GENERATED FROM PYTHON SOURCE LINES 74-93
 
 .. code-block:: Python
 
@@ -176,11 +179,11 @@ meshes are displayed side by side with ``warp_by``.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 91-92
+.. GENERATED FROM PYTHON SOURCE LINES 94-95
 
 :func:`pysdic.create_3d_triangle_3_heightmap` does both steps at once.
 
-.. GENERATED FROM PYTHON SOURCE LINES 92-103
+.. GENERATED FROM PYTHON SOURCE LINES 95-106
 
 .. code-block:: Python
 
@@ -205,23 +208,22 @@ meshes are displayed side by side with ``warp_by``.
 
     Mesh(n_vertices=150, n_dimensions=3, n_elements=252, n_vertices_per_element=3)
       - Element Type: 'triangle_3'
-      - Element property: 'uvmap' with shape (252, 6)
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 104-112
+.. GENERATED FROM PYTHON SOURCE LINES 107-115
 
 UV map and texture
 ------------------
 
 The UV map gives the texture coordinates of the vertices of each element. ``uv_layout``
 chooses which corner of the image goes to which corner of the grid (see
-:func:`pysdic.create_uniform_quadrangle_4_mesh`): with the layout 0, the upper-left
+:func:`pysdic.create_grid_quadrangle_4_mesh`): with the layout 0, the upper-left
 corner of the image (in gray here) is at the vertex :math:`(0, n_y - 1)`, and with the
 layout 3 at the vertex :math:`(0, 0)` (the texture is flipped along :math:`y`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 112-123
+.. GENERATED FROM PYTHON SOURCE LINES 115-126
 
 .. code-block:: Python
 
@@ -248,16 +250,22 @@ layout 3 at the vertex :math:`(0, 0)` (the texture is flipped along :math:`y`).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 124-130
+.. GENERATED FROM PYTHON SOURCE LINES 127-139
 
 Cylinders
 ---------
 
-A cylindrical surface of axis :math:`z` has a radius :math:`r = f(h, \theta)` (for an
-axisymmetric surface, ignore :math:`\theta`). With ``close=True``, the last and first
-angles are connected: the angles must stop one step before :math:`2\pi`.
+A cylindrical surface of axis :math:`z` has a radius :math:`r = f(\theta, h)` (for an
+axisymmetric surface, ignore :math:`\theta`). The angle :math:`\theta` plays the role of
+:math:`x` and the height :math:`h` the role of :math:`y`, in this order everywhere
+(arguments of :math:`f`, parameters, indexing): the vertex ``(i_t, i_h)`` is
+``mesh.coordinates[i_h * n_t + i_t]``, and the normals point away from the axis.
 
-.. GENERATED FROM PYTHON SOURCE LINES 130-146
+The angles can take any values spanning at most :math:`2\pi` (here in
+:math:`[-\pi, \pi]`). With ``close=True``, the last and first angles are connected, so a
+uniform closed grid stops one step before :math:`\pi`.
+
+.. GENERATED FROM PYTHON SOURCE LINES 139-155
 
 .. code-block:: Python
 
@@ -265,10 +273,10 @@ angles are connected: the angles must stop one step before :math:`2\pi`.
     from pysdic import create_3d_quadrangle_4_cylindrical, create_3d_triangle_3_cylindrical
 
     n_t = 24
-    closed_angles = (0.0, 2 * numpy.pi * (1 - 1 / n_t))
+    closed_angles = (-numpy.pi, numpy.pi - 2 * numpy.pi / n_t)
 
     cylinder = create_3d_quadrangle_4_cylindrical(
-        lambda h, t: 1.0 + 0.2 * numpy.cos(3 * t) * h, t_bounds=closed_angles, h_bounds=(0.0, 2.0), n_t=n_t, n_h=8, close=True
+        lambda t, h: 1.0 + 0.2 * numpy.cos(3 * t) * h, t_bounds=closed_angles, h_bounds=(0.0, 2.0), n_t=n_t, n_h=8, close=True
     )
     print(cylinder)
 
@@ -292,24 +300,23 @@ angles are connected: the angles must stop one step before :math:`2\pi`.
 
     Mesh(n_vertices=192, n_dimensions=3, n_elements=168, n_vertices_per_element=4)
       - Element Type: 'quadrangle_4'
-      - Element property: 'uvmap' with shape (168, 8)
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 147-150
+.. GENERATED FROM PYTHON SOURCE LINES 156-159
 
 With ``triangle_3`` elements and ``stick=True``, the vertices on the axis are merged and
 the degenerate triangles removed: the surface of revolution :math:`r = \sqrt{1 - h^2}`
 with :math:`h \in [-1, 1]` is a closed sphere.
 
-.. GENERATED FROM PYTHON SOURCE LINES 150-168
+.. GENERATED FROM PYTHON SOURCE LINES 159-177
 
 .. code-block:: Python
 
 
     sphere_of_revolution = create_3d_triangle_3_cylindrical(
-        lambda h, t: numpy.sqrt(numpy.clip(1.0 - h**2, 0.0, None)),
+        lambda t, h: numpy.sqrt(numpy.clip(1.0 - h**2, 0.0, None)),
         t_bounds=closed_angles,
         h_bounds=(-1.0, 1.0),
         n_t=n_t,
@@ -318,7 +325,7 @@ with :math:`h \in [-1, 1]` is a closed sphere.
         stick=True,
     )
     print(sphere_of_revolution)
-    print(f"Degenerate elements: {sphere_of_revolution.get_degenerated_elements_mask().sum()}")
+    print(f"Degenerate elements: {sphere_of_revolution.connectivity.is_degenerate().sum()}")
 
     plotter = Plotter3D()
     plotter.add_mesh(sphere_of_revolution, face_color="khaki", edge_color="black", show_vertices=False)
@@ -340,46 +347,56 @@ with :math:`h \in [-1, 1]` is a closed sphere.
 
     Mesh(n_vertices=314, n_dimensions=3, n_elements=624, n_vertices_per_element=3)
       - Element Type: 'triangle_3'
-      - Element property: 'uvmap' with shape (624, 6)
     Degenerate elements: 0
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 169-177
+.. GENERATED FROM PYTHON SOURCE LINES 178-192
 
 Spheres
 -------
 
-A spherical surface has a radius :math:`r = f(\theta, \phi)`, with the polar angle
-:math:`\theta` from the :math:`z`-axis and the azimuthal angle :math:`\phi`. The
-``quadrangle_4`` mesh is open at the poles. The ``triangle_3`` mesh is closed by a
-vertex at each pole (``add_north`` and ``add_south``, True by default), so its polar
-angles must be strictly between 0 and :math:`\pi`.
+A spherical surface has a radius :math:`r = f(\phi, \lambda)`, with the longitude
+:math:`\phi` and the latitude :math:`\lambda` (from :math:`-\pi/2` at the south pole to
+:math:`\pi/2` at the north pole). The longitude plays the role of :math:`x` and the
+latitude the role of :math:`y`, in this order everywhere: the vertex ``(i_lon, i_lat)`` is
+``mesh.coordinates[i_lat * n_lon + i_lon]``, from south to north, and the normals point
+outwards.
 
-.. GENERATED FROM PYTHON SOURCE LINES 177-201
+The ``quadrangle_4`` mesh is open at the poles. The ``triangle_3`` mesh can be closed by
+a vertex at each pole (``add_south`` and ``add_north``, False by default): the south pole
+is then the first vertex and the north pole the last one, so the latitudes must be
+strictly between :math:`-\pi/2` and :math:`\pi/2`.
+
+.. GENERATED FROM PYTHON SOURCE LINES 192-221
 
 .. code-block:: Python
 
 
     from pysdic import create_3d_quadrangle_4_spherical, create_3d_triangle_3_spherical
 
-    n_p = 30
-    closed_azimuths = (0.0, 2 * numpy.pi * (1 - 1 / n_p))
+    n_lon = 30
+    closed_longitudes = (-numpy.pi, numpy.pi - 2 * numpy.pi / n_lon)
 
     open_sphere = create_3d_quadrangle_4_spherical(
-        t_bounds=(0.3, numpy.pi - 0.3), p_bounds=closed_azimuths, n_t=12, n_p=n_p, close=True
+        lon_bounds=closed_longitudes, n_lon=n_lon,
+        lat_bounds=(-numpy.pi / 2 + 0.3, numpy.pi / 2 - 0.3), n_lat=12,
+        close=True,
     )
     closed_sphere = create_3d_triangle_3_spherical(
-        lambda t, p: 1.0 + 0.1 * numpy.sin(4 * p) * numpy.sin(t),
-        t_bounds=(0.1, numpy.pi - 0.1),
-        p_bounds=closed_azimuths,
-        n_t=15,
-        n_p=n_p,
+        lambda lon, lat: 1.0 + 0.1 * numpy.sin(4 * lon) * numpy.cos(lat),
+        lon_bounds=closed_longitudes,
+        n_lon=n_lon,
+        lat_bounds=(-numpy.pi / 2 + 0.1, numpy.pi / 2 - 0.1),
+        n_lat=15,
         close=True,
+        add_south=True,
+        add_north=True,
     )
     print(open_sphere)
     print(closed_sphere)
+    print(f"South pole: {closed_sphere.coordinates[0]}, north pole: {closed_sphere.coordinates[-1]}")
 
     plotter = Plotter3D()
     plotter.add_mesh(open_sphere, face_color="lightsteelblue", edge_color="black", show_vertices=False)
@@ -400,10 +417,9 @@ angles must be strictly between 0 and :math:`\pi`.
 
     Mesh(n_vertices=360, n_dimensions=3, n_elements=330, n_vertices_per_element=4)
       - Element Type: 'quadrangle_4'
-      - Element property: 'uvmap' with shape (330, 8)
     Mesh(n_vertices=452, n_dimensions=3, n_elements=900, n_vertices_per_element=3)
       - Element Type: 'triangle_3'
-      - Element property: 'uvmap' with shape (900, 6)
+    South pole: [ 0.  0. -1.], north pole: [0. 0. 1.]
 
 
 
@@ -411,7 +427,7 @@ angles must be strictly between 0 and :math:`\pi`.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 1.154 seconds)
+   **Total running time of the script:** (0 minutes 1.477 seconds)
 
 
 .. _sphx_glr_download__gallery_geometry_example_create_3d_surface_meshes.py:

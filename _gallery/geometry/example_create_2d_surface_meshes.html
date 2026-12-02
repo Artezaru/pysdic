@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Creating 2D surface meshes &#8212; pysdic 2.4.0 documentation</title>
+    <title>Creating 2D surface meshes &#8212; pysdic 3.0.0 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4d935f96"></script>
+    <script src="../../_static/documentation_options.js?v=acc74ff5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -128,7 +128,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.4.0 documentation</p>
+    <p class="title logo__title">pysdic 3.0.0 documentation</p>
   
 </a></div>
     
@@ -433,8 +433,11 @@ plane <span class="math notranslate nohighlight">\(z = 0\)</span>.</p>
 </div>
 <section id="rectangles">
 <h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Rectangles</a><a class="headerlink" href="#rectangles" title="Link to this heading">#</a></h2>
-<p>The vertex <code class="docutils literal notranslate"><span class="pre">(i_x,</span> <span class="pre">i_y)</span></code> is <code class="docutils literal notranslate"><span class="pre">mesh.coordinates[i_y</span> <span class="pre">*</span> <span class="pre">n_x</span> <span class="pre">+</span> <span class="pre">i_x]</span></code>, as for the 3D height
-maps.</p>
+<p>As for the 3D height maps, the vertex <code class="docutils literal notranslate"><span class="pre">(i_x,</span> <span class="pre">i_y)</span></code> is
+<code class="docutils literal notranslate"><span class="pre">mesh.coordinates[i_y</span> <span class="pre">*</span> <span class="pre">n_x</span> <span class="pre">+</span> <span class="pre">i_x]</span></code>, and the element between the vertices
+<code class="docutils literal notranslate"><span class="pre">(i_x,</span> <span class="pre">i_y)</span></code> and <code class="docutils literal notranslate"><span class="pre">(i_x</span> <span class="pre">+</span> <span class="pre">1,</span> <span class="pre">i_y</span> <span class="pre">+</span> <span class="pre">1)</span></code> is <code class="docutils literal notranslate"><span class="pre">mesh.elements[i_y</span> <span class="pre">*</span> <span class="pre">(n_x</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">+</span> <span class="pre">i_x]</span></code>.
+With <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> elements, this quadrangle <span class="math notranslate nohighlight">\(q\)</span> gives the triangles <span class="math notranslate nohighlight">\(2q\)</span>
+and <span class="math notranslate nohighlight">\(2q + 1\)</span>.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w">
 </span><span class="kn">from</span><span class="w"> </span><span class="nn">pysdic</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class reference internal" href="../../api/geometry/Plotter3D.html#pysdic.Plotter3D" title="pysdic.Plotter3D"><span class="n">Plotter3D</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_quadrangle_4_rectangle.html#pysdic.create_2d_quadrangle_4_rectangle" title="pysdic.create_2d_quadrangle_4_rectangle"><span class="n">create_2d_quadrangle_4_rectangle</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_triangle_3_rectangle.html#pysdic.create_2d_triangle_3_rectangle" title="pysdic.create_2d_triangle_3_rectangle"><span class="n">create_2d_triangle_3_rectangle</span></a><span class="w">
 </span><span class="w">
@@ -458,7 +461,6 @@ maps.</p>
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_example_create_2d_surface_meshes_001.png" srcset="../../_images/sphx_glr_example_create_2d_surface_meshes_001.png" alt="example create 2d surface meshes" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Mesh(n_vertices=45, n_dimensions=2, n_elements=32, n_vertices_per_element=4)
   - Element Type: 'quadrangle_4'
-  - Element property: 'uvmap' with shape (32, 8)
 Areas of the elements: 2.00 (expected 2.00)
 </pre></div>
 </div>
@@ -467,14 +469,15 @@ Areas of the elements: 2.00 (expected 2.00)
 <h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Polar grids</a><a class="headerlink" href="#polar-grids" title="Link to this heading">#</a></h2>
 <p>The vertex at the radius <span class="math notranslate nohighlight">\(r\)</span> and the angle <span class="math notranslate nohighlight">\(\theta\)</span> is
 <span class="math notranslate nohighlight">\((r \cos\theta, r \sin\theta)\)</span>, and the vertex <code class="docutils literal notranslate"><span class="pre">(i_r,</span> <span class="pre">i_t)</span></code> is
-<code class="docutils literal notranslate"><span class="pre">mesh.coordinates[i_t</span> <span class="pre">*</span> <span class="pre">n_r</span> <span class="pre">+</span> <span class="pre">i_r]</span></code>. With <code class="docutils literal notranslate"><span class="pre">close=True</span></code>, the angles must stop one step
-before <span class="math notranslate nohighlight">\(2\pi\)</span>.</p>
+<code class="docutils literal notranslate"><span class="pre">mesh.coordinates[i_t</span> <span class="pre">*</span> <span class="pre">n_r</span> <span class="pre">+</span> <span class="pre">i_r]</span></code>. The angles can take any values spanning at most
+<span class="math notranslate nohighlight">\(2\pi\)</span> (here in <span class="math notranslate nohighlight">\([-\pi, \pi]\)</span>). With <code class="docutils literal notranslate"><span class="pre">close=True</span></code>, the last and first
+angles are connected, so a uniform closed grid stops one step before <span class="math notranslate nohighlight">\(\pi\)</span>.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> polar grid needs strictly positive radii (an annulus). For a disk,
 the <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> polar grid with <code class="docutils literal notranslate"><span class="pre">stick=True</span></code> merges the vertices at the center.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">from</span><span class="w"> </span><span class="nn">pysdic</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_quadrangle_4_polar.html#pysdic.create_2d_quadrangle_4_polar" title="pysdic.create_2d_quadrangle_4_polar"><span class="n">create_2d_quadrangle_4_polar</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_triangle_3_polar.html#pysdic.create_2d_triangle_3_polar" title="pysdic.create_2d_triangle_3_polar"><span class="n">create_2d_triangle_3_polar</span></a><span class="w">
 </span><span class="w">
 </span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a> <span class="o">=</span> <span class="mi">24</span><span class="w">
-</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="tuple"><span class="n">closed_angles</span></a> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">numpy</span><span class="o">.</span><span class="n">pi</span></a> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">/</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a><span class="p">)</span><span class="p">)</span><span class="w">
+</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="tuple"><span class="n">closed_angles</span></a> <span class="o">=</span> <span class="p">(</span><span class="o">-</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">numpy</span><span class="o">.</span><span class="n">pi</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">numpy</span><span class="o">.</span><span class="n">pi</span></a> <span class="o">-</span> <span class="mi">2</span> <span class="o">*</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="float"><span class="n">numpy</span><span class="o">.</span><span class="n">pi</span></a> <span class="o">/</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a><span class="p">)</span><span class="w">
 </span><span class="w">
 </span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">annulus</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_quadrangle_4_polar.html#pysdic.create_2d_quadrangle_4_polar" title="pysdic.create_2d_quadrangle_4_polar"><span class="n">create_2d_quadrangle_4_polar</span></a><span class="p">(</span><span class="n">r_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span><span class="p">,</span> <span class="n">t_bounds</span><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="tuple"><span class="n">closed_angles</span></a><span class="p">,</span> <span class="n">n_r</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a><span class="p">,</span> <span class="n">close</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="w">
 </span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">disk</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_triangle_3_polar.html#pysdic.create_2d_triangle_3_polar" title="pysdic.create_2d_triangle_3_polar"><span class="n">create_2d_triangle_3_polar</span></a><span class="p">(</span><span class="n">r_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span><span class="p">,</span> <span class="n">t_bounds</span><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="tuple"><span class="n">closed_angles</span></a><span class="p">,</span> <span class="n">n_r</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">n_t</span></a><span class="p">,</span> <span class="n">close</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stick</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="w">
@@ -493,14 +496,12 @@ the <code class="docutils literal notranslate"><span class="pre">triangle_3</spa
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_example_create_2d_surface_meshes_002.png" srcset="../../_images/sphx_glr_example_create_2d_surface_meshes_002.png" alt="example create 2d surface meshes" class = "sphx-glr-single-img"/><div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Mesh(n_vertices=96, n_dimensions=2, n_elements=72, n_vertices_per_element=4)
   - Element Type: 'quadrangle_4'
-  - Element property: 'uvmap' with shape (72, 8)
 Mesh(n_vertices=121, n_dimensions=2, n_elements=216, n_vertices_per_element=3)
   - Element Type: 'triangle_3'
-  - Element property: 'uvmap' with shape (216, 6)
 Area of the disk: 3.106 (pi = 3.142)
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.350 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.368 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-gallery-geometry-example-create-2d-surface-meshes-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/9212e367ff9213fa9c4c1fb2c65fdaf2/example_create_2d_surface_meshes.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">example_create_2d_surface_meshes.ipynb</span></code></a></p>

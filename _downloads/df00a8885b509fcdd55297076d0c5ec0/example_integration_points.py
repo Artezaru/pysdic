@@ -144,14 +144,18 @@ plotter.show()
 # -----------------
 #
 # When elements are removed from a mesh, :meth:`pysdic.IntegrationPoints.filter_elements`
-# updates the points with the same mask: the points of the removed elements are unlocated
-# (element index ``-1``, not displayed) and the other element indices are renumbered.
+# updates the points with the same mask and ``renumber=True``: the element indices of the
+# kept points are renumbered as in the new mesh. The points of the removed elements are
+# removed, or unlocated with ``unlocate=True`` (element index ``-1``, not displayed).
+# :meth:`pysdic.Mesh.remove_unused_vertices` never removes an element, so the points stay
+# consistent.
 
 keep = mesh.compute_elements_centers()[:, 0] < 1.0  # The elements with x < 1
-filtered_mesh = mesh.filter_connectivity(keep).remove_unused_vertices()
-filtered_points = gauss_points.filter_elements(keep)
+filtered_mesh = mesh.filter_elements(keep).remove_unused_vertices()
+filtered_points = gauss_points.filter_elements(keep, renumber=True, unlocate=True)
 filtered_mesh.validate_integration_points(filtered_points)
 print(f"Located points: {filtered_points.n_located} / {filtered_points.n_points}")
+print(f"Without the unlocated points: {filtered_points.remove_unlocated().n_points}")
 
 plotter = Plotter3D()
 plotter.add_mesh(filtered_mesh, face_color="lightgray", show_vertices=False)
@@ -159,3 +163,12 @@ plotter.add_integration_points(filtered_points, filtered_mesh, color="red", size
 plotter.set_title("Gauss points after removing the elements with x > 1")
 plotter.plotter.view_xy()
 plotter.show()
+
+# %%
+# When the mesh removes elements itself (here the elements using a removed vertex), the
+# mesh methods return the mask of the kept elements with ``return_element_mask=True``.
+
+new_mesh, element_mask = mesh.remove_vertices([0], return_element_mask=True)
+new_points = gauss_points.filter_elements(element_mask, renumber=True)
+new_mesh.validate_integration_points(new_points)
+print(f"Removed elements: {(~element_mask).sum()}, remaining points: {new_points.n_points}")

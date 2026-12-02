@@ -27,8 +27,11 @@ plane :math:`z = 0`.
 # Rectangles
 # ----------
 #
-# The vertex ``(i_x, i_y)`` is ``mesh.coordinates[i_y * n_x + i_x]``, as for the 3D height
-# maps.
+# As for the 3D height maps, the vertex ``(i_x, i_y)`` is
+# ``mesh.coordinates[i_y * n_x + i_x]``, and the element between the vertices
+# ``(i_x, i_y)`` and ``(i_x + 1, i_y + 1)`` is ``mesh.elements[i_y * (n_x - 1) + i_x]``.
+# With ``triangle_3`` elements, this quadrangle :math:`q` gives the triangles :math:`2q`
+# and :math:`2q + 1`.
 
 import numpy
 from pysdic import Plotter3D, create_2d_quadrangle_4_rectangle, create_2d_triangle_3_rectangle
@@ -57,8 +60,9 @@ plotter.show()
 #
 # The vertex at the radius :math:`r` and the angle :math:`\theta` is
 # :math:`(r \cos\theta, r \sin\theta)`, and the vertex ``(i_r, i_t)`` is
-# ``mesh.coordinates[i_t * n_r + i_r]``. With ``close=True``, the angles must stop one step
-# before :math:`2\pi`.
+# ``mesh.coordinates[i_t * n_r + i_r]``. The angles can take any values spanning at most
+# :math:`2\pi` (here in :math:`[-\pi, \pi]`). With ``close=True``, the last and first
+# angles are connected, so a uniform closed grid stops one step before :math:`\pi`.
 #
 # The ``quadrangle_4`` polar grid needs strictly positive radii (an annulus). For a disk,
 # the ``triangle_3`` polar grid with ``stick=True`` merges the vertices at the center.
@@ -66,7 +70,7 @@ plotter.show()
 from pysdic import create_2d_quadrangle_4_polar, create_2d_triangle_3_polar
 
 n_t = 24
-closed_angles = (0.0, 2 * numpy.pi * (1 - 1 / n_t))
+closed_angles = (-numpy.pi, numpy.pi - 2 * numpy.pi / n_t)
 
 annulus = create_2d_quadrangle_4_polar(r_bounds=(0.5, 1.0), t_bounds=closed_angles, n_r=4, n_t=n_t, close=True)
 disk = create_2d_triangle_3_polar(r_bounds=(0.0, 1.0), t_bounds=closed_angles, n_r=6, n_t=n_t, close=True, stick=True)

@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.mesh_conversion &#8212; pysdic 2.4.0 documentation</title>
+    <title>pysdic.geometry.mesh_conversion &#8212; pysdic 3.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=4d935f96"></script>
+    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.4.0 documentation</p>
+    <p class="title logo__title">pysdic 3.0.0 documentation</p>
   
 </a></div>
     
@@ -394,16 +394,16 @@
     <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
     <span class="n">linear_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">quadratic_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">propagate_vertices_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="n">propagate_elements_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
     <span class="c1"># Quadratic mesh with one new vertex at the middle of each edge (shared by the elements of the edge)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must be a Mesh. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span> <span class="o">!=</span> <span class="n">linear_type</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must have the element type </span><span class="si">{</span><span class="n">linear_type</span><span class="si">!r}</span><span class="s2">. Got </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
-    <span class="n">propagate_vertices_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_vertices_properties</span><span class="p">,</span> <span class="s2">"propagate_vertices_properties"</span><span class="p">)</span>
-    <span class="n">propagate_elements_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_elements_properties</span><span class="p">,</span> <span class="s2">"propagate_elements_properties"</span><span class="p">)</span>
+    <span class="n">propagate_vertex_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="s2">"propagate_vertex_properties"</span><span class="p">)</span>
+    <span class="n">propagate_element_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_element_properties</span><span class="p">,</span> <span class="s2">"propagate_element_properties"</span><span class="p">)</span>
     <span class="n">N_v</span><span class="p">,</span> <span class="n">N_e</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_vertices</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span>
     <span class="n">local_edges</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">_LINEAR_EDGES</span><span class="p">[</span><span class="n">linear_type</span><span class="p">])</span>  <span class="c1"># (N_c, 2)</span>
     <span class="n">N_c</span> <span class="o">=</span> <span class="n">local_edges</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -418,31 +418,34 @@
     <span class="c1"># Mid-edge vertices at the middle of the straight edges, with the mean of the vertex properties</span>
     <span class="n">coordinates</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">mesh</span><span class="o">.</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">coordinates</span><span class="p">[</span><span class="n">edges</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">vertex_properties</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">propagate_vertices_properties</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">propagate_vertex_properties</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">values</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">floating</span><span class="p">):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"The vertex property </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> (dtype </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">) cannot be interpolated at the "</span>
-                    <span class="s2">"mid-edge vertices: only floating point properties can be propagated. Remove it or "</span>
-                    <span class="s2">"use propagate_vertices_properties=False."</span>
+                    <span class="sa">f</span><span class="s2">"The vertex property </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> (dtype </span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">) cannot be propagated: the "</span>
+                    <span class="s2">"values at the new mid-edge vertices are interpolated (mean of the two vertices of "</span>
+                    <span class="s2">"the edge), which requires a floating point property. Convert it to float, remove "</span>
+                    <span class="s2">"it, or use propagate_vertex_properties=False."</span>
                 <span class="p">)</span>
             <span class="n">vertex_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">values</span><span class="p">,</span> <span class="n">values</span><span class="p">[</span><span class="n">edges</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
-    <span class="c1"># Element properties copied, the UV map interpolated in each element (the seams are respected)</span>
+    <span class="c1"># Element properties copied (same elements)</span>
     <span class="n">element_properties</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">propagate_elements_properties</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">propagate_element_properties</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"uvmap"</span><span class="p">:</span>
-                <span class="n">uv</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (N_e, N_c, 2): (u, v) of the corners</span>
-                <span class="n">mid_uv</span> <span class="o">=</span> <span class="n">uv</span><span class="p">[:,</span> <span class="n">local_edges</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># (N_e, N_c, 2)</span>
-                <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">uv</span><span class="p">,</span> <span class="n">mid_uv</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="c1"># UV map (always converted): interpolated at the mid-edge nodes in each element (the seams are respected)</span>
+    <span class="n">uvmap</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">uv</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (N_e, N_c, 2): (u, v) of the corners</span>
+        <span class="n">mid_uv</span> <span class="o">=</span> <span class="n">uv</span><span class="p">[:,</span> <span class="n">local_edges</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># (N_e, N_c, 2)</span>
+        <span class="n">uvmap</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">uv</span><span class="p">,</span> <span class="n">mid_uv</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
 
     <span class="n">vertices</span> <span class="o">=</span> <span class="n">PointCloud</span><span class="p">(</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">n_dimensions</span><span class="o">=</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">vertex_properties</span><span class="p">)</span>
     <span class="n">connectivity</span> <span class="o">=</span> <span class="n">Connectivity</span><span class="p">(</span><span class="n">elements</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">element_properties</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="n">quadratic_type</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">Mesh</span><span class="o">.</span><span class="n">_from_owned</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">connectivity</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Mesh</span><span class="o">.</span><span class="n">_from_owned</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">connectivity</span><span class="p">,</span> <span class="n">uvmap</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="quadrangle_4_to_triangle_3">
@@ -452,8 +455,8 @@
     <span class="n">diagonal</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"first"</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Integral</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">propagate_vertices_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">propagate_elements_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Convert a ``quadrangle_4`` mesh to a ``triangle_3`` mesh by splitting each</span>
@@ -471,7 +474,7 @@
 <span class="sd">    - ``"random"``: a random diagonal for each quadrangle (see ``seed``).</span>
 
 <span class="sd">    The triangles keep the orientation of the quadrangles. The vertices are unchanged</span>
-<span class="sd">    (same order).</span>
+<span class="sd">    (same order). The UV map of the mesh, if set, is always split with the quadrangles.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -486,13 +489,12 @@
 <span class="sd">        The seed (or the random generator) of ``diagonal="random"``, for reproducible</span>
 <span class="sd">        results. Ignored for the other diagonals.</span>
 
-<span class="sd">    propagate_vertices_properties: bool, optional (default: ``True``)</span>
+<span class="sd">    propagate_vertex_properties: bool, optional (default: ``True``)</span>
 <span class="sd">        If True, the vertex properties are copied to the triangle mesh.</span>
 
-<span class="sd">    propagate_elements_properties: bool, optional (default: ``True``)</span>
+<span class="sd">    propagate_element_properties: bool, optional (default: ``True``)</span>
 <span class="sd">        If True, the element properties are copied to both triangles of each</span>
-<span class="sd">        quadrangle. The UV map (element property ``"uvmap"``) is split with the</span>
-<span class="sd">        quadrangles.</span>
+<span class="sd">        quadrangle.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -518,8 +520,8 @@
             <span class="sa">f</span><span class="s2">"Input 'mesh' must have the element type 'quadrangle_4'. Got </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">!r}</span><span class="s2">."</span>
         <span class="p">)</span>
     <span class="n">diagonal</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">diagonal</span><span class="p">,</span> <span class="s2">"diagonal"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"first"</span><span class="p">,</span> <span class="s2">"second"</span><span class="p">,</span> <span class="s2">"alternate"</span><span class="p">,</span> <span class="s2">"random"</span><span class="p">))</span>
-    <span class="n">propagate_vertices_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_vertices_properties</span><span class="p">,</span> <span class="s2">"propagate_vertices_properties"</span><span class="p">)</span>
-    <span class="n">propagate_elements_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_elements_properties</span><span class="p">,</span> <span class="s2">"propagate_elements_properties"</span><span class="p">)</span>
+    <span class="n">propagate_vertex_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="s2">"propagate_vertex_properties"</span><span class="p">)</span>
+    <span class="n">propagate_element_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_element_properties</span><span class="p">,</span> <span class="s2">"propagate_element_properties"</span><span class="p">)</span>
     <span class="n">N_e</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span>
 
     <span class="c1"># Diagonal of each quadrangle: True for "first", False for "second"</span>
@@ -546,18 +548,20 @@
     <span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">2</span> <span class="o">*</span> <span class="n">N_e</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>  <span class="c1"># Triangles 2q and 2q + 1 of the quadrangle q</span>
 
     <span class="n">element_properties</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">propagate_elements_properties</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">propagate_element_properties</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"uvmap"</span><span class="p">:</span>
-                <span class="n">uv</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (u_i, v_i) of the 4 vertices</span>
-                <span class="n">uv</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">take_along_axis</span><span class="p">(</span><span class="n">uv</span><span class="p">[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">],</span> <span class="n">local</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-                <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">uv</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">2</span> <span class="o">*</span> <span class="n">N_e</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 
-    <span class="n">vertices</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">copy_properties</span><span class="o">=</span><span class="n">propagate_vertices_properties</span><span class="p">)</span>
+    <span class="c1"># UV map (always converted): the (u, v) of the vertices of the two triangles of each quadrangle</span>
+    <span class="n">uvmap</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">uv</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (u_i, v_i) of the 4 vertices</span>
+        <span class="n">uv</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">take_along_axis</span><span class="p">(</span><span class="n">uv</span><span class="p">[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">],</span> <span class="n">local</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">uvmap</span> <span class="o">=</span> <span class="n">uv</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">2</span> <span class="o">*</span> <span class="n">N_e</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+
+    <span class="n">vertices</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">copy_properties</span><span class="o">=</span><span class="n">propagate_vertex_properties</span><span class="p">)</span>
     <span class="n">connectivity</span> <span class="o">=</span> <span class="n">Connectivity</span><span class="p">(</span><span class="n">triangles</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">element_properties</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="s2">"triangle_3"</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">Mesh</span><span class="o">.</span><span class="n">_from_owned</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">connectivity</span><span class="p">)</span></div>
+    <span class="k">return</span> <span class="n">Mesh</span><span class="o">.</span><span class="n">_from_owned</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">connectivity</span><span class="p">,</span> <span class="n">uvmap</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="triangle_3_to_triangle_6">
@@ -565,8 +569,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">triangle_3_to_triangle_6</span><span class="p">(</span>
     <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">propagate_vertices_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">propagate_elements_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Convert a ``triangle_3`` mesh to a ``triangle_6`` mesh by adding a vertex at the middle</span>
@@ -581,22 +585,28 @@
 <span class="sd">    The mid-edge vertices are added after them, one per edge, in the lexicographic order of</span>
 <span class="sd">    the (sorted) indices of the vertices of their edge. They are at the middle of the</span>
 <span class="sd">    straight edges: the geometry of the mesh is unchanged, curved edges can be obtained by</span>
-<span class="sd">    moving them afterwards.</span>
+<span class="sd">    moving them afterwards. The UV map of the mesh, if set, is always interpolated at the</span>
+<span class="sd">    mid-edge vertices in each element, so the seams of the UV map are respected.</span>
+
+<span class="sd">    .. warning::</span>
+
+<span class="sd">        With ``propagate_vertex_properties=True``, all the vertex properties must be</span>
+<span class="sd">        floating point properties: their values at the mid-edge vertices are interpolated.</span>
+<span class="sd">        An integer or boolean property (labels, masks, ...) raises a ``ValueError``:</span>
+<span class="sd">        convert it to float, remove it, or use ``propagate_vertex_properties=False``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    mesh: :class:`pysdic.Mesh`</span>
 <span class="sd">        A mesh with element type ``"triangle_3"``.</span>
 
-<span class="sd">    propagate_vertices_properties: bool, optional (default: ``True``)</span>
+<span class="sd">    propagate_vertex_properties: bool, optional (default: ``True``)</span>
 <span class="sd">        If True, the vertex properties are copied to the original vertices and interpolated</span>
-<span class="sd">        (mean of the two vertices of the edge) at the mid-edge vertices. Only floating point</span>
-<span class="sd">        properties can be interpolated.</span>
+<span class="sd">        (mean of the two vertices of the edge) at the mid-edge vertices (see the warning</span>
+<span class="sd">        above).</span>
 
-<span class="sd">    propagate_elements_properties: bool, optional (default: ``True``)</span>
-<span class="sd">        If True, the element properties are copied (same elements). The UV map (element</span>
-<span class="sd">        property ``"uvmap"``) is interpolated at the mid-edge vertices in each element, so</span>
-<span class="sd">        the seams of the UV map are respected.</span>
+<span class="sd">    propagate_element_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the element properties are copied (same elements).</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -627,7 +637,7 @@
 
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_add_mid_edge_nodes</span><span class="p">(</span>
-        <span class="n">mesh</span><span class="p">,</span> <span class="s2">"triangle_3"</span><span class="p">,</span> <span class="s2">"triangle_6"</span><span class="p">,</span> <span class="n">propagate_vertices_properties</span><span class="p">,</span> <span class="n">propagate_elements_properties</span>
+        <span class="n">mesh</span><span class="p">,</span> <span class="s2">"triangle_3"</span><span class="p">,</span> <span class="s2">"triangle_6"</span><span class="p">,</span> <span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="n">propagate_element_properties</span>
     <span class="p">)</span></div>
 
 
@@ -637,8 +647,8 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">quadrangle_4_to_quadrangle_8</span><span class="p">(</span>
     <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">propagate_vertices_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">propagate_elements_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Convert a ``quadrangle_4`` mesh to a ``quadrangle_8`` mesh by adding a vertex at the</span>
@@ -653,22 +663,28 @@
 <span class="sd">    The mid-edge vertices are added after them, one per edge, in the lexicographic order of</span>
 <span class="sd">    the (sorted) indices of the vertices of their edge. They are at the middle of the</span>
 <span class="sd">    straight edges: the geometry of the mesh is unchanged, curved edges can be obtained by</span>
-<span class="sd">    moving them afterwards.</span>
+<span class="sd">    moving them afterwards. The UV map of the mesh, if set, is always interpolated at the</span>
+<span class="sd">    mid-edge vertices in each element, so the seams of the UV map are respected.</span>
+
+<span class="sd">    .. warning::</span>
+
+<span class="sd">        With ``propagate_vertex_properties=True``, all the vertex properties must be</span>
+<span class="sd">        floating point properties: their values at the mid-edge vertices are interpolated.</span>
+<span class="sd">        An integer or boolean property (labels, masks, ...) raises a ``ValueError``:</span>
+<span class="sd">        convert it to float, remove it, or use ``propagate_vertex_properties=False``.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
 <span class="sd">    mesh: :class:`pysdic.Mesh`</span>
 <span class="sd">        A mesh with element type ``"quadrangle_4"``.</span>
 
-<span class="sd">    propagate_vertices_properties: bool, optional (default: ``True``)</span>
+<span class="sd">    propagate_vertex_properties: bool, optional (default: ``True``)</span>
 <span class="sd">        If True, the vertex properties are copied to the original vertices and interpolated</span>
-<span class="sd">        (mean of the two vertices of the edge) at the mid-edge vertices. Only floating point</span>
-<span class="sd">        properties can be interpolated.</span>
+<span class="sd">        (mean of the two vertices of the edge) at the mid-edge vertices (see the warning</span>
+<span class="sd">        above).</span>
 
-<span class="sd">    propagate_elements_properties: bool, optional (default: ``True``)</span>
-<span class="sd">        If True, the element properties are copied (same elements). The UV map (element</span>
-<span class="sd">        property ``"uvmap"``) is interpolated at the mid-edge vertices in each element, so</span>
-<span class="sd">        the seams of the UV map are respected.</span>
+<span class="sd">    propagate_element_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the element properties are copied (same elements).</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -698,7 +714,7 @@
 
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_add_mid_edge_nodes</span><span class="p">(</span>
-        <span class="n">mesh</span><span class="p">,</span> <span class="s2">"quadrangle_4"</span><span class="p">,</span> <span class="s2">"quadrangle_8"</span><span class="p">,</span> <span class="n">propagate_vertices_properties</span><span class="p">,</span> <span class="n">propagate_elements_properties</span>
+        <span class="n">mesh</span><span class="p">,</span> <span class="s2">"quadrangle_4"</span><span class="p">,</span> <span class="s2">"quadrangle_8"</span><span class="p">,</span> <span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="n">propagate_element_properties</span>
     <span class="p">)</span></div>
 
 </pre></div>

@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.point_cloud &#8212; pysdic 2.4.0 documentation</title>
+    <title>pysdic.geometry.point_cloud &#8212; pysdic 3.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=4d935f96"></script>
+    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.4.0 documentation</p>
+    <p class="title logo__title">pysdic 3.0.0 documentation</p>
   
 </a></div>
     
@@ -451,8 +451,8 @@
 <span class="sd">    the properties.</span>
 
 <span class="sd">    The methods never modify the point cloud in place: the methods that change the</span>
-<span class="sd">    points (:meth:`filter_points`, :meth:`frame_transform`, :meth:`remove_dimension`,</span>
-<span class="sd">    ...) return a new point cloud. Only the ``coordinates`` setter (same number of</span>
+<span class="sd">    points (:meth:`filter_points`, :meth:`keep_points`, :meth:`remove_points`,</span>
+<span class="sd">    :meth:`remove_non_finite`, :meth:`frame_transform`, ...) return a new point cloud. Only the ``coordinates`` setter (same number of</span>
 <span class="sd">    points) and the properties modify an existing point cloud.</span>
 
 <span class="sd">    .. note::</span>
@@ -970,8 +970,9 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        only_finite: bool, optional (default: ``False``)</span>
-<span class="sd">            If True, the points with non-finite coordinates are skipped. Otherwise, a</span>
-<span class="sd">            ``ValueError`` is raised if such points exist.</span>
+<span class="sd">            If True, the points with non-finite coordinates are skipped (see also</span>
+<span class="sd">            :meth:`remove_non_finite`). Otherwise, a ``ValueError`` is raised if such</span>
+<span class="sd">            points exist.</span>
 
 <span class="sd">        save_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the properties are not saved.</span>
@@ -1062,8 +1063,9 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        only_finite: bool, optional (default: ``False``)</span>
-<span class="sd">            If True, the points with non-finite coordinates are skipped. Otherwise, a</span>
-<span class="sd">            ``ValueError`` is raised if such points exist.</span>
+<span class="sd">            If True, the points with non-finite coordinates are skipped (see also</span>
+<span class="sd">            :meth:`remove_non_finite`). Otherwise, a ``ValueError`` is raised if such</span>
+<span class="sd">            points exist.</span>
 
 <span class="sd">        save_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the properties are not saved.</span>
@@ -1115,7 +1117,7 @@
         <span class="k">if</span> <span class="ow">not</span> <span class="n">only_finite</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">finite_mask</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"Point cloud contains NaN or infinite values. Consider using "</span>
-                <span class="s2">"'only_finite=True' to skip them."</span>
+                <span class="s2">"'only_finite=True' to skip them, or 'remove_non_finite()' to remove them."</span>
             <span class="p">)</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">finite_mask</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No finite points to save in the point cloud."</span><span class="p">)</span>
@@ -1228,8 +1230,9 @@
 <span class="sd">            If True, the file is written in binary format.</span>
 
 <span class="sd">        only_finite: bool, optional (default: ``False``)</span>
-<span class="sd">            If True, the points with non-finite coordinates are skipped. Otherwise, a</span>
-<span class="sd">            ``ValueError`` is raised if such points exist.</span>
+<span class="sd">            If True, the points with non-finite coordinates are skipped (see also</span>
+<span class="sd">            :meth:`remove_non_finite`). Otherwise, a ``ValueError`` is raised if such</span>
+<span class="sd">            points exist.</span>
 
 <span class="sd">        save_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the properties are not saved.</span>
@@ -1369,7 +1372,16 @@
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PointCloud</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the points selected by a boolean mask.</span>
+<span class="sd">        Keep the points selected by a boolean mask, and **remove** the others</span>
+<span class="sd">        (:math:`N_p` decreases).</span>
+
+<span class="sd">        The kept points keep their original order.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            - :meth:`remove_points` and :meth:`keep_points` to select the points by index.</span>
+<span class="sd">            - :meth:`remove_non_finite` to remove the points with NaN or infinite</span>
+<span class="sd">              coordinates.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1389,7 +1401,7 @@
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If the mask is not a boolean array (an integer array is rejected: use</span>
-<span class="sd">            :meth:`keep_points_by_index` for indices).</span>
+<span class="sd">            :meth:`keep_points` for indices).</span>
 
 <span class="sd">        ValueError</span>
 <span class="sd">            If the mask does not have the shape :math:`(N_p,)`.</span>
@@ -1411,16 +1423,18 @@
         <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="PointCloud.remove_points_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.PointCloud.remove_points_by_index.html#pysdic.PointCloud.remove_points_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">remove_points_by_index</span><span class="p">(</span>
+<div class="viewcode-block" id="PointCloud.remove_points">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.PointCloud.remove_points.html#pysdic.PointCloud.remove_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_points</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PointCloud</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Remove the points with the given indices.</span>
+<span class="sd">        Remove the points with the given indices (:math:`N_p` decreases).</span>
+
+<span class="sd">        The other points keep their original order. See :meth:`filter_points`.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1453,21 +1467,22 @@
         <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="PointCloud.keep_points_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.PointCloud.keep_points_by_index.html#pysdic.PointCloud.keep_points_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">keep_points_by_index</span><span class="p">(</span>
+<div class="viewcode-block" id="PointCloud.keep_points">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.PointCloud.keep_points.html#pysdic.PointCloud.keep_points">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep_points</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PointCloud</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the points with the given indices.</span>
+<span class="sd">        Keep the points with the given indices, and **remove** the others</span>
+<span class="sd">        (:math:`N_p` decreases). See :meth:`filter_points`.</span>
 
 <span class="sd">        .. note::</span>
 
 <span class="sd">            The points keep their original order and duplicated indices are ignored:</span>
-<span class="sd">            ``keep_points_by_index([2, 0])`` returns the points 0 and 2, in this order.</span>
+<span class="sd">            ``keep_points([2, 0])`` returns the points 0 and 2, in this order.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1497,6 +1512,43 @@
         <span class="n">mask</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span>
             <span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="PointCloud.remove_non_finite">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.PointCloud.remove_non_finite.html#pysdic.PointCloud.remove_non_finite">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_non_finite</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PointCloud</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Remove the points with at least one NaN or infinite coordinate (:math:`N_p`</span>
+<span class="sd">        decreases).</span>
+
+<span class="sd">        The other points keep their original order. Equivalent to</span>
+<span class="sd">        ``filter_points(is_finite())``.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
+<span class="sd">            If False, the new point cloud has no properties.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        :class:`pysdic.PointCloud`</span>
+<span class="sd">            The point cloud with only the finite points.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            import numpy</span>
+<span class="sd">            from pysdic import PointCloud</span>
+
+<span class="sd">            point_cloud = PointCloud([[0, 0, 0], [numpy.nan, 1, 0], [2, numpy.inf, 0], [3, 0, 0]])</span>
+<span class="sd">            print(point_cloud.remove_non_finite().n_points)  # 2</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">is_finite</span><span class="p">(),</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span>
         <span class="p">)</span></div>
 
 
@@ -2085,7 +2137,7 @@
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">show_bounds</span><span class="p">:</span>
             <span class="n">plotter</span><span class="o">.</span><span class="n">set_bounds</span><span class="p">()</span>
-        <span class="n">plotter</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">)</span>
+        <span class="n">plotter</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">title</span> <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
         <span class="n">plotter</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">screenshot</span><span class="o">=</span><span class="n">screenshot</span><span class="p">)</span></div>
 </div>
 

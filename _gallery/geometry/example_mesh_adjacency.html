@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Adjacency and neighborhoods of a mesh &#8212; pysdic 2.4.0 documentation</title>
+    <title>Adjacency and neighborhoods of a mesh &#8212; pysdic 3.0.0 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=4d935f96"></script>
+    <script src="../../_static/documentation_options.js?v=acc74ff5"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -128,7 +128,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.4.0 documentation</p>
+    <p class="title logo__title">pysdic 3.0.0 documentation</p>
   
 </a></div>
     
@@ -418,7 +418,7 @@ to download the full example code.</p>
 <p class="topic-title">Table of Contents</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="#a-small-mesh-with-special-cases" id="id1">A small mesh with special cases</a></p></li>
-<li><p><a class="reference internal" href="#adjacency-graphs" id="id2">Adjacency graphs</a></p></li>
+<li><p><a class="reference internal" href="#direct-neighbors" id="id2">Direct neighbors</a></p></li>
 <li><p><a class="reference internal" href="#neighborhoods" id="id3">Neighborhoods</a></p></li>
 </ul>
 </nav>
@@ -431,9 +431,14 @@ to download the full example code.</p>
 the neighbors of the vertex (or element) <span class="math notranslate nohighlight">\(i\)</span> are <code class="docutils literal notranslate"><span class="pre">matrix[i].indices</span></code>.</p>
 <div class="admonition seealso">
 <p class="admonition-title">See also</p>
-<p><a class="reference internal" href="../../api/fem/compute_vertices_distance_matrix.html#pysdic.fem.compute_vertices_distance_matrix" title="pysdic.fem.compute_vertices_distance_matrix"><code class="xref py py-func docutils literal notranslate"><span class="pre">pysdic.fem.compute_vertices_distance_matrix()</span></code></a> and
-<a class="reference internal" href="../../api/fem/compute_elements_distance_matrix.html#pysdic.fem.compute_elements_distance_matrix" title="pysdic.fem.compute_elements_distance_matrix"><code class="xref py py-func docutils literal notranslate"><span class="pre">pysdic.fem.compute_elements_distance_matrix()</span></code></a> for the distances between all the
-pairs of vertices or elements.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="../../api/fem/assemble_vertices_adjacency_graph.html#pysdic.fem.assemble_vertices_adjacency_graph" title="pysdic.fem.assemble_vertices_adjacency_graph"><code class="xref py py-func docutils literal notranslate"><span class="pre">pysdic.fem.assemble_vertices_adjacency_graph()</span></code></a> and
+<a class="reference internal" href="../../api/fem/assemble_elements_adjacency_graph.html#pysdic.fem.assemble_elements_adjacency_graph" title="pysdic.fem.assemble_elements_adjacency_graph"><code class="xref py py-func docutils literal notranslate"><span class="pre">pysdic.fem.assemble_elements_adjacency_graph()</span></code></a> to build the adjacency graphs
+from the elements, for more complex operations.</p></li>
+<li><p><a class="reference internal" href="../../api/fem/compute_vertices_distance_matrix.html#pysdic.fem.compute_vertices_distance_matrix" title="pysdic.fem.compute_vertices_distance_matrix"><code class="xref py py-func docutils literal notranslate"><span class="pre">pysdic.fem.compute_vertices_distance_matrix()</span></code></a> and
+<a class="reference internal" href="../../api/fem/compute_elements_distance_matrix.html#pysdic.fem.compute_elements_distance_matrix" title="pysdic.fem.compute_elements_distance_matrix"><code class="xref py py-func docutils literal notranslate"><span class="pre">pysdic.fem.compute_elements_distance_matrix()</span></code></a> for the distances between all
+the pairs of vertices or elements.</p></li>
+</ul>
 </div>
 <section id="a-small-mesh-with-special-cases">
 <h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">A small mesh with special cases</a><a class="headerlink" href="#a-small-mesh-with-special-cases" title="Link to this heading">#</a></h2>
@@ -454,16 +459,17 @@ pairs of vertices or elements.</p>
 </span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-method reference internal" href="../../api/geometry/_generated/pysdic.Mesh.quick_visualize.html#pysdic.Mesh.quick_visualize" title="pysdic.Mesh.quick_visualize"><span class="n">mesh</span><span class="o">.</span><span class="n">quick_visualize</span></a><span class="p">(</span><span class="n">edge_color</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">black</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">vertex_size</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">vertex_color</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">red</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">face_opacity</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">show_bounds</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <img src="../../_images/sphx_glr_example_mesh_adjacency_001.png" srcset="../../_images/sphx_glr_example_mesh_adjacency_001.png" alt="example mesh adjacency" class = "sphx-glr-single-img"/></section>
-<section id="adjacency-graphs">
-<h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Adjacency graphs</a><a class="headerlink" href="#adjacency-graphs" title="Link to this heading">#</a></h2>
-<p>The isolated vertex 8 has no neighbor, and the isolated element 5 has no neighbor.</p>
-<div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">vertices_graph</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-method reference internal" href="../../api/geometry/_generated/pysdic.Mesh.assemble_vertices_adjacency_graph.html#pysdic.Mesh.assemble_vertices_adjacency_graph" title="pysdic.Mesh.assemble_vertices_adjacency_graph"><span class="n">mesh</span><span class="o">.</span><span class="n">assemble_vertices_adjacency_graph</span></a><span class="p">(</span><span class="p">)</span>  <span class="c1"># (N_v, N_v)</span><span class="w">
-</span><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">elements_graph</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-method reference internal" href="../../api/geometry/_generated/pysdic.Mesh.assemble_elements_adjacency_graph.html#pysdic.Mesh.assemble_elements_adjacency_graph" title="pysdic.Mesh.assemble_elements_adjacency_graph"><span class="n">mesh</span><span class="o">.</span><span class="n">assemble_elements_adjacency_graph</span></a><span class="p">(</span><span class="p">)</span>  <span class="c1"># (N_e, N_e)</span><span class="w">
+<section id="direct-neighbors">
+<h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Direct neighbors</a><a class="headerlink" href="#direct-neighbors" title="Link to this heading">#</a></h2>
+<p>The direct neighbors are the neighborhood at the distance 1, without the vertex (or
+element) itself. The isolated vertex 8 and the isolated element 5 have no neighbor.</p>
+<div class="highlight-Python notranslate"><div class="highlight"><pre><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">vertices_neighbors</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-method reference internal" href="../../api/geometry/_generated/pysdic.Mesh.compute_vertices_neighborhood.html#pysdic.Mesh.compute_vertices_neighborhood" title="pysdic.Mesh.compute_vertices_neighborhood"><span class="n">mesh</span><span class="o">.</span><span class="n">compute_vertices_neighborhood</span></a><span class="p">(</span><span class="n">max_distance</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">self_neighborhood</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># (N_v, N_v)</span><span class="w">
+</span><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">elements_neighbors</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-method reference internal" href="../../api/geometry/_generated/pysdic.Mesh.compute_elements_neighborhood.html#pysdic.Mesh.compute_elements_neighborhood" title="pysdic.Mesh.compute_elements_neighborhood"><span class="n">mesh</span><span class="o">.</span><span class="n">compute_elements_neighborhood</span></a><span class="p">(</span><span class="n">max_distance</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">self_neighborhood</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># (N_e, N_e)</span><span class="w">
 </span><span class="w">
 </span><span class="k">for</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">vertex</span></a> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span><span class="p">:</span><span class="w">
-</span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="s2">Neighbors of vertex </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">vertex</span></a><span class="si">}</span><span class="s2">: </span><span class="si">{</span><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">vertices_graph</span></a><span class="p">[</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">vertex</span></a><span class="p">]</span><span class="o">.</span><span class="n">indices</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
+</span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="s2">Neighbors of vertex </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">vertex</span></a><span class="si">}</span><span class="s2">: </span><span class="si">{</span><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">vertices_neighbors</span></a><span class="p">[</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">vertex</span></a><span class="p">]</span><span class="o">.</span><span class="n">indices</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span><span class="k">for</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">element</span></a> <span class="ow">in</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span><span class="p">:</span><span class="w">
-</span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="s2">Neighbors of element </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">element</span></a><span class="si">}</span><span class="s2">: </span><span class="si">{</span><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">elements_graph</span></a><span class="p">[</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">element</span></a><span class="p">]</span><span class="o">.</span><span class="n">indices</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
+</span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="s2">Neighbors of element </span><span class="si">{</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">element</span></a><span class="si">}</span><span class="s2">: </span><span class="si">{</span><a class="sphx-glr-backref-module-scipy-sparse sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.sparse.csr_matrix.html#scipy.sparse.csr_matrix" title="scipy.sparse.csr_matrix"><span class="n">elements_neighbors</span></a><span class="p">[</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">element</span></a><span class="p">]</span><span class="o">.</span><span class="n">indices</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>Neighbors of vertex 1: [0 2 3 4]
 Neighbors of vertex 4: [1 2]
@@ -476,7 +482,8 @@ Neighbors of element 5: []
 <section id="neighborhoods">
 <h2><a class="toc-backref" href="#table-of-contents" role="doc-backlink">Neighborhoods</a><a class="headerlink" href="#neighborhoods" title="Link to this heading">#</a></h2>
 <p>The neighborhood at a distance <span class="math notranslate nohighlight">\(d\)</span> contains the vertices (or elements) reached in at
-most <span class="math notranslate nohighlight">\(d\)</span> steps of the adjacency graph, here on a larger 2D mesh.</p>
+most <span class="math notranslate nohighlight">\(d\)</span> steps of the adjacency graph, here on a larger 2D mesh. By default, it
+includes the vertex (or element) itself.</p>
 <div class="highlight-Python notranslate"><div class="highlight"><pre><span class="kn">from</span><span class="w"> </span><span class="nn">pysdic</span><span class="w"> </span><span class="kn">import</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class reference internal" href="../../api/geometry/Plotter3D.html#pysdic.Plotter3D" title="pysdic.Plotter3D"><span class="n">Plotter3D</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_triangle_3_rectangle.html#pysdic.create_2d_triangle_3_rectangle" title="pysdic.create_2d_triangle_3_rectangle"><span class="n">create_2d_triangle_3_rectangle</span></a><span class="w">
 </span><span class="w">
 </span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">grid</span></a> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/geometry/create_2d_triangle_3_rectangle.html#pysdic.create_2d_triangle_3_rectangle" title="pysdic.create_2d_triangle_3_rectangle"><span class="n">create_2d_triangle_3_rectangle</span></a><span class="p">(</span><span class="n">x_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span><span class="p">,</span> <span class="n">y_bounds</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span><span class="p">,</span> <span class="n">n_x</span><span class="o">=</span><span class="mi">11</span><span class="p">,</span> <span class="n">n_y</span><span class="o">=</span><span class="mi">11</span><span class="p">)</span><span class="w">
@@ -504,7 +511,7 @@ most <span class="math notranslate nohighlight">\(d\)</span> steps of the adjace
 10 elements at a distance &lt;= 1 of element 100
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.331 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 0.402 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-gallery-geometry-example-mesh-adjacency-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/5d84bbde5efd0b7e1c93d9c0d8f84d4b/example_mesh_adjacency.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">example_mesh_adjacency.ipynb</span></code></a></p>
@@ -568,7 +575,7 @@ most <span class="math notranslate nohighlight">\(d\)</span> steps of the adjace
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-small-mesh-with-special-cases">A small mesh with special cases</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#adjacency-graphs">Adjacency graphs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#direct-neighbors">Direct neighbors</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#neighborhoods">Neighborhoods</a></li>
 </ul>
   </nav></div>

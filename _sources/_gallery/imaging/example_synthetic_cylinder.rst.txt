@@ -38,18 +38,19 @@ All the lengths are in millimeters.
     Requires the optional package ``open3d`` (``pip install open3d``) for the ray casting
     of the 3D surface.
 
-.. GENERATED FROM PYTHON SOURCE LINES 25-33
+.. GENERATED FROM PYTHON SOURCE LINES 25-34
 
 The cylindrical surface
 -----------------------
 
-:func:`pysdic.create_3d_quadrangle_4_cylindrical` creates a cylinder of axis :math:`z`. A
-cyclic permutation of the coordinates (a rotation) puts its axis along :math:`X`:
+:func:`pysdic.create_3d_quadrangle_4_cylindrical` creates a cylinder of axis :math:`z` and
+radius :math:`f(\theta, h)`, here constant, with outward normals. A cyclic permutation of
+the coordinates (a rotation) puts its axis along :math:`X`:
 :math:`\vec{X}(\theta, h) = (h, R \cos\theta, R \sin\theta)`. Only the part facing the
 cameras is meshed, :math:`\theta \in [45°, 135°]` and :math:`h \in [-80, 80]`. With
 ``uv_layout=0``, the UV map is :math:`u \propto \theta` and :math:`v \propto h`.
 
-.. GENERATED FROM PYTHON SOURCE LINES 33-47
+.. GENERATED FROM PYTHON SOURCE LINES 34-48
 
 .. code-block:: Python
 
@@ -62,7 +63,7 @@ cameras is meshed, :math:`\theta \in [45°, 135°]` and :math:`h \in [-80, 80]`.
     h_bounds = (-80.0, 80.0)
 
     mesh = create_3d_quadrangle_4_cylindrical(
-        lambda h, t: radius, t_bounds=t_bounds, h_bounds=h_bounds, n_t=37, n_h=33, uv_layout=0
+        lambda t, h: radius, t_bounds=t_bounds, h_bounds=h_bounds, n_t=37, n_h=33, uv_layout=0
     )
     mesh.coordinates = mesh.coordinates[:, [2, 0, 1]]  # Axis of the cylinder along X
     print(mesh)
@@ -77,12 +78,11 @@ cameras is meshed, :math:`\theta \in [45°, 135°]` and :math:`h \in [-80, 80]`.
 
     Mesh(n_vertices=1221, n_dimensions=3, n_elements=1152, n_vertices_per_element=4)
       - Element Type: 'quadrangle_4'
-      - Element property: 'uvmap' with shape (1152, 8)
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 48-56
+.. GENERATED FROM PYTHON SOURCE LINES 49-57
 
 The speckle texture
 -------------------
@@ -93,7 +93,7 @@ speckle is isotropic on the surface. The first row of the texture is :math:`v = 
 (OpenGL convention). A wavelength of 2 mm gives spots of about 1 mm, i.e. 4 to 5 pixels
 in the images (a pixel sees about 0.22 mm of the surface).
 
-.. GENERATED FROM PYTHON SOURCE LINES 56-72
+.. GENERATED FROM PYTHON SOURCE LINES 57-73
 
 .. code-block:: Python
 
@@ -126,7 +126,7 @@ in the images (a pixel sees about 0.22 mm of the surface).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 73-81
+.. GENERATED FROM PYTHON SOURCE LINES 74-82
 
 The stereo rig
 --------------
@@ -137,7 +137,7 @@ of the cylinder from 500 mm, rotated by :math:`\pm 8°` around :math:`X` (stereo
 cylinder: the rows of the rotation :math:`R` are :math:`(\vec{x}_c, \vec{y}_c, \vec{z}_c)`
 and :math:`\vec{t} = -R \, \vec{C}`, with :math:`\vec{C}` the center of the camera.
 
-.. GENERATED FROM PYTHON SOURCE LINES 81-100
+.. GENERATED FROM PYTHON SOURCE LINES 82-101
 
 .. code-block:: Python
 
@@ -167,7 +167,7 @@ and :math:`\vec{t} = -R \, \vec{C}`, with :math:`\vec{C}` the center of the came
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 101-111
+.. GENERATED FROM PYTHON SOURCE LINES 102-112
 
 The synthetic images
 --------------------
@@ -180,7 +180,7 @@ rays per pixel: the texture is attached to the material and follows the displace
 acquisition adds a Gaussian noise of 1 gray level and a quantization on 8 bits. The ROI of
 each image is the zone of the displaced mesh (see :func:`pysdic.compute_projected_roi`).
 
-.. GENERATED FROM PYTHON SOURCE LINES 111-130
+.. GENERATED FROM PYTHON SOURCE LINES 112-131
 
 .. code-block:: Python
 
@@ -210,11 +210,11 @@ each image is the zone of the displaced mesh (see :func:`pysdic.compute_projecte
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 131-132
+.. GENERATED FROM PYTHON SOURCE LINES 132-133
 
 The images of the reference and of the last frame, with the displaced mesh and the ROI.
 
-.. GENERATED FROM PYTHON SOURCE LINES 132-144
+.. GENERATED FROM PYTHON SOURCE LINES 133-145
 
 .. code-block:: Python
 
@@ -268,7 +268,7 @@ The images of the reference and of the last frame, with the displaced mesh and t
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 145-153
+.. GENERATED FROM PYTHON SOURCE LINES 146-154
 
 Conservation of the gray levels
 -------------------------------
@@ -279,7 +279,7 @@ two views at the same material points only come from the noise, the rendering an
 interpolation: this is the minimum an SDIC can reach on these images. Without the
 displacement, the temporal residuals are of the order of the contrast of the speckle.
 
-.. GENERATED FROM PYTHON SOURCE LINES 153-188
+.. GENERATED FROM PYTHON SOURCE LINES 154-185
 
 .. code-block:: Python
 
@@ -291,11 +291,7 @@ displacement, the temporal residuals are of the order of the contrast of the spe
     for f, d in enumerate(displacements):
         for view in (left_views[f], right_views[f]):
             visible &= compute_visibility(mesh, integration_points, view, warp_by=d)
-    integration_points = IntegrationPoints(
-        integration_points.natural_coordinates[visible],
-        integration_points.element_indices[visible],
-        weights=integration_points.weights[visible],
-    )
+    integration_points = integration_points.filter_points(visible)  # The other points are removed
     print(f"{integration_points.n_points} visible integration points")
 
 
@@ -328,13 +324,13 @@ displacement, the temporal residuals are of the order of the contrast of the spe
 
     4608 visible integration points
     residual                         exact displacement    zero displacement
-    stereo, frame 0                                2.27                     
-    stereo, frame 1                                1.92                     
-    stereo, frame 2                                1.87                     
-    temporal left, frame 0 -> 1                    1.58                77.86
-    temporal right, frame 0 -> 1                   1.63                77.26
-    temporal left, frame 0 -> 2                    1.71                77.37
-    temporal right, frame 0 -> 2                   1.69                77.48
+    stereo, frame 0                                2.28                     
+    stereo, frame 1                                1.99                     
+    stereo, frame 2                                1.95                     
+    temporal left, frame 0 -> 1                    1.62                77.99
+    temporal right, frame 0 -> 1                   1.65                77.70
+    temporal left, frame 0 -> 2                    1.66                78.23
+    temporal right, frame 0 -> 2                   1.65                77.30
 
 
 
@@ -342,7 +338,7 @@ displacement, the temporal residuals are of the order of the contrast of the spe
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 53.150 seconds)
+   **Total running time of the script:** (1 minutes 10.429 seconds)
 
 
 .. _sphx_glr_download__gallery_imaging_example_synthetic_cylinder.py:

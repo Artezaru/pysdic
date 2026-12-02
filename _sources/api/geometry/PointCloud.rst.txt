@@ -70,11 +70,42 @@ Structure methods
 
    PointCloud.concatenate
    PointCloud.copy
-   PointCloud.filter_points
-   PointCloud.keep_points_by_index
-   PointCloud.remove_points_by_index
    PointCloud.insert_dimension
    PointCloud.remove_dimension
+
+
+Filtering methods
+^^^^^^^^^^^^^^^^^
+
+The filtering methods keep some points and **remove** the others (:math:`N_p` decreases).
+They never modify the point cloud in place: they return a new point cloud, in which the
+points keep their original order.
+
+The points are selected with a boolean mask of shape :math:`(N_p,)` (:meth:`filter_points`)
+or with their indices (:meth:`keep_points`, :meth:`remove_points`).
+:meth:`remove_non_finite` removes the points with at least one NaN or infinite coordinate.
+
+.. autosummary::
+   :toctree: ./_generated/
+   :signatures: long
+
+   PointCloud.filter_points
+   PointCloud.keep_points
+   PointCloud.remove_points
+   PointCloud.remove_non_finite
+
+.. code-block:: python
+   :linenos:
+
+   import numpy
+   from pysdic import PointCloud
+
+   point_cloud = PointCloud([[0, 0, 0], [numpy.nan, 1, 0], [2, 0, 0], [3, 0, 0]])
+
+   print(point_cloud.filter_points([True, False, True, True]).n_points)  # 3
+   print(point_cloud.keep_points([3, 0]).n_points)                       # 2 (points 0 and 3, in this order)
+   print(point_cloud.remove_points([0]).n_points)                        # 3
+   print(point_cloud.remove_non_finite().n_points)                       # 3
 
 
 Checks and geometry

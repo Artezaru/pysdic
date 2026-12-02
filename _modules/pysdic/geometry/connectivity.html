@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.connectivity &#8212; pysdic 2.4.0 documentation</title>
+    <title>pysdic.geometry.connectivity &#8212; pysdic 3.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=4d935f96"></script>
+    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 2.4.0 documentation</p>
+    <p class="title logo__title">pysdic 3.0.0 documentation</p>
   
 </a></div>
     
@@ -427,9 +427,9 @@
 <span class="sd">    :class:`pysdic.core.property_container.PropertyContainer`, accessible through the ``properties`` attribute</span>
 <span class="sd">    or directly with ``connectivity[name]``.</span>
 
-<span class="sd">    If ``element_type`` is given, the connectivity is associated with one of the</span>
-<span class="sd">    element types implemented in :mod:`pysdic.fem` (shape functions, Gauss points,</span>
-<span class="sd">    VTK export, ...):</span>
+<span class="sd">    Each connectivity has an ``element_type``, one of the element types implemented in</span>
+<span class="sd">    :mod:`pysdic.fem` (shape functions, Gauss points, VTK export, ...). It is</span>
+<span class="sd">    **required** at the creation and **cannot be changed** afterwards:</span>
 
 <span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
 <span class="sd">    | Element Type        | Description                                                       |</span>
@@ -486,9 +486,9 @@
 <span class="sd">        - or a :class:`pysdic.core.property_container.PropertyContainer` with :math:`N = N_e`, which is</span>
 <span class="sd">          **shared** (not copied).</span>
 
-<span class="sd">    element_type: Optional[str], optional (default: ``None``)</span>
-<span class="sd">        The type of the elements (case insensitive, see the table above). Its number</span>
-<span class="sd">        of vertices must match :math:`N_{vpe}`.</span>
+<span class="sd">    element_type: str</span>
+<span class="sd">        Required. The type of the elements (case insensitive, see the table above).</span>
+<span class="sd">        Its number of vertices must match :math:`N_{vpe}`.</span>
 
 
 <span class="sd">    Notes</span>
@@ -498,15 +498,15 @@
 <span class="sd">    to the properties.</span>
 
 <span class="sd">    The methods never modify the connectivity in place: the methods that change the</span>
-<span class="sd">    elements (:meth:`filter_elements`, :meth:`keep_elements_by_index`, ...) return a new</span>
-<span class="sd">    connectivity. Only the ``elements`` and ``element_type`` setters (same number of</span>
+<span class="sd">    elements (:meth:`filter_elements`, :meth:`keep_elements`, :meth:`remove_elements`,</span>
+<span class="sd">    ...) return a new connectivity. Only the ``elements`` setter (same number of</span>
 <span class="sd">    elements) and the properties modify an existing connectivity.</span>
 
 <span class="sd">    .. note::</span>
 
 <span class="sd">        A connectivity can be locked by an object of the package that owns it (for example the</span>
 <span class="sd">        mesh of an SDIC analysis, see :class:`pysdic.core.lockable.LockableMixin`): the</span>
-<span class="sd">        setters of ``elements`` and ``element_type`` then raise a :class:`RuntimeError` explaining why. The</span>
+<span class="sd">        setter of ``elements`` then raises a :class:`RuntimeError` explaining why. The</span>
 <span class="sd">        properties can always be modified. A copy (``copy``) is always unlocked.</span>
 
 <span class="sd">    """</span>
@@ -517,9 +517,9 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">elements</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">n_vertices_per_element</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">properties</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">],</span> <span class="n">PropertyContainer</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">element_type</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">n_vertices_per_element</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span>
             <span class="n">n_vertices_per_element</span><span class="p">,</span> <span class="s2">"n_vertices_per_element"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span>
@@ -546,9 +546,25 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_elements</span> <span class="o">=</span> <span class="n">elements</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span> <span class="o">=</span> <span class="n">props</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">element_type</span> <span class="o">=</span> <span class="n">element_type</span>  <span class="c1"># setter: validation and N_vpe consistency</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_as_element_type</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">elements</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">validate</span><span class="p">(</span><span class="n">recursive</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_as_element_type</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n_vertices_per_element</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="c1"># Validate an element type (lower case) with N_vpe vertices</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Input 'element_type' is required. Supported types are: "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">value</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">expected_N_vpe</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"The elements have </span><span class="si">{</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2"> vertices per element, which "</span>
+                <span class="sa">f</span><span class="s2">"does not match the expected </span><span class="si">{</span><span class="n">expected_N_vpe</span><span class="si">}</span><span class="s2"> for element type '</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">'."</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_as_elements</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span> <span class="n">n_vertices_per_element</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -579,8 +595,7 @@
 
 <span class="sd">        - The elements are a ``numpy.int64`` array of shape :math:`(N_e, N_{vpe})` with</span>
 <span class="sd">          :math:`N_{vpe} \geq 1` and non-negative indices.</span>
-<span class="sd">        - If ``element_type`` is set, it is an implemented type with :math:`N_{vpe}`</span>
-<span class="sd">          vertices.</span>
+<span class="sd">        - The element type is an implemented type with :math:`N_{vpe}` vertices.</span>
 <span class="sd">        - The properties are a :class:`pysdic.core.property_container.PropertyContainer` with</span>
 <span class="sd">          :math:`N = N_e`.</span>
 
@@ -621,21 +636,20 @@
             <span class="p">)</span>
 
         <span class="c1"># --- element type consistency ---</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"[Connectivity validate] Element type '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">' is not "</span>
-                    <span class="sa">f</span><span class="s2">"implemented. Supported types are: "</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
-                <span class="p">)</span>
-            <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">expected_N_vpe</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"[Connectivity validate] Current elements have "</span>
-                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2"> vertices per element, which does not "</span>
-                    <span class="sa">f</span><span class="s2">"match the expected </span><span class="si">{</span><span class="n">expected_N_vpe</span><span class="si">}</span><span class="s2"> for element type "</span>
-                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">'."</span>
-                <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[Connectivity validate] Element type '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">' is not "</span>
+                <span class="sa">f</span><span class="s2">"implemented. Supported types are: "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+        <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">expected_N_vpe</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[Connectivity validate] Current elements have "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2"> vertices per element, which does not "</span>
+                <span class="sa">f</span><span class="s2">"match the expected </span><span class="si">{</span><span class="n">expected_N_vpe</span><span class="si">}</span><span class="s2"> for element type "</span>
+                <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">'."</span>
+            <span class="p">)</span>
 
         <span class="c1"># --- properties must be a PropertyContainer with the same number of elements ---</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="p">,</span> <span class="n">PropertyContainer</span><span class="p">):</span>
@@ -737,66 +751,35 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_elements</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">element_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">element_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        [Get/Set] The type of the elements (see the table in</span>
-<span class="sd">        :class:`pysdic.Connectivity`), or ``None`` if no type is associated.</span>
+<span class="sd">        [Get] The type of the elements (see the table in :class:`pysdic.Connectivity`),</span>
+<span class="sd">        in lower case.</span>
 
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">        value: Optional[str]</span>
-<span class="sd">            An implemented element type (case insensitive) with :math:`N_{vpe}`</span>
-<span class="sd">            vertices, or ``None``.</span>
+<span class="sd">        The element type is set at the creation and cannot be changed: create a new</span>
+<span class="sd">        connectivity to use another type.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        Optional[str]</span>
-<span class="sd">            The element type in lower case, or ``None``.</span>
-
-<span class="sd">        Raises</span>
-<span class="sd">        ------</span>
-<span class="sd">        TypeError</span>
-<span class="sd">            If the value is not a string or ``None``.</span>
-
-<span class="sd">        ValueError</span>
-<span class="sd">            If the type is not implemented or if its number of vertices does not match</span>
-<span class="sd">            :math:`N_{vpe}`.</span>
-
-<span class="sd">        RuntimeError</span>
-<span class="sd">            If the connectivity is locked (see ``locked_message``).</span>
+<span class="sd">        str</span>
+<span class="sd">            The element type.</span>
 
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span>
 
-    <span class="nd">@element_type</span><span class="o">.</span><span class="n">setter</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">element_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_unlocked</span><span class="p">(</span><span class="s2">"set the element type"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">value</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-            <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">value</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">expected_N_vpe</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"Current elements have </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2"> vertices per "</span>
-                    <span class="sa">f</span><span class="s2">"element, which does not match the expected </span><span class="si">{</span><span class="n">expected_N_vpe</span><span class="si">}</span><span class="s2"> for "</span>
-                    <span class="sa">f</span><span class="s2">"element type '</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">'."</span>
-                <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="o">=</span> <span class="n">value</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_element_type_property</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-        <span class="c1"># Property of the element type in the fem mapping, or None if no type is set</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_element_type_property</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="c1"># Property of the element type in the fem mapping</span>
         <span class="k">return</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">n_topological_dimensions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">n_topological_dimensions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">        [Get] The topological dimension :math:`K` of the elements (1 for segments, 2</span>
-<span class="sd">        for triangles and quadrangles), or ``None`` if ``element_type`` is not set.</span>
+<span class="sd">        for triangles and quadrangles).</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        Optional[int]</span>
+<span class="sd">        int</span>
 <span class="sd">            The topological dimension of the elements.</span>
 
 <span class="sd">        """</span>
@@ -862,32 +845,31 @@
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">n_properties</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_meshio_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-        <span class="c1"># meshio cell type of the elements, or None if element_type is not set</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_meshio_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="c1"># meshio cell type of the elements</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"meshio_cell_type"</span><span class="p">)</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_vtk_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-        <span class="c1"># VTK cell type of the elements, or None if element_type is not set</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_vtk_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="c1"># VTK cell type of the elements</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"vtk_cell_type"</span><span class="p">)</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_expected_N_vpe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-        <span class="c1"># Number of vertices of the element type, or None if element_type is not set</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_expected_N_vpe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="c1"># Number of vertices of the element type</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"expected_N_vpe"</span><span class="p">)</span>
 
     <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_expected_K</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_expected_K</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
         <span class="c1"># Same as n_topological_dimensions (kept for internal callers)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"expected_K"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">string</span> <span class="o">=</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Connectivity(n_elements=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_elements</span><span class="si">}</span><span class="s2">, "</span>
-            <span class="sa">f</span><span class="s2">"n_vertices_per_element=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="sa">f</span><span class="s2">"n_vertices_per_element=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"element_type='</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">')"</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">string</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">  - Element Type: '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">'"</span>
         <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
             <span class="n">string</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">  - Property: '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">' with shape </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">get_shape</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
         <span class="k">return</span> <span class="n">string</span>
@@ -902,25 +884,25 @@
         <span class="bp">cls</span><span class="p">,</span>
         <span class="n">elements</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
+        <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">properties</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">],</span> <span class="n">PropertyContainer</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">element_type</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Connectivity</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">        Create a connectivity from an array of elements.</span>
 
-<span class="sd">        Equivalent to ``Connectivity(elements, properties=properties,</span>
-<span class="sd">        element_type=element_type)``.</span>
+<span class="sd">        Equivalent to ``Connectivity(elements, element_type=element_type,</span>
+<span class="sd">        properties=properties)``.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        elements: ArrayLike</span>
 <span class="sd">            An integer array of shape :math:`(N_e, N_{vpe})` with the vertex indices.</span>
 
+<span class="sd">        element_type: str</span>
+<span class="sd">            Required. The type of the elements (see :class:`pysdic.Connectivity`).</span>
+
 <span class="sd">        properties: Optional[Union[Dict[str, ArrayLike], PropertyContainer]], optional</span>
 <span class="sd">            The properties of the elements (see :class:`pysdic.Connectivity`).</span>
-
-<span class="sd">        element_type: Optional[str], optional (default: ``None``)</span>
-<span class="sd">            The type of the elements.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -961,9 +943,9 @@
 
 <span class="sd">        The dictionary must contain the key ``"elements"`` with an array of shape</span>
 <span class="sd">        :math:`(N_e, N_{vpe})`. The properties are read from the keys</span>
-<span class="sd">        ``"_property/{property_name}"``, and the element type from the optional key</span>
+<span class="sd">        ``"_property/{property_name}"``, and the element type from the key</span>
 <span class="sd">        ``"element_type"`` (a string, or an array with one string as written by the NPZ</span>
-<span class="sd">        and HDF5 serializers).</span>
+<span class="sd">        and HDF5 serializers) or from the parameter ``element_type``.</span>
 
 <span class="sd">        .. note::</span>
 
@@ -979,13 +961,18 @@
 <span class="sd">            If False, the properties are ignored.</span>
 
 <span class="sd">        element_type: Optional[str], optional (default: ``None``)</span>
-<span class="sd">            The expected element type. If the dictionary also defines one, both must</span>
-<span class="sd">            be the same.</span>
+<span class="sd">            The element type. Required if the dictionary does not define one. If the</span>
+<span class="sd">            dictionary also defines one, both must be the same.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        :class:`pysdic.Connectivity`</span>
 <span class="sd">            The new connectivity.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If no element type is defined, or if both element types differ.</span>
 
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
@@ -1013,6 +1000,11 @@
                     <span class="sa">f</span><span class="s2">"element_type '</span><span class="si">{</span><span class="n">read_element_type</span><span class="si">}</span><span class="s2">' in the input dictionary."</span>
                 <span class="p">)</span>
             <span class="n">element_type</span> <span class="o">=</span> <span class="n">read_element_type</span>
+        <span class="k">if</span> <span class="n">element_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The element type is required: the input dictionary has no key "</span>
+                <span class="s2">"'element_type', give it with the parameter 'element_type'."</span>
+            <span class="p">)</span>
 
         <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">elements</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">"elements"</span><span class="p">],</span> <span class="n">properties</span><span class="o">=</span><span class="n">properties</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="n">element_type</span><span class="p">)</span></div>
 
@@ -1024,7 +1016,7 @@
 <span class="sd">        Convert the connectivity to a flat dictionary.</span>
 
 <span class="sd">        The elements are stored under the key ``"elements"``, the properties under the</span>
-<span class="sd">        keys ``"_property/{property_name}"`` and the element type (if set) under the key</span>
+<span class="sd">        keys ``"_property/{property_name}"`` and the element type under the key</span>
 <span class="sd">        ``"element_type"``. All the arrays are copies.</span>
 
 <span class="sd">        .. note::</span>
@@ -1049,8 +1041,7 @@
         <span class="k">if</span> <span class="n">save_properties</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
                 <span class="n">data</span><span class="p">[</span><span class="sa">f</span><span class="s2">"_property/</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">data</span><span class="p">[</span><span class="s2">"element_type"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span>
+        <span class="n">data</span><span class="p">[</span><span class="s2">"element_type"</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span>
         <span class="k">return</span> <span class="n">data</span></div>
 
 
@@ -1070,8 +1061,7 @@
 <span class="sd">            The vertex indices are not shifted: both connectivities must refer to the</span>
 <span class="sd">            same set of vertices.</span>
 
-<span class="sd">        The element type of the result is the common element type of both</span>
-<span class="sd">        connectivities, or ``None`` if one of them has no type.</span>
+<span class="sd">        Both connectivities must have the same element type.</span>
 
 <span class="sd">        The properties are concatenated with :meth:`pysdic.core.property_container.PropertyContainer.concatenate`:</span>
 <span class="sd">        a property present in only one connectivity is completed with ``numpy.nan``</span>
@@ -1081,7 +1071,7 @@
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        other: :class:`pysdic.Connectivity`</span>
-<span class="sd">            The connectivity to append, with the same :math:`N_{vpe}`.</span>
+<span class="sd">            The connectivity to append, with the same element type.</span>
 
 <span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
 <span class="sd">            If False, the new connectivity has no properties.</span>
@@ -1094,29 +1084,17 @@
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If the numbers of vertices per element differ, or if both connectivities</span>
-<span class="sd">            have different element types.</span>
+<span class="sd">            If the element types differ.</span>
 
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Connectivity</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'other' must be a Connectivity. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">other</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">propagate_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_properties</span><span class="p">,</span> <span class="s2">"propagate_properties"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Connectivity instances must have the same number of vertices per "</span>
-                <span class="sa">f</span><span class="s2">"element to be concatenated. Got </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2"> and "</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2">."</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="n">other</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">_element_type</span>
-        <span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="o">!=</span> <span class="n">other</span><span class="o">.</span><span class="n">_element_type</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Connectivity instances with different element types cannot be "</span>
                 <span class="sa">f</span><span class="s2">"concatenated. Got '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">' and '</span><span class="si">{</span><span class="n">other</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">'."</span>
             <span class="p">)</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="o">==</span> <span class="n">other</span><span class="o">.</span><span class="n">_element_type</span> <span class="k">else</span> <span class="kc">None</span>
 
         <span class="n">concatenated_properties</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">if</span> <span class="n">propagate_properties</span><span class="p">:</span>
@@ -1128,7 +1106,7 @@
             <span class="n">elements</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">other</span><span class="o">.</span><span class="n">_elements</span><span class="p">)),</span>
             <span class="n">n_vertices_per_element</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="p">,</span>
             <span class="n">properties</span><span class="o">=</span><span class="n">concatenated_properties</span><span class="p">,</span>
-            <span class="n">element_type</span><span class="o">=</span><span class="n">element_type</span><span class="p">,</span>
+            <span class="n">element_type</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -1173,7 +1151,16 @@
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Connectivity</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the elements selected by a boolean mask (the element type is kept).</span>
+<span class="sd">        Keep the elements selected by a boolean mask, and **remove** the others</span>
+<span class="sd">        (:math:`N_e` decreases).</span>
+
+<span class="sd">        The kept elements keep their original order and the element type is kept. The</span>
+<span class="sd">        vertex indices are not changed.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            :meth:`pysdic.IntegrationPoints.filter_elements` with ``renumber=True`` to</span>
+<span class="sd">            update the integration points of the mesh after the same operation.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1193,7 +1180,7 @@
 <span class="sd">        ------</span>
 <span class="sd">        TypeError</span>
 <span class="sd">            If the mask is not a boolean array (an integer array is rejected: use</span>
-<span class="sd">            :meth:`keep_elements_by_index` for indices).</span>
+<span class="sd">            :meth:`keep_elements` for indices).</span>
 
 <span class="sd">        ValueError</span>
 <span class="sd">            If the mask does not have the shape :math:`(N_e,)`.</span>
@@ -1216,16 +1203,24 @@
         <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="Connectivity.remove_elements_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Connectivity.remove_elements_by_index.html#pysdic.Connectivity.remove_elements_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">remove_elements_by_index</span><span class="p">(</span>
+<div class="viewcode-block" id="Connectivity.remove_elements">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Connectivity.remove_elements.html#pysdic.Connectivity.remove_elements">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_elements</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Connectivity</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Remove the elements with the given indices.</span>
+<span class="sd">        Remove the elements with the given indices (:math:`N_e` decreases).</span>
+
+<span class="sd">        The other elements keep their original order and the element type is kept. The</span>
+<span class="sd">        vertex indices are not changed.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            :meth:`pysdic.IntegrationPoints.remove_elements` with ``renumber=True`` to</span>
+<span class="sd">            update the integration points of the mesh after the same operation.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1258,21 +1253,29 @@
         <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="Connectivity.keep_elements_by_index">
-<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Connectivity.keep_elements_by_index.html#pysdic.Connectivity.keep_elements_by_index">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">keep_elements_by_index</span><span class="p">(</span>
+<div class="viewcode-block" id="Connectivity.keep_elements">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Connectivity.keep_elements.html#pysdic.Connectivity.keep_elements">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keep_elements</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">indices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Connectivity</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">        Keep only the elements with the given indices.</span>
+<span class="sd">        Keep the elements with the given indices, and **remove** the others</span>
+<span class="sd">        (:math:`N_e` decreases).</span>
+
+<span class="sd">        The element type is kept. The vertex indices are not changed.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            :meth:`pysdic.IntegrationPoints.keep_elements` with ``renumber=True`` to</span>
+<span class="sd">            update the integration points of the mesh after the same operation.</span>
 
 <span class="sd">        .. note::</span>
 
 <span class="sd">            The elements keep their original order and duplicated indices are ignored:</span>
-<span class="sd">            ``keep_elements_by_index([2, 0])`` returns the elements 0 and 2, in this</span>
+<span class="sd">            ``keep_elements([2, 0])`` returns the elements 0 and 2, in this</span>
 <span class="sd">            order.</span>
 
 <span class="sd">        Parameters</span>
@@ -1303,6 +1306,47 @@
         <span class="n">mask</span><span class="p">[</span><span class="n">indices</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_elements</span><span class="p">(</span>
             <span class="n">mask</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Connectivity.remove_degenerate_elements">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Connectivity.remove_degenerate_elements.html#pysdic.Connectivity.remove_degenerate_elements">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_degenerate_elements</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Connectivity</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Remove the degenerate elements, i.e. the elements using the same vertex at</span>
+<span class="sd">        least twice (see :meth:`is_degenerate`). :math:`N_e` decreases.</span>
+
+<span class="sd">        The other elements keep their original order and the element type is kept. The</span>
+<span class="sd">        vertex indices are not changed. Equivalent to ``filter_elements(~is_degenerate())``.</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            :meth:`pysdic.IntegrationPoints.filter_elements` with ``renumber=True`` to</span>
+<span class="sd">            update the integration points of the mesh after the same operation.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
+<span class="sd">            If False, the new connectivity has no properties.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        :class:`pysdic.Connectivity`</span>
+<span class="sd">            The connectivity without degenerate elements.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import Connectivity</span>
+
+<span class="sd">            connectivity = Connectivity([[0, 1, 2], [1, 2, 2], [2, 3, 0]], element_type="triangle_3")</span>
+<span class="sd">            print(connectivity.remove_degenerate_elements().elements)  # [[0 1 2] [2 3 0]]</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_elements</span><span class="p">(</span>
+            <span class="o">~</span><span class="bp">self</span><span class="o">.</span><span class="n">is_degenerate</span><span class="p">(),</span> <span class="n">propagate_properties</span><span class="o">=</span><span class="n">propagate_properties</span>
         <span class="p">)</span></div>
 
 
@@ -1364,7 +1408,7 @@
 <span class="sd">            import numpy</span>
 <span class="sd">            from pysdic import Connectivity</span>
 
-<span class="sd">            connectivity = Connectivity([[0, 1, 2], [1, 3, 2]])</span>
+<span class="sd">            connectivity = Connectivity([[0, 1, 2], [1, 3, 2]], element_type="triangle_3")</span>
 
 <span class="sd">            print(connectivity.all_close([[1, 3, 2], [0, 1, 2]]))                 # False</span>
 <span class="sd">            print(connectivity.all_close([[1, 3, 2], [0, 1, 2]], ordered=False))  # True</span>
@@ -1505,6 +1549,39 @@
 <span class="sd">        """</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">_validate_real</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">"value"</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_elements</span> <span class="o">&gt;</span> <span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="Connectivity.is_degenerate">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Connectivity.is_degenerate.html#pysdic.Connectivity.is_degenerate">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_degenerate</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Check which elements are degenerate, i.e. use the same vertex at least twice.</span>
+
+<span class="sd">        .. note::</span>
+
+<span class="sd">            Only repeated indices are detected: an element with distinct but aligned</span>
+<span class="sd">            (or coincident) vertices is not considered degenerate, since the</span>
+<span class="sd">            connectivity does not know the coordinates of the vertices.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            A boolean array of shape :math:`(N_e,)`, True for the degenerate elements.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import Connectivity</span>
+
+<span class="sd">            connectivity = Connectivity([[0, 1, 2], [1, 2, 2], [2, 3, 0]], element_type="triangle_3")</span>
+<span class="sd">            print(connectivity.is_degenerate())  # [False  True False]</span>
+
+<span class="sd">        """</span>
+        <span class="n">sorted_indices</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">sorted_indices</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span> <span class="o">==</span> <span class="n">sorted_indices</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></div>
 </div>
 
 </pre></div>

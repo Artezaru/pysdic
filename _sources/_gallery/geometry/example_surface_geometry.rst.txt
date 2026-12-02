@@ -35,9 +35,11 @@ all the surface element types (``triangle_3``, ``triangle_6``, ``quadrangle_4``,
 ``quadrangle_8``).
 
 The orientation of the normals follows the order of the vertices of the elements (the
-``direct`` argument of the ``create_3d_*`` functions).
+``direct`` argument of the ``create_3d_*`` functions). With the default ``direct=True``,
+the normals of the height maps point towards :math:`+z`, and those of the cylinders and
+spheres point outwards.
 
-.. GENERATED FROM PYTHON SOURCE LINES 24-29
+.. GENERATED FROM PYTHON SOURCE LINES 26-31
 
 Areas of the elements
 ---------------------
@@ -45,7 +47,7 @@ Areas of the elements
 The area of an element is integrated with the Gauss points of its type. For a cylinder of
 radius 1 and height 2, the total area tends to :math:`4\pi` when the mesh is refined.
 
-.. GENERATED FROM PYTHON SOURCE LINES 29-45
+.. GENERATED FROM PYTHON SOURCE LINES 31-47
 
 .. code-block:: Python
 
@@ -55,7 +57,7 @@ radius 1 and height 2, the total area tends to :math:`4\pi` when the mesh is ref
 
     n_t = 20
     cylinder = create_3d_quadrangle_4_cylindrical(
-        t_bounds=(0.0, 2 * numpy.pi * (1 - 1 / n_t)), h_bounds=(0.0, 2.0), n_t=n_t, n_h=6, close=True
+        t_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_t), h_bounds=(0.0, 2.0), n_t=n_t, n_h=6, close=True
     )
     areas = cylinder.compute_elements_areas()  # (N_e,)
     print(f"Total area: {areas.sum():.4f} (cylinder: {4 * numpy.pi:.4f})")
@@ -83,7 +85,7 @@ radius 1 and height 2, the total area tends to :math:`4\pi` when the mesh is ref
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 46-52
+.. GENERATED FROM PYTHON SOURCE LINES 48-54
 
 Normals of the elements
 -----------------------
@@ -92,7 +94,7 @@ The normal of an element is computed at its center (see
 :meth:`pysdic.Mesh.compute_elements_centers`). Here it points outward, along the radial
 direction.
 
-.. GENERATED FROM PYTHON SOURCE LINES 52-63
+.. GENERATED FROM PYTHON SOURCE LINES 54-65
 
 .. code-block:: Python
 
@@ -120,30 +122,31 @@ direction.
 
  .. code-block:: none
 
-    Max deviation from the radial direction: 3.3e-16
+    Max deviation from the radial direction: 2.2e-16
 
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 64-69
+.. GENERATED FROM PYTHON SOURCE LINES 66-71
 
 Normals at the vertices
 -----------------------
 
 The normal at a vertex is the mean of the normals of its elements, weighted by their
-areas. With ``direct=False``, the normals of the sphere point outward.
+areas. On a closed sphere (with its two poles), the normals point outward.
 
-.. GENERATED FROM PYTHON SOURCE LINES 69-87
+.. GENERATED FROM PYTHON SOURCE LINES 71-90
 
 .. code-block:: Python
 
 
     from pysdic import create_3d_triangle_3_spherical
 
-    n_p = 24
+    n_lon = 24
     sphere = create_3d_triangle_3_spherical(
-        t_bounds=(0.15, numpy.pi - 0.15), p_bounds=(0.0, 2 * numpy.pi * (1 - 1 / n_p)), n_t=12, n_p=n_p,
-        close=True, direct=False,
+        lon_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_lon), n_lon=n_lon,
+        lat_bounds=(-numpy.pi / 2 + 0.15, numpy.pi / 2 - 0.15), n_lat=12,
+        close=True, add_south=True, add_north=True,
     )
     vertex_normals = sphere.compute_vertices_normals()  # (N_v, 3)
     radial = sphere.coordinates / numpy.linalg.norm(sphere.coordinates, axis=1, keepdims=True)
@@ -173,7 +176,7 @@ areas. With ``direct=False``, the normals of the sphere point outward.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 88-93
+.. GENERATED FROM PYTHON SOURCE LINES 91-96
 
 Normals at integration points
 -----------------------------
@@ -181,7 +184,7 @@ Normals at integration points
 On a curved element (here the bilinear quadrangles of the surface :math:`z = 0.4\,xy`),
 the normal varies inside the element: it can be computed at any integration point.
 
-.. GENERATED FROM PYTHON SOURCE LINES 93-105
+.. GENERATED FROM PYTHON SOURCE LINES 96-108
 
 .. code-block:: Python
 
@@ -222,7 +225,7 @@ the normal varies inside the element: it can be computed at any integration poin
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 0.626 seconds)
+   **Total running time of the script:** (0 minutes 0.813 seconds)
 
 
 .. _sphx_glr_download__gallery_geometry_example_surface_geometry.py:

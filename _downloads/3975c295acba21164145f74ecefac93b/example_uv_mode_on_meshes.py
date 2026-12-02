@@ -15,7 +15,7 @@ between the corners of the grid:
 - ``"index"``: proportional to the indices of the vertices. The texture follows the
   discretization of the grid.
 - ``"parametric"`` (default): proportional to the coordinates of the grid
-  (:math:`(\phi, \theta)` for a sphere, :math:`(r, \theta)` for a polar grid). The texture
+  (:math:`(\phi, \lambda)` for a sphere, :math:`(r, \theta)` for a polar grid). The texture
   no longer depends on the discretization, but it is stretched by the curvature of the
   coordinates.
 - ``"parametric-angle"`` (spheres and 2D polar grids only): a conformal projection that
@@ -59,36 +59,38 @@ def shift(mesh, dx):
 # Sphere
 # ------
 #
-# The polar angles are refined near the poles (non-uniform grid). The UV square
+# The latitudes are refined near the poles (non-uniform grid). The UV square
 # :math:`[0, 1]^2` is stretched onto the whole image, so the image must have the aspect
-# ratio of the projected grid, :math:`L_\phi / L_\theta` for ``"parametric"``
+# ratio of the projected grid, :math:`L_\phi / L_\lambda` for ``"parametric"``
 # (equirectangular) and :math:`L_\phi / L_\psi` with
-# :math:`\psi = \ln \tan(\theta / 2)` for ``"parametric-angle"`` (Mercator).
+# :math:`\psi = \ln \tan(\pi/4 + \lambda/2)` for ``"parametric-angle"`` (Mercator). With
+# the default ``uv_layout=0``, the north is at the top of the image and the east to the
+# right.
 
 from pysdic import create_3d_quadrangle_4_spherical
 
-n_p, n_t = 48, 16
-t0, t1 = 0.15, numpy.pi - 0.15
-t_array = t0 + (t1 - t0) * 0.5 * (1.0 - numpy.cos(numpy.linspace(0.0, numpy.pi, n_t)))  # Denser near the poles
-p_bounds = (0.0, 2 * numpy.pi * (1 - 1 / n_p))
+n_lon, n_lat = 48, 16
+lat0, lat1 = -numpy.pi / 2 + 0.15, numpy.pi / 2 - 0.15
+lat_array = lat0 + (lat1 - lat0) * 0.5 * (1.0 - numpy.cos(numpy.linspace(0.0, numpy.pi, n_lat)))  # Denser near the poles
+lon_bounds = (-numpy.pi, numpy.pi - 2 * numpy.pi / n_lon)
 
 L_phi = 2 * numpy.pi  # Closed mesh
-L_theta = t1 - t0
-L_psi = numpy.log(numpy.tan(t1 / 2)) - numpy.log(numpy.tan(t0 / 2))
-print(f"Equirectangular ratio L_phi / L_theta = {L_phi / L_theta:.3f}")
-print(f"Mercator ratio        L_phi / L_psi   = {L_phi / L_psi:.3f}")
+L_lambda = lat1 - lat0
+L_psi = numpy.log(numpy.tan(numpy.pi / 4 + lat1 / 2)) - numpy.log(numpy.tan(numpy.pi / 4 + lat0 / 2))
+print(f"Equirectangular ratio L_phi / L_lambda = {L_phi / L_lambda:.3f}")
+print(f"Mercator ratio        L_phi / L_psi    = {L_phi / L_psi:.3f}")
 
 n_dots = 36  # Along phi
 textures = {
-    "index": dot_pattern(n_dots, round(n_dots * L_theta / L_phi)),
-    "parametric": dot_pattern(n_dots, round(n_dots * L_theta / L_phi)),
+    "index": dot_pattern(n_dots, round(n_dots * L_lambda / L_phi)),
+    "parametric": dot_pattern(n_dots, round(n_dots * L_lambda / L_phi)),
     "parametric-angle": dot_pattern(n_dots, round(n_dots * L_psi / L_phi)),
 }
 
 plotter = Plotter3D()
 for i, (uv_mode, texture) in enumerate(textures.items()):
     sphere = create_3d_quadrangle_4_spherical(
-        t_array=t_array, p_bounds=p_bounds, n_p=n_p, close=True, uv_mode=uv_mode
+        lon_bounds=lon_bounds, n_lon=n_lon, lat_array=lat_array, close=True, uv_mode=uv_mode
     )
     plotter.add_mesh(sphere, warp_by=shift(sphere, 2.5 * i), texture=texture, show_edges=False, show_vertices=False)
 plotter.set_title("Sphere: index, parametric, parametric-angle")
@@ -98,19 +100,19 @@ plotter.show()
 # - ``"index"``: each ring of elements gets the same height of texture, so the dots are
 #   flattened near the poles (small rings) and elongated at the equator (large rings).
 # - ``"parametric"``: the dots no longer depend on the grid, but they are stretched along
-#   :math:`\phi` by :math:`1 / \sin\theta` near the poles.
+#   :math:`\phi` by :math:`1 / \cos\lambda` near the poles.
 # - ``"parametric-angle"``: the dots are round everywhere, and smaller near the poles
-#   (local scale :math:`\sin\theta`).
+#   (local scale :math:`\cos\lambda`).
 #
 # The radius :math:`f` is not used by the UV map: a sphere of any radius, or a deformed
 # sphere, gets the same UV map as the unit sphere, and the texture follows the deformation.
 
 deformed = create_3d_quadrangle_4_spherical(
-    lambda t, p: 1.0 + 0.15 * numpy.sin(4 * p) * numpy.sin(t),
-    t_array=t_array, p_bounds=p_bounds, n_p=n_p, close=True, uv_mode="parametric-angle",
+    lambda lon, lat: 1.0 + 0.15 * numpy.sin(4 * lon) * numpy.cos(lat),
+    lon_bounds=lon_bounds, n_lon=n_lon, lat_array=lat_array, close=True, uv_mode="parametric-angle",
 )
 unit = create_3d_quadrangle_4_spherical(
-    t_array=t_array, p_bounds=p_bounds, n_p=n_p, close=True, uv_mode="parametric-angle"
+    lon_bounds=lon_bounds, n_lon=n_lon, lat_array=lat_array, close=True, uv_mode="parametric-angle"
 )
 print(f"Same UV map as the unit sphere: {numpy.array_equal(deformed.uvmap, unit.uvmap)}")
 
@@ -129,8 +131,8 @@ plotter.show()
 # 2D polar grid
 # -------------
 #
-# The same modes exist for the 2D polar grids, with :math:`r` as the first axis of the grid
-# (along :math:`u` with the layout 0) and :math:`\theta` as the second one. The
+# The same modes exist for the 2D polar grids, with :math:`r` as the :math:`x` axis of the
+# grid (along :math:`u` with the layout 0) and :math:`\theta` as the :math:`y` axis. The
 # ``"parametric-angle"`` mode is the log-polar projection :math:`(\ln r, \theta)`. The
 # radii are refined near the center. The 2D mesh is displayed in the plane :math:`z = 0`.
 
@@ -148,7 +150,7 @@ def to_3d(mesh):
 n_r, n_t = 12, 64
 r0, r1 = 0.2, 1.0
 r_array = r0 + (r1 - r0) * numpy.linspace(0.0, 1.0, n_r) ** 2  # Denser near the center
-t_bounds = (0.0, 2 * numpy.pi * (1 - 1 / n_t))
+t_bounds = (-numpy.pi, numpy.pi - 2 * numpy.pi / n_t)
 
 L_theta = 2 * numpy.pi  # Closed mesh
 L_r = r1 - r0
