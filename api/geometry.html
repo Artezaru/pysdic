@@ -618,6 +618,7 @@
 <li class="toctree-l3"><a class="reference internal" href="geometry/_generated/pysdic.IntegrationPoints.from_npz_file.html">pysdic.IntegrationPoints.from_npz_file</a></li>
 </ul>
 </details></li>
+<li class="toctree-l2"><a class="reference internal" href="geometry/create_grid_quadrangle_4_mesh.html">pysdic.create_grid_quadrangle_4_mesh</a></li>
 <li class="toctree-l2"><a class="reference internal" href="geometry/create_3d_quadrangle_4_heightmap.html">pysdic.create_3d_quadrangle_4_heightmap</a></li>
 <li class="toctree-l2"><a class="reference internal" href="geometry/create_3d_triangle_3_heightmap.html">pysdic.create_3d_triangle_3_heightmap</a></li>
 <li class="toctree-l2"><a class="reference internal" href="geometry/create_3d_quadrangle_4_cylindrical.html">pysdic.create_3d_quadrangle_4_cylindrical</a></li>
@@ -1273,10 +1274,11 @@
 <ul class="simple">
 <li><p><a class="reference internal" href="#definition-of-notations" id="id1">Definition of Notations</a></p></li>
 <li><p><a class="reference internal" href="#geometrical-objects" id="id2">Geometrical objects</a></p></li>
-<li><p><a class="reference internal" href="#creating-3d-surface-meshes" id="id3">Creating 3D surface meshes</a></p></li>
-<li><p><a class="reference internal" href="#creating-2d-surface-meshes" id="id4">Creating 2D surface meshes</a></p></li>
-<li><p><a class="reference internal" href="#converting-meshes" id="id5">Converting meshes</a></p></li>
-<li><p><a class="reference internal" href="#visualization" id="id6">Visualization</a></p></li>
+<li><p><a class="reference internal" href="#meshes-of-a-grid-of-vertices" id="id3">Meshes of a grid of vertices</a></p></li>
+<li><p><a class="reference internal" href="#creating-3d-surface-meshes" id="id4">Creating 3D surface meshes</a></p></li>
+<li><p><a class="reference internal" href="#creating-2d-surface-meshes" id="id5">Creating 2D surface meshes</a></p></li>
+<li><p><a class="reference internal" href="#converting-meshes" id="id6">Converting meshes</a></p></li>
+<li><p><a class="reference internal" href="#visualization" id="id7">Visualization</a></p></li>
 </ul>
 </nav>
 <p>The package <code class="docutils literal notranslate"><span class="pre">pysdic</span></code> provides objects to store and process the geometry of the observed
@@ -1307,55 +1309,71 @@ saved to JSON, HDF5 and NPZ files.</p>
 <h2><a class="toc-backref" href="#id2" role="doc-backlink">Geometrical objects</a><a class="headerlink" href="#geometrical-objects" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="geometry/PointCloud.html"><span class="doc">PointCloud</span></a>: A cloud of <span class="math notranslate nohighlight">\(N_p\)</span> points in a space of dimension <span class="math notranslate nohighlight">\(E\)</span>, with properties for each point.</p></li>
-<li><p><a class="reference internal" href="geometry/Connectivity.html"><span class="doc">Connectivity</span></a>: The <span class="math notranslate nohighlight">\(N_e\)</span> elements of a mesh (vertex indices), with an element type and properties for each element.</p></li>
-<li><p><a class="reference internal" href="geometry/Mesh.html"><span class="doc">Mesh</span></a>: A mesh made of vertices (<a class="reference internal" href="geometry/PointCloud.html#pysdic.PointCloud" title="pysdic.PointCloud"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.PointCloud</span></code></a>) and elements (<a class="reference internal" href="geometry/Connectivity.html#pysdic.Connectivity" title="pysdic.Connectivity"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Connectivity</span></code></a>), with the finite element operations, the geometry of the elements, the ray casting and the neighborhoods.</p></li>
+<li><p><a class="reference internal" href="geometry/Connectivity.html"><span class="doc">Connectivity</span></a>: The <span class="math notranslate nohighlight">\(N_e\)</span> elements of a mesh (vertex indices), with an element type (required and fixed at the creation) and properties for each element.</p></li>
+<li><p><a class="reference internal" href="geometry/Mesh.html"><span class="doc">Mesh</span></a>: A mesh made of vertices (<a class="reference internal" href="geometry/PointCloud.html#pysdic.PointCloud" title="pysdic.PointCloud"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.PointCloud</span></code></a>) and elements (<a class="reference internal" href="geometry/Connectivity.html#pysdic.Connectivity" title="pysdic.Connectivity"><code class="xref py py-class docutils literal notranslate"><span class="pre">pysdic.Connectivity</span></code></a>), with an optional UV map, the finite element operations, the geometry of the elements, the ray casting and the neighborhoods.</p></li>
 <li><p><a class="reference internal" href="geometry/IntegrationPoints.html"><span class="doc">IntegrationPoints</span></a>: <span class="math notranslate nohighlight">\(N_p\)</span> points located in the elements of a mesh by their element index and natural coordinates, with weights and properties.</p></li>
 </ul>
 <div class="toctree-wrapper compound">
 </div>
 </section>
-<section id="creating-3d-surface-meshes">
-<h2><a class="toc-backref" href="#id3" role="doc-backlink">Creating 3D surface meshes</a><a class="headerlink" href="#creating-3d-surface-meshes" title="Link to this heading">#</a></h2>
-<p>Create structured surface meshes on a grid of <span class="math notranslate nohighlight">\((n_1, n_2)\)</span> vertices, with a UV map for texturing.
-The <code class="docutils literal notranslate"><span class="pre">n_*</span></code> arguments are numbers of <strong>vertices</strong>, and the surfaces can be placed in any local frame
-with the <code class="docutils literal notranslate"><span class="pre">frame</span></code> argument (requires the optional package <code class="docutils literal notranslate"><span class="pre">py3dframe</span></code>).</p>
+<section id="meshes-of-a-grid-of-vertices">
+<h2><a class="toc-backref" href="#id3" role="doc-backlink">Meshes of a grid of vertices</a><a class="headerlink" href="#meshes-of-a-grid-of-vertices" title="Link to this heading">#</a></h2>
+<p>All the mesh generators below are built on a grid of <span class="math notranslate nohighlight">\((n_x, n_y)\)</span> vertices, where <span class="math notranslate nohighlight">\(x\)</span>
+is the first axis of the grid and <span class="math notranslate nohighlight">\(y\)</span> the second one. The <code class="docutils literal notranslate"><span class="pre">n_*</span></code> arguments are numbers of
+<strong>vertices</strong>: the vertex <span class="math notranslate nohighlight">\((i_x, i_y)\)</span> is <code class="docutils literal notranslate"><span class="pre">mesh.coordinates[i_y</span> <span class="pre">*</span> <span class="pre">n_x</span> <span class="pre">+</span> <span class="pre">i_x]</span></code>, the element
+between the vertices <span class="math notranslate nohighlight">\((i_x, i_y)\)</span> and <span class="math notranslate nohighlight">\((i_x + 1, i_y + 1)\)</span> is
+<code class="docutils literal notranslate"><span class="pre">mesh.elements[i_y</span> <span class="pre">*</span> <span class="pre">(n_x</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">+</span> <span class="pre">i_x]</span></code> (without connection; with <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> elements, this
+quadrangle <span class="math notranslate nohighlight">\(q\)</span> gives the triangles <span class="math notranslate nohighlight">\(2q\)</span> and <span class="math notranslate nohighlight">\(2q + 1\)</span>), and the arguments of the
+functions <span class="math notranslate nohighlight">\(f\)</span> follow the order of the axes, <span class="math notranslate nohighlight">\(f(x, y)\)</span>. Each function documents its axes,
+its indexing and its special cases (connections, poles). All the meshes have a UV map for texturing.</p>
 <ul class="simple">
-<li><p><span class="xref std std-doc">create_uniform_quadrangle_4_mesh</span>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a given grid of vertices of shape <span class="math notranslate nohighlight">\((n_x, n_y, E)\)</span>, optionally connected along each direction.</p></li>
+<li><p><a class="reference internal" href="geometry/create_grid_quadrangle_4_mesh.html"><span class="doc">create_grid_quadrangle_4_mesh</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a given grid of vertices of shape <span class="math notranslate nohighlight">\((n_x, n_y, E)\)</span>, optionally connected along each direction (details of the grid, the connections and the UV layouts).</p></li>
+</ul>
+<div class="toctree-wrapper compound">
+</div>
+</section>
+<section id="creating-3d-surface-meshes">
+<h2><a class="toc-backref" href="#id4" role="doc-backlink">Creating 3D surface meshes</a><a class="headerlink" href="#creating-3d-surface-meshes" title="Link to this heading">#</a></h2>
+<p>Create structured 3D surface meshes (<span class="math notranslate nohighlight">\(E = 3\)</span>). The surfaces can be placed in any local frame
+with the <code class="docutils literal notranslate"><span class="pre">frame</span></code> argument (requires the optional package <code class="docutils literal notranslate"><span class="pre">py3dframe</span></code>). With the default
+<code class="docutils literal notranslate"><span class="pre">direct=True</span></code>, the normals point towards <span class="math notranslate nohighlight">\(+z\)</span> for the height maps and outwards for the
+cylinders and spheres.</p>
+<ul class="simple">
 <li><p><a class="reference internal" href="geometry/create_3d_quadrangle_4_heightmap.html"><span class="doc">create_3d_quadrangle_4_heightmap</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a height surface <span class="math notranslate nohighlight">\(z = f(x, y)\)</span>.</p></li>
 <li><p><a class="reference internal" href="geometry/create_3d_triangle_3_heightmap.html"><span class="doc">create_3d_triangle_3_heightmap</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a height surface <span class="math notranslate nohighlight">\(z = f(x, y)\)</span>.</p></li>
-<li><p><a class="reference internal" href="geometry/create_3d_quadrangle_4_cylindrical.html"><span class="doc">create_3d_quadrangle_4_cylindrical</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a cylindrical surface <span class="math notranslate nohighlight">\(r = f(h, \theta)\)</span>.</p></li>
-<li><p><a class="reference internal" href="geometry/create_3d_triangle_3_cylindrical.html"><span class="doc">create_3d_triangle_3_cylindrical</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a cylindrical surface <span class="math notranslate nohighlight">\(r = f(h, \theta)\)</span>, optionally closed on the axis.</p></li>
-<li><p><a class="reference internal" href="geometry/create_3d_quadrangle_4_spherical.html"><span class="doc">create_3d_quadrangle_4_spherical</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a spherical surface <span class="math notranslate nohighlight">\(r = f(\theta, \phi)\)</span>.</p></li>
-<li><p><a class="reference internal" href="geometry/create_3d_triangle_3_spherical.html"><span class="doc">create_3d_triangle_3_spherical</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a spherical surface <span class="math notranslate nohighlight">\(r = f(\theta, \phi)\)</span>, optionally closed at the poles.</p></li>
+<li><p><a class="reference internal" href="geometry/create_3d_quadrangle_4_cylindrical.html"><span class="doc">create_3d_quadrangle_4_cylindrical</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a cylindrical surface <span class="math notranslate nohighlight">\(r = f(\theta, h)\)</span>.</p></li>
+<li><p><a class="reference internal" href="geometry/create_3d_triangle_3_cylindrical.html"><span class="doc">create_3d_triangle_3_cylindrical</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a cylindrical surface <span class="math notranslate nohighlight">\(r = f(\theta, h)\)</span>, optionally closed on the axis.</p></li>
+<li><p><a class="reference internal" href="geometry/create_3d_quadrangle_4_spherical.html"><span class="doc">create_3d_quadrangle_4_spherical</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a spherical surface <span class="math notranslate nohighlight">\(r = f(\phi, \lambda)\)</span>, with the longitude <span class="math notranslate nohighlight">\(\phi\)</span> and the latitude <span class="math notranslate nohighlight">\(\lambda\)</span>.</p></li>
+<li><p><a class="reference internal" href="geometry/create_3d_triangle_3_spherical.html"><span class="doc">create_3d_triangle_3_spherical</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a spherical surface <span class="math notranslate nohighlight">\(r = f(\phi, \lambda)\)</span>, optionally closed at the poles.</p></li>
 </ul>
 <div class="toctree-wrapper compound">
 </div>
 </section>
 <section id="creating-2d-surface-meshes">
-<h2><a class="toc-backref" href="#id4" role="doc-backlink">Creating 2D surface meshes</a><a class="headerlink" href="#creating-2d-surface-meshes" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id5" role="doc-backlink">Creating 2D surface meshes</a><a class="headerlink" href="#creating-2d-surface-meshes" title="Link to this heading">#</a></h2>
 <p>Create structured meshes of planar domains (<span class="math notranslate nohighlight">\(E = 2\)</span>), e.g. for a planar analysis with a camera of the plane or
 a camera observing the plane <span class="math notranslate nohighlight">\(Z_w = 0\)</span> (see <a class="reference internal" href="implemented_extrinsic.html"><span class="doc">Implemented Extrinsic</span></a>).</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="geometry/create_2d_quadrangle_4_rectangle.html"><span class="doc">create_2d_quadrangle_4_rectangle</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a rectangle.</p></li>
 <li><p><a class="reference internal" href="geometry/create_2d_triangle_3_rectangle.html"><span class="doc">create_2d_triangle_3_rectangle</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a rectangle.</p></li>
-<li><p><a class="reference internal" href="geometry/create_2d_quadrangle_4_polar.html"><span class="doc">create_2d_quadrangle_4_polar</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a polar domain (disk, annulus or sector).</p></li>
+<li><p><a class="reference internal" href="geometry/create_2d_quadrangle_4_polar.html"><span class="doc">create_2d_quadrangle_4_polar</span></a>: <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh of a polar domain (annulus or sector of an annulus, strictly positive radii).</p></li>
 <li><p><a class="reference internal" href="geometry/create_2d_triangle_3_polar.html"><span class="doc">create_2d_triangle_3_polar</span></a>: <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh of a polar domain (disk, annulus or sector).</p></li>
 </ul>
 <div class="toctree-wrapper compound">
 </div>
 </section>
 <section id="converting-meshes">
-<h2><a class="toc-backref" href="#id5" role="doc-backlink">Converting meshes</a><a class="headerlink" href="#converting-meshes" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id6" role="doc-backlink">Converting meshes</a><a class="headerlink" href="#converting-meshes" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="geometry/quadrangle_4_to_triangle_3.html"><span class="doc">quadrangle_4_to_triangle_3</span></a>: Split each quadrangle of a <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh into two triangles (<code class="docutils literal notranslate"><span class="pre">&quot;first&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;second&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;alternate&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;random&quot;</span></code> diagonal), with the properties and the UV map.</p></li>
-<li><p><a class="reference internal" href="geometry/triangle_3_to_triangle_6.html"><span class="doc">triangle_3_to_triangle_6</span></a>: Convert a <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh into a quadratic <code class="docutils literal notranslate"><span class="pre">triangle_6</span></code> mesh (a vertex added at the middle of each edge).</p></li>
-<li><p><a class="reference internal" href="geometry/quadrangle_4_to_quadrangle_8.html"><span class="doc">quadrangle_4_to_quadrangle_8</span></a>: Convert a <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh into a serendipity <code class="docutils literal notranslate"><span class="pre">quadrangle_8</span></code> mesh (a vertex added at the middle of each edge).</p></li>
+<li><p><a class="reference internal" href="geometry/triangle_3_to_triangle_6.html"><span class="doc">triangle_3_to_triangle_6</span></a>: Convert a <code class="docutils literal notranslate"><span class="pre">triangle_3</span></code> mesh into a quadratic <code class="docutils literal notranslate"><span class="pre">triangle_6</span></code> mesh (a vertex added at the middle of each edge), with the properties and the UV map.</p></li>
+<li><p><a class="reference internal" href="geometry/quadrangle_4_to_quadrangle_8.html"><span class="doc">quadrangle_4_to_quadrangle_8</span></a>: Convert a <code class="docutils literal notranslate"><span class="pre">quadrangle_4</span></code> mesh into a serendipity <code class="docutils literal notranslate"><span class="pre">quadrangle_8</span></code> mesh (a vertex added at the middle of each edge), with the properties and the UV map.</p></li>
 </ul>
 <div class="toctree-wrapper compound">
 </div>
 </section>
 <section id="visualization">
-<h2><a class="toc-backref" href="#id6" role="doc-backlink">Visualization</a><a class="headerlink" href="#visualization" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id7" role="doc-backlink">Visualization</a><a class="headerlink" href="#visualization" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><a class="reference internal" href="geometry/Plotter3D.html"><span class="doc">Plotter3D</span></a>: Display point clouds, meshes (with properties, textures and vector fields) and integration points with <code class="docutils literal notranslate"><span class="pre">pyvista</span></code>.</p></li>
 </ul>
@@ -1419,6 +1437,7 @@ give a fast preview without creating a plotter.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#definition-of-notations">Definition of Notations</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#geometrical-objects">Geometrical objects</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#meshes-of-a-grid-of-vertices">Meshes of a grid of vertices</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#creating-3d-surface-meshes">Creating 3D surface meshes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#creating-2d-surface-meshes">Creating 2D surface meshes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#converting-meshes">Converting meshes</a></li>

@@ -38,8 +38,8 @@ Geometrical objects
 -------------------
 
 - :doc:`PointCloud <geometry/PointCloud>`: A cloud of :math:`N_p` points in a space of dimension :math:`E`, with properties for each point.
-- :doc:`Connectivity <geometry/Connectivity>`: The :math:`N_e` elements of a mesh (vertex indices), with an element type and properties for each element.
-- :doc:`Mesh <geometry/Mesh>`: A mesh made of vertices (:class:`pysdic.PointCloud`) and elements (:class:`pysdic.Connectivity`), with the finite element operations, the geometry of the elements, the ray casting and the neighborhoods.
+- :doc:`Connectivity <geometry/Connectivity>`: The :math:`N_e` elements of a mesh (vertex indices), with an element type (required and fixed at the creation) and properties for each element.
+- :doc:`Mesh <geometry/Mesh>`: A mesh made of vertices (:class:`pysdic.PointCloud`) and elements (:class:`pysdic.Connectivity`), with an optional UV map, the finite element operations, the geometry of the elements, the ray casting and the neighborhoods.
 - :doc:`IntegrationPoints <geometry/IntegrationPoints>`: :math:`N_p` points located in the elements of a mesh by their element index and natural coordinates, with weights and properties.
 
 .. toctree::
@@ -52,26 +52,46 @@ Geometrical objects
    ./geometry/IntegrationPoints.rst
 
 
-Creating 3D surface meshes
---------------------------
+Meshes of a grid of vertices
+----------------------------
 
-Create structured surface meshes on a grid of :math:`(n_1, n_2)` vertices, with a UV map for texturing.
-The ``n_*`` arguments are numbers of **vertices**, and the surfaces can be placed in any local frame
-with the ``frame`` argument (requires the optional package ``py3dframe``).
+All the mesh generators below are built on a grid of :math:`(n_x, n_y)` vertices, where :math:`x`
+is the first axis of the grid and :math:`y` the second one. The ``n_*`` arguments are numbers of
+**vertices**: the vertex :math:`(i_x, i_y)` is ``mesh.coordinates[i_y * n_x + i_x]``, the element
+between the vertices :math:`(i_x, i_y)` and :math:`(i_x + 1, i_y + 1)` is
+``mesh.elements[i_y * (n_x - 1) + i_x]`` (without connection; with ``triangle_3`` elements, this
+quadrangle :math:`q` gives the triangles :math:`2q` and :math:`2q + 1`), and the arguments of the
+functions :math:`f` follow the order of the axes, :math:`f(x, y)`. Each function documents its axes,
+its indexing and its special cases (connections, poles). All the meshes have a UV map for texturing.
 
-- :doc:`create_uniform_quadrangle_4_mesh <geometry/create_uniform_quadrangle_4_mesh>`: ``quadrangle_4`` mesh of a given grid of vertices of shape :math:`(n_x, n_y, E)`, optionally connected along each direction.
-- :doc:`create_3d_quadrangle_4_heightmap <geometry/create_3d_quadrangle_4_heightmap>`: ``quadrangle_4`` mesh of a height surface :math:`z = f(x, y)`.
-- :doc:`create_3d_triangle_3_heightmap <geometry/create_3d_triangle_3_heightmap>`: ``triangle_3`` mesh of a height surface :math:`z = f(x, y)`.
-- :doc:`create_3d_quadrangle_4_cylindrical <geometry/create_3d_quadrangle_4_cylindrical>`: ``quadrangle_4`` mesh of a cylindrical surface :math:`r = f(h, \theta)`.
-- :doc:`create_3d_triangle_3_cylindrical <geometry/create_3d_triangle_3_cylindrical>`: ``triangle_3`` mesh of a cylindrical surface :math:`r = f(h, \theta)`, optionally closed on the axis.
-- :doc:`create_3d_quadrangle_4_spherical <geometry/create_3d_quadrangle_4_spherical>`: ``quadrangle_4`` mesh of a spherical surface :math:`r = f(\theta, \phi)`.
-- :doc:`create_3d_triangle_3_spherical <geometry/create_3d_triangle_3_spherical>`: ``triangle_3`` mesh of a spherical surface :math:`r = f(\theta, \phi)`, optionally closed at the poles.
+- :doc:`create_grid_quadrangle_4_mesh <geometry/create_grid_quadrangle_4_mesh>`: ``quadrangle_4`` mesh of a given grid of vertices of shape :math:`(n_x, n_y, E)`, optionally connected along each direction (details of the grid, the connections and the UV layouts).
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
-   ./geometry/create_uniform_quadrangle_4_mesh.rst
+   ./geometry/create_grid_quadrangle_4_mesh.rst
+
+
+Creating 3D surface meshes
+--------------------------
+
+Create structured 3D surface meshes (:math:`E = 3`). The surfaces can be placed in any local frame
+with the ``frame`` argument (requires the optional package ``py3dframe``). With the default
+``direct=True``, the normals point towards :math:`+z` for the height maps and outwards for the
+cylinders and spheres.
+
+- :doc:`create_3d_quadrangle_4_heightmap <geometry/create_3d_quadrangle_4_heightmap>`: ``quadrangle_4`` mesh of a height surface :math:`z = f(x, y)`.
+- :doc:`create_3d_triangle_3_heightmap <geometry/create_3d_triangle_3_heightmap>`: ``triangle_3`` mesh of a height surface :math:`z = f(x, y)`.
+- :doc:`create_3d_quadrangle_4_cylindrical <geometry/create_3d_quadrangle_4_cylindrical>`: ``quadrangle_4`` mesh of a cylindrical surface :math:`r = f(\theta, h)`.
+- :doc:`create_3d_triangle_3_cylindrical <geometry/create_3d_triangle_3_cylindrical>`: ``triangle_3`` mesh of a cylindrical surface :math:`r = f(\theta, h)`, optionally closed on the axis.
+- :doc:`create_3d_quadrangle_4_spherical <geometry/create_3d_quadrangle_4_spherical>`: ``quadrangle_4`` mesh of a spherical surface :math:`r = f(\phi, \lambda)`, with the longitude :math:`\phi` and the latitude :math:`\lambda`.
+- :doc:`create_3d_triangle_3_spherical <geometry/create_3d_triangle_3_spherical>`: ``triangle_3`` mesh of a spherical surface :math:`r = f(\phi, \lambda)`, optionally closed at the poles.
+
+.. toctree::
+   :maxdepth: 1
+   :hidden:
+
    ./geometry/create_3d_quadrangle_4_heightmap.rst
    ./geometry/create_3d_triangle_3_heightmap.rst
    ./geometry/create_3d_quadrangle_4_cylindrical.rst
@@ -88,7 +108,7 @@ a camera observing the plane :math:`Z_w = 0` (see :doc:`Implemented Extrinsic <i
 
 - :doc:`create_2d_quadrangle_4_rectangle <geometry/create_2d_quadrangle_4_rectangle>`: ``quadrangle_4`` mesh of a rectangle.
 - :doc:`create_2d_triangle_3_rectangle <geometry/create_2d_triangle_3_rectangle>`: ``triangle_3`` mesh of a rectangle.
-- :doc:`create_2d_quadrangle_4_polar <geometry/create_2d_quadrangle_4_polar>`: ``quadrangle_4`` mesh of a polar domain (disk, annulus or sector).
+- :doc:`create_2d_quadrangle_4_polar <geometry/create_2d_quadrangle_4_polar>`: ``quadrangle_4`` mesh of a polar domain (annulus or sector of an annulus, strictly positive radii).
 - :doc:`create_2d_triangle_3_polar <geometry/create_2d_triangle_3_polar>`: ``triangle_3`` mesh of a polar domain (disk, annulus or sector).
 
 .. toctree::
@@ -105,8 +125,8 @@ Converting meshes
 -----------------
 
 - :doc:`quadrangle_4_to_triangle_3 <geometry/quadrangle_4_to_triangle_3>`: Split each quadrangle of a ``quadrangle_4`` mesh into two triangles (``"first"``, ``"second"``, ``"alternate"`` or ``"random"`` diagonal), with the properties and the UV map.
-- :doc:`triangle_3_to_triangle_6 <geometry/triangle_3_to_triangle_6>`: Convert a ``triangle_3`` mesh into a quadratic ``triangle_6`` mesh (a vertex added at the middle of each edge).
-- :doc:`quadrangle_4_to_quadrangle_8 <geometry/quadrangle_4_to_quadrangle_8>`: Convert a ``quadrangle_4`` mesh into a serendipity ``quadrangle_8`` mesh (a vertex added at the middle of each edge).
+- :doc:`triangle_3_to_triangle_6 <geometry/triangle_3_to_triangle_6>`: Convert a ``triangle_3`` mesh into a quadratic ``triangle_6`` mesh (a vertex added at the middle of each edge), with the properties and the UV map.
+- :doc:`quadrangle_4_to_quadrangle_8 <geometry/quadrangle_4_to_quadrangle_8>`: Convert a ``quadrangle_4`` mesh into a serendipity ``quadrangle_8`` mesh (a vertex added at the middle of each edge), with the properties and the UV map.
 
 .. toctree::
    :maxdepth: 1
