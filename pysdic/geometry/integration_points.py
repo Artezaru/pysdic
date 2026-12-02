@@ -119,9 +119,26 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
     ``iter(integration_points)`` refer to the properties.
 
     The methods never modify the integration points in place: the methods that change
-    the points (:meth:`filter_points`, :meth:`filter_elements`, :meth:`unlocate_points_by_index`,
-    ...) return new integration points. Only the setters (same number of points) and the
-    properties modify existing integration points.
+    the points return new integration points. Only the setters (same number of points) and
+    the properties modify existing integration points.
+
+    **Filtering.** These methods select points and **reject** the others:
+
+    - by point: :meth:`filter_points` (boolean mask), :meth:`remove_points` and
+      :meth:`keep_points` (indices), and :meth:`remove_unlocated`,
+    - by element: :meth:`filter_elements` (boolean mask), :meth:`remove_elements` and
+      :meth:`keep_elements` (element indices).
+
+    The parameter ``unlocate`` sets what happens to the rejected points:
+
+    - ``unlocate=False`` (default): they are **removed**, :math:`N_p` decreases,
+    - ``unlocate=True``: they are **unlocated**, :math:`N_p` is unchanged (element index
+      ``-1``, natural coordinates ``numpy.nan``, weights and properties kept).
+
+    The element methods also **require** the parameter ``renumber``: ``False`` to select
+    points on an unchanged mesh, ``True`` to follow the same operation on the mesh (the
+    element indices of the kept points are renumbered). They never affect the unlocated
+    points: use :meth:`remove_unlocated` to remove them.
 
     .. note::
 
@@ -781,6 +798,39 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
             self._natural_coordinates, self._element_indices, self._weights, copied_properties
         )
 
+
+    # =======================
+    # Filtering Methods
+    # =======================
+    def _apply_rejection(
+        self,
+        rejected: numpy.ndarray,
+        unlocate: bool,
+        propagate_properties: bool,
+        element_indices: Optional[numpy.ndarray] = None,
+    ) -> IntegrationPoints:
+        # Build the result of a filtering operation from a validated mask (N_p,) of the rejected
+        # points: they are removed (unlocate=False) or unlocated (unlocate=True).
+        # 'element_indices' (N_p,) replaces the current element indices (renumbering), if given.
+        if element_indices is None:
+            element_indices = self._element_indices
+
+        if unlocate:
+            new_natural_coordinates = self._natural_coordinates.copy()
+            new_natural_coordinates[rejected, :] = numpy.nan
+            new_element_indices = element_indices.copy()
+            new_element_indices[rejected] = -1
+            new_weights = self._weights  # Weights of the unlocated points are kept
+            new_properties = self._properties.copy() if propagate_properties else None
+        else:
+            kept = ~rejected  # Advanced indexing: copies
+            new_natural_coordinates = self._natural_coordinates[kept]
+            new_element_indices = element_indices[kept]
+            new_weights = self._weights[kept]
+            new_properties = self._properties.filter(kept) if propagate_properties else None
+
+        return self._new(new_natural_coordinates, new_element_indices, new_weights, new_properties)
+
     # -----------------------
     # Points
     # -----------------------
@@ -788,16 +838,33 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
         self,
         mask: ArrayLike,
         *,
+        unlocate: bool = False,
         propagate_properties: bool = True,
     ) -> IntegrationPoints:
         r"""
-        Keep only the points selected by a boolean mask.
+        Keep the points selected by a boolean mask, and reject the others.
+
+        The **rejected** points (False in the mask) are:
+
+        - **removed** if ``unlocate=False`` (default): :math:`N_p` decreases,
+        - **unlocated** if ``unlocate=True``: :math:`N_p` is unchanged, their element
+          index is set to ``-1`` and their natural coordinates to ``numpy.nan``, their
+          weights and properties are kept.
+
+        The element indices of the kept points are never changed.
+
+        .. seealso::
+
+            - :meth:`remove_points` and :meth:`keep_points` to select the points by index.
+            - :meth:`remove_elements` to filter the points according to their element.
 
         Parameters
         ----------
         mask: ArrayLike
-            A boolean array of shape :math:`(N_p,)`. The points with a True value are
-            kept.
+            A boolean array of shape :math:`(N_p,)`, True for the points to keep.
+
+        unlocate: bool, optional (default: ``False``)
+            If False, the rejected points are removed. If True, they are unlocated.
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new integration points have no properties.
@@ -810,41 +877,58 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
         Raises
         ------
         TypeError
-            If the mask is not a boolean array (use :meth:`keep_points_by_index` for
-            indices).
+            If the mask is not a boolean array (use :meth:`keep_points` for indices).
 
         ValueError
             If the mask does not have the shape :math:`(N_p,)`.
 
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import IntegrationPoints
+
+            integration_points = IntegrationPoints([[0.2], [0.5], [0.1]], [0, 1, 2])
+
+            removed = integration_points.filter_points([True, False, True])
+            print(removed.element_indices)  # [0 2]
+
+            unlocated = integration_points.filter_points([True, False, True], unlocate=True)
+            print(unlocated.element_indices)  # [ 0 -1  2]
+
+            # Remove the unlocated points
+            located = unlocated.remove_unlocated()
+            print(located.element_indices)  # [0 2]
+
         """
         mask = _as_bool_mask(mask, self.n_points)
+        unlocate = _validate_bool(unlocate, "unlocate")
         propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
+        return self._apply_rejection(~mask, unlocate, propagate_properties)
 
-        # Advanced indexing: copies
-        new_natural_coordinates = self._natural_coordinates[mask]
-        new_element_indices = self._element_indices[mask]
-        new_weights = self._weights[mask]
-
-        new_properties = None
-        if propagate_properties:
-            new_properties = self._properties.filter(mask)
-
-        return self._new(new_natural_coordinates, new_element_indices, new_weights, new_properties)
-
-    def remove_points_by_index(
+    def remove_points(
         self,
         indices: ArrayLike,
         *,
+        unlocate: bool = False,
         propagate_properties: bool = True,
     ) -> IntegrationPoints:
         r"""
-        Remove the points with the given indices.
+        Reject the points with the given indices.
+
+        The **rejected** points (the given indices) are **removed** if
+        ``unlocate=False`` (default, :math:`N_p` decreases) or **unlocated** if
+        ``unlocate=True`` (:math:`N_p` unchanged). See :meth:`filter_points`.
 
         Parameters
         ----------
         indices: ArrayLike
             An integer array of shape :math:`(R,)` with the indices of the points to
-            remove, in :math:`[0, N_p)`. Duplicates are allowed.
+            reject, in :math:`[0, N_p)`. Duplicates are allowed.
+
+        unlocate: bool, optional (default: ``False``)
+            If False, the rejected points are removed. If True, they are unlocated.
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new integration points have no properties.
@@ -852,7 +936,7 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
         Returns
         -------
         :class:`pysdic.IntegrationPoints`
-            The integration points without the given points.
+            The filtered integration points.
 
         Raises
         ------
@@ -866,16 +950,23 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
         indices = _as_index_array(indices, self.n_points)
         mask = numpy.ones(self.n_points, dtype=bool)
         mask[indices] = False
-        return self.filter_points(mask, propagate_properties=propagate_properties)
+        return self.filter_points(
+            mask, unlocate=unlocate, propagate_properties=propagate_properties
+        )
 
-    def keep_points_by_index(
+    def keep_points(
         self,
         indices: ArrayLike,
         *,
+        unlocate: bool = False,
         propagate_properties: bool = True,
     ) -> IntegrationPoints:
         r"""
-        Keep only the points with the given indices.
+        Keep the points with the given indices, and reject the others.
+
+        The **rejected** points (all the points not given) are **removed** if
+        ``unlocate=False`` (default, :math:`N_p` decreases) or **unlocated** if
+        ``unlocate=True`` (:math:`N_p` unchanged). See :meth:`filter_points`.
 
         .. note::
 
@@ -887,13 +978,16 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
             An integer array of shape :math:`(R,)` with the indices of the points to
             keep, in :math:`[0, N_p)`.
 
+        unlocate: bool, optional (default: ``False``)
+            If False, the rejected points are removed. If True, they are unlocated.
+
         propagate_properties: bool, optional (default: ``True``)
             If False, the new integration points have no properties.
 
         Returns
         -------
         :class:`pysdic.IntegrationPoints`
-            The integration points with only the given points.
+            The filtered integration points.
 
         Raises
         ------
@@ -907,81 +1001,20 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
         indices = _as_index_array(indices, self.n_points)
         mask = numpy.zeros(self.n_points, dtype=bool)
         mask[indices] = True
-        return self.filter_points(mask, propagate_properties=propagate_properties)
-
-    def _points_in_elements(self, element_indices: ArrayLike) -> numpy.ndarray:
-        # Mask (N_p,) of the points located in the given elements (-1 selects the unlocated points)
-        element_indices = _as_integer_array(
-            element_indices, "element_indices", shape=(None,), shape_hint="(R,)"
+        return self.filter_points(
+            mask, unlocate=unlocate, propagate_properties=propagate_properties
         )
-        if element_indices.size > 0 and element_indices.min() < -1:
-            raise ValueError(
-                f"Input 'element_indices' must contain element indices >= 0, or -1 for "
-                f"unlocated points. Got a minimum index of {element_indices.min()}."
-            )
-        return numpy.isin(self._element_indices, element_indices)
 
-    def remove_points_by_element(
-        self,
-        element_indices: ArrayLike,
-        *,
-        propagate_properties: bool = True,
-    ) -> IntegrationPoints:
+    def remove_unlocated(self, *, propagate_properties: bool = True) -> IntegrationPoints:
         r"""
-        Remove the points located in the given elements.
+        Remove the unlocated points (element index ``-1``): :math:`N_p` decreases.
 
-        Parameters
-        ----------
-        element_indices: ArrayLike
-            An integer array of shape :math:`(R,)` with the indices of the elements
-            (``-1`` selects the unlocated points). Indices of elements without points
-            are allowed.
+        Useful after a filtering with ``unlocate=True``, to remove the unlocated points
+        once they are no longer needed. The element methods (:meth:`remove_elements`,
+        :meth:`keep_elements`, :meth:`filter_elements`) never affect the unlocated points,
+        so this method is the way to remove them.
 
-        propagate_properties: bool, optional (default: ``True``)
-            If False, the new integration points have no properties.
-
-        Returns
-        -------
-        :class:`pysdic.IntegrationPoints`
-            The integration points without the points of the given elements.
-
-        """
-        mask = self._points_in_elements(element_indices)
-        return self.filter_points(~mask, propagate_properties=propagate_properties)
-
-    def keep_points_by_element(
-        self,
-        element_indices: ArrayLike,
-        *,
-        propagate_properties: bool = True,
-    ) -> IntegrationPoints:
-        r"""
-        Keep only the points located in the given elements.
-
-        Parameters
-        ----------
-        element_indices: ArrayLike
-            An integer array of shape :math:`(R,)` with the indices of the elements
-            (``-1`` selects the unlocated points). Indices of elements without points
-            are allowed.
-
-        propagate_properties: bool, optional (default: ``True``)
-            If False, the new integration points have no properties.
-
-        Returns
-        -------
-        :class:`pysdic.IntegrationPoints`
-            The integration points with only the points of the given elements.
-
-        """
-        mask = self._points_in_elements(element_indices)
-        return self.filter_points(mask, propagate_properties=propagate_properties)
-
-    def remove_unlocated(
-        self, *, propagate_properties: bool = True
-    ) -> IntegrationPoints:
-        r"""
-        Remove the unlocated points (element index ``-1``).
+        Equivalent to ``filter_points(is_located())``.
 
         Parameters
         ----------
@@ -998,75 +1031,70 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
             self.is_located(), propagate_properties=propagate_properties
         )
 
-    def _unlocate(
-        self, mask: numpy.ndarray, propagate_properties: bool
-    ) -> IntegrationPoints:
-        # Unlocate the points selected by a validated mask: element index -1 and NaN coordinates
-        propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
+    # -----------------------
+    # Elements
+    # -----------------------
+    @staticmethod
+    def _as_element_set(value: ArrayLike) -> numpy.ndarray:
+        # Sorted unique (R,) int64 array of element indices >= 0
+        element_indices = _as_integer_array(
+            value, "element_indices", shape=(None,), shape_hint="(R,)"
+        )
+        if element_indices.size > 0 and element_indices.min() < 0:
+            raise ValueError(
+                f"Input 'element_indices' must contain element indices >= 0. Got a minimum "
+                f"index of {element_indices.min()}."
+            )
+        return numpy.unique(element_indices)
 
-        new_natural_coordinates = self._natural_coordinates.copy()
-        new_element_indices = self._element_indices.copy()
-        new_natural_coordinates[mask, :] = numpy.nan
-        new_element_indices[mask] = -1
+    def _n_referenced_elements(self) -> int:
+        # 1 + the maximum element index of the located points (0 if no point is located)
+        located_indices = self._element_indices[self.is_located()]
+        return int(located_indices.max()) + 1 if located_indices.size > 0 else 0
 
-        new_properties = None
-        if propagate_properties:
-            new_properties = self._properties.copy()
-        return self._new(new_natural_coordinates, new_element_indices, self._weights, new_properties)
-
-    def unlocate_points_by_index(
-        self,
-        indices: ArrayLike,
-        *,
-        propagate_properties: bool = True,
-    ) -> IntegrationPoints:
-        r"""
-        Unlocate the points with the given indices without removing them: their element
-        index is set to ``-1`` and their natural coordinates to ``numpy.nan``.
-
-        Parameters
-        ----------
-        indices: ArrayLike
-            An integer array of shape :math:`(R,)` with the indices of the points to
-            unlocate, in :math:`[0, N_p)`. Duplicates are allowed.
-
-        propagate_properties: bool, optional (default: ``True``)
-            If False, the new integration points have no properties.
-
-        Returns
-        -------
-        :class:`pysdic.IntegrationPoints`
-            The integration points with the given points unlocated.
-
-        Raises
-        ------
-        TypeError
-            If the indices are not integers.
-
-        IndexError
-            If an index is out of :math:`[0, N_p)`.
-
-        """
-        indices = _as_index_array(indices, self.n_points)
-        mask = numpy.zeros(self.n_points, dtype=bool)
-        mask[indices] = True
-        return self._unlocate(mask, propagate_properties)
-
-    def unlocate_points_by_element(
+    def remove_elements(
         self,
         element_indices: ArrayLike,
         *,
+        renumber: bool,
+        unlocate: bool = False,
         propagate_properties: bool = True,
     ) -> IntegrationPoints:
         r"""
-        Unlocate the points located in the given elements without removing them: their
-        element index is set to ``-1`` and their natural coordinates to ``numpy.nan``.
+        Reject the points located in the given elements.
+
+        The **rejected** points (located in the given elements) are **removed** if
+        ``unlocate=False`` (default, :math:`N_p` decreases) or **unlocated** if
+        ``unlocate=True`` (:math:`N_p` unchanged, see :meth:`filter_points`).
+
+        The parameter ``renumber`` is **required** and sets what happens to the element
+        indices of the other points:
+
+        - ``renumber=False``: they are unchanged. Use it to select points according to
+          their element, on an unchanged mesh.
+        - ``renumber=True``: they are renumbered as if the given elements were removed
+          from the mesh (an element :math:`e` becomes :math:`e - r`, with :math:`r` the
+          number of removed elements lower than :math:`e`). Use it after the same
+          operation on the mesh (see :meth:`pysdic.Mesh.remove_elements`).
+
+        The unlocated points (element index ``-1``) are never affected.
+
+        .. seealso::
+
+            :meth:`keep_elements` and :meth:`filter_elements`, which call this method.
 
         Parameters
         ----------
         element_indices: ArrayLike
-            An integer array of shape :math:`(R,)` with the indices of the elements.
-            Indices of elements without points are allowed.
+            An integer array of shape :math:`(R,)` with the indices (:math:`\geq 0`) of
+            the elements. Duplicates and elements without points are allowed.
+
+        renumber: bool
+            Required. If True, the element indices of the other points are renumbered
+            for the mesh without the given elements. If False, they are unchanged.
+
+        unlocate: bool, optional (default: ``False``)
+            If False, the rejected points are removed. If True, they are unlocated.
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new integration points have no properties.
@@ -1074,28 +1102,136 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
         Returns
         -------
         :class:`pysdic.IntegrationPoints`
-            The integration points with the points of the given elements unlocated.
+            The filtered integration points.
+
+        Raises
+        ------
+        TypeError
+            If ``renumber`` is missing, or if the element indices are not integers.
+
+        ValueError
+            If an element index is negative.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import IntegrationPoints
+
+            integration_points = IntegrationPoints([[0.2], [0.5], [0.1]], [0, 1, 2])
+
+            # Select points on the same mesh
+            selected = integration_points.remove_elements([1], renumber=False)
+            print(selected.element_indices)  # [0 2]
+
+            # The element 1 is removed from the mesh: the element 2 becomes 1
+            updated = integration_points.remove_elements([1], renumber=True, unlocate=True)
+            print(updated.element_indices)  # [ 0 -1  1]
 
         """
-        mask = self._points_in_elements(element_indices)
-        return self._unlocate(mask, propagate_properties)
+        removed = self._as_element_set(element_indices)
+        renumber = _validate_bool(renumber, "renumber")
+        unlocate = _validate_bool(unlocate, "unlocate")
+        propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
 
-    # -----------------------
-    # Elements of the mesh
-    # -----------------------
+        located = self.is_located()
+        rejected = located & numpy.isin(self._element_indices, removed)
+
+        new_element_indices = None
+        if renumber:
+            # e -> e - (number of removed elements < e). Rejected points are dropped or set to -1 later.
+            new_element_indices = self._element_indices.copy()
+            new_element_indices[located] -= numpy.searchsorted(
+                removed, self._element_indices[located], side="left"
+            )
+
+        return self._apply_rejection(rejected, unlocate, propagate_properties, new_element_indices)
+
+    def keep_elements(
+        self,
+        element_indices: ArrayLike,
+        *,
+        renumber: bool,
+        unlocate: bool = False,
+        propagate_properties: bool = True,
+    ) -> IntegrationPoints:
+        r"""
+        Keep the points located in the given elements, and reject the points located in
+        the other elements.
+
+        Equivalent to :meth:`remove_elements` with all the other elements (see it for
+        ``renumber`` and ``unlocate``). With ``renumber=True``, the kept elements are
+        renumbered :math:`0, 1, 2, \dots` in increasing order, as after
+        :meth:`pysdic.Mesh.keep_elements`.
+
+        The unlocated points (element index ``-1``) are never affected.
+
+        Parameters
+        ----------
+        element_indices: ArrayLike
+            An integer array of shape :math:`(R,)` with the indices (:math:`\geq 0`) of
+            the elements to keep. Duplicates and elements without points are allowed.
+
+        renumber: bool
+            Required. If True, the element indices of the kept points are renumbered
+            for the mesh with only the given elements. If False, they are unchanged.
+
+        unlocate: bool, optional (default: ``False``)
+            If False, the rejected points are removed. If True, they are unlocated.
+
+        propagate_properties: bool, optional (default: ``True``)
+            If False, the new integration points have no properties.
+
+        Returns
+        -------
+        :class:`pysdic.IntegrationPoints`
+            The filtered integration points.
+
+        Raises
+        ------
+        TypeError
+            If ``renumber`` is missing, or if the element indices are not integers.
+
+        ValueError
+            If an element index is negative.
+
+        """
+        kept = self._as_element_set(element_indices)
+        # The elements above the last referenced one do not change the result
+        removed = numpy.setdiff1d(
+            numpy.arange(self._n_referenced_elements()), kept, assume_unique=True
+        )
+        return self.remove_elements(
+            removed,
+            renumber=renumber,
+            unlocate=unlocate,
+            propagate_properties=propagate_properties,
+        )
+
     def filter_elements(
         self,
         mask: ArrayLike,
         *,
+        renumber: bool,
+        unlocate: bool = False,
         propagate_properties: bool = True,
     ) -> IntegrationPoints:
         r"""
-        Update the integration points after the elements of their mesh are filtered
-        with a boolean mask (see :meth:`pysdic.Mesh.filter_connectivity`).
+        Keep the points located in the elements selected by a boolean mask, and reject
+        the points located in the other elements.
 
-        The points of the removed elements are unlocated (element index ``-1`` and
-        natural coordinates ``numpy.nan``) but not removed, and the element indices of
-        the other points are renumbered like the elements of the filtered mesh.
+        Equivalent to :meth:`remove_elements` with the elements False in the mask (see
+        it for ``renumber`` and ``unlocate``). With ``renumber=True``, the element
+        indices are those of the mesh filtered with the same mask (see
+        :meth:`pysdic.Mesh.filter_elements`).
+
+        Use it with the ``element_mask`` returned by the mesh methods that remove
+        elements not chosen by the user (:meth:`pysdic.Mesh.filter_vertices`,
+        :meth:`pysdic.Mesh.remove_degenerate_elements`, ... with
+        ``return_element_mask=True``).
+
+        The unlocated points (element index ``-1``) are never affected.
 
         Parameters
         ----------
@@ -1103,18 +1239,25 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
             A boolean array of shape :math:`(N_e,)`, with :math:`N_e` the number of
             elements of the mesh, True for the elements to keep.
 
+        renumber: bool
+            Required. If True, the element indices of the kept points are renumbered
+            for the filtered mesh. If False, they are unchanged.
+
+        unlocate: bool, optional (default: ``False``)
+            If False, the rejected points are removed. If True, they are unlocated.
+
         propagate_properties: bool, optional (default: ``True``)
             If False, the new integration points have no properties.
 
         Returns
         -------
         :class:`pysdic.IntegrationPoints`
-            The integration points consistent with the filtered mesh.
+            The filtered integration points.
 
         Raises
         ------
         TypeError
-            If the mask is not a boolean array.
+            If ``renumber`` is missing, or if the mask is not a boolean array.
 
         IndexError
             If a point refers to an element :math:`\geq N_e`.
@@ -1127,119 +1270,26 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
             from pysdic import IntegrationPoints
 
             integration_points = IntegrationPoints([[0.2], [0.5], [0.1]], [0, 1, 2])
-            filtered = integration_points.filter_elements([True, False, True])
-            print(filtered.element_indices)  # [ 0 -1  1]
+            mask = [True, False, True]
+
+            print(integration_points.filter_elements(mask, renumber=False).element_indices)
+            # [0 2]
+            print(integration_points.filter_elements(mask, renumber=True).element_indices)
+            # [0 1]
+            print(integration_points.filter_elements(mask, renumber=True, unlocate=True).element_indices)
+            # [ 0 -1  1]
 
         """
         mask = _as_bool_mask(mask, None, "mask")
-        propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
         n_elements = mask.shape[0]
-
-        located = self.is_located()
-        if numpy.any(self._element_indices[located] >= n_elements):
+        if self._n_referenced_elements() > n_elements:
             raise IndexError(
                 f"The integration points refer to elements out of the mask of {n_elements} "
-                f"elements. Maximum element index found: {self._element_indices.max()}."
+                f"elements. Maximum element index found: {self._n_referenced_elements() - 1}."
             )
-
-        new_index = numpy.cumsum(mask) - 1  # old element index -> new element index (kept elements)
-        new_element_indices = numpy.full(self.n_points, -1, dtype=numpy.int64)
-        kept = located.copy()
-        kept[located] = mask[self._element_indices[located]]
-        new_element_indices[kept] = new_index[self._element_indices[kept]]
-
-        new_natural_coordinates = self._natural_coordinates.copy()
-        new_natural_coordinates[located & ~kept, :] = numpy.nan  # Points of the removed elements
-
-        new_properties = None
-        if propagate_properties:
-            new_properties = self._properties.copy()
-        return self._new(new_natural_coordinates, new_element_indices, self._weights, new_properties)
-
-    def remove_elements(
-        self,
-        element_indices: ArrayLike,
-        n_elements: Integral,
-        *,
-        propagate_properties: bool = True,
-    ) -> IntegrationPoints:
-        r"""
-        Update the integration points after elements are removed from their mesh (see
-        :meth:`pysdic.Mesh.remove_connectivity_by_index`).
-
-        Equivalent to :meth:`filter_elements` with a mask of :math:`N_e` elements, False
-        for the removed elements.
-
-        Parameters
-        ----------
-        element_indices: ArrayLike
-            An integer array of shape :math:`(R,)` with the indices of the removed
-            elements, in :math:`[0, N_e)`. Duplicates are allowed.
-
-        n_elements: Integral
-            The number of elements :math:`N_e` of the mesh before the removal.
-
-        propagate_properties: bool, optional (default: ``True``)
-            If False, the new integration points have no properties.
-
-        Returns
-        -------
-        :class:`pysdic.IntegrationPoints`
-            The integration points consistent with the new mesh.
-
-        Raises
-        ------
-        IndexError
-            If an element index is out of :math:`[0, N_e)`, or if a point refers to an
-            element :math:`\geq N_e`.
-
-        """
-        n_elements = _validate_integer(n_elements, "n_elements", min_value=0)
-        element_indices = _as_index_array(element_indices, n_elements, "element_indices")
-        mask = numpy.ones(n_elements, dtype=bool)
-        mask[element_indices] = False
-        return self.filter_elements(mask, propagate_properties=propagate_properties)
-
-    def keep_elements(
-        self,
-        element_indices: ArrayLike,
-        n_elements: Integral,
-        *,
-        propagate_properties: bool = True,
-    ) -> IntegrationPoints:
-        r"""
-        Update the integration points after only some elements of their mesh are kept
-        (see :meth:`pysdic.Mesh.keep_connectivity_by_index`).
-
-        Equivalent to :meth:`filter_elements` with a mask of :math:`N_e` elements, True
-        for the kept elements.
-
-        Parameters
-        ----------
-        element_indices: ArrayLike
-            An integer array of shape :math:`(R,)` with the indices of the kept
-            elements, in :math:`[0, N_e)`. Duplicates are allowed.
-
-        n_elements: Integral
-            The number of elements :math:`N_e` of the mesh before the operation.
-
-        propagate_properties: bool, optional (default: ``True``)
-            If False, the new integration points have no properties.
-
-        Returns
-        -------
-        :class:`pysdic.IntegrationPoints`
-            The integration points consistent with the new mesh.
-
-        Raises
-        ------
-        IndexError
-            If an element index is out of :math:`[0, N_e)`, or if a point refers to an
-            element :math:`\geq N_e`.
-
-        """
-        n_elements = _validate_integer(n_elements, "n_elements", min_value=0)
-        element_indices = _as_index_array(element_indices, n_elements, "element_indices")
-        mask = numpy.zeros(n_elements, dtype=bool)
-        mask[element_indices] = True
-        return self.filter_elements(mask, propagate_properties=propagate_properties)
+        return self.remove_elements(
+            numpy.flatnonzero(~mask),
+            renumber=renumber,
+            unlocate=unlocate,
+            propagate_properties=propagate_properties,
+        )

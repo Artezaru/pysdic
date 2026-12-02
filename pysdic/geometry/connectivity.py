@@ -82,9 +82,9 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
     :class:`pysdic.core.property_container.PropertyContainer`, accessible through the ``properties`` attribute
     or directly with ``connectivity[name]``.
 
-    If ``element_type`` is given, the connectivity is associated with one of the
-    element types implemented in :mod:`pysdic.fem` (shape functions, Gauss points,
-    VTK export, ...):
+    Each connectivity has an ``element_type``, one of the element types implemented in
+    :mod:`pysdic.fem` (shape functions, Gauss points, VTK export, ...). It is
+    **required** at the creation and **cannot be changed** afterwards:
 
     +---------------------+-------------------------------------------------------------------+
     | Element Type        | Description                                                       |
@@ -141,9 +141,9 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         - or a :class:`pysdic.core.property_container.PropertyContainer` with :math:`N = N_e`, which is
           **shared** (not copied).
 
-    element_type: Optional[str], optional (default: ``None``)
-        The type of the elements (case insensitive, see the table above). Its number
-        of vertices must match :math:`N_{vpe}`.
+    element_type: str
+        Required. The type of the elements (case insensitive, see the table above).
+        Its number of vertices must match :math:`N_{vpe}`.
 
 
     Notes
@@ -153,15 +153,15 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
     to the properties.
 
     The methods never modify the connectivity in place: the methods that change the
-    elements (:meth:`filter_elements`, :meth:`keep_elements_by_index`, ...) return a new
-    connectivity. Only the ``elements`` and ``element_type`` setters (same number of
+    elements (:meth:`filter_elements`, :meth:`keep_elements`, :meth:`remove_elements`,
+    ...) return a new connectivity. Only the ``elements`` setter (same number of
     elements) and the properties modify an existing connectivity.
 
     .. note::
 
         A connectivity can be locked by an object of the package that owns it (for example the
         mesh of an SDIC analysis, see :class:`pysdic.core.lockable.LockableMixin`): the
-        setters of ``elements`` and ``element_type`` then raise a :class:`RuntimeError` explaining why. The
+        setter of ``elements`` then raises a :class:`RuntimeError` explaining why. The
         properties can always be modified. A copy (``copy``) is always unlocked.
 
     """
@@ -172,9 +172,9 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         self,
         elements: ArrayLike,
         *,
+        element_type: str,
         n_vertices_per_element: Optional[Integral] = None,
         properties: Optional[Union[Dict[str, ArrayLike], PropertyContainer]] = None,
-        element_type: Optional[str] = None,
     ) -> None:
         n_vertices_per_element = _validate_integer(
             n_vertices_per_element, "n_vertices_per_element", min_value=1, allow_none=True
@@ -201,9 +201,25 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
 
         self._elements = elements
         self._properties = props
-        self._element_type = None
-        self.element_type = element_type  # setter: validation and N_vpe consistency
+        self._element_type = self._as_element_type(element_type, elements.shape[1])
         self.validate(recursive=True)
+
+    @staticmethod
+    def _as_element_type(value: str, n_vertices_per_element: int) -> str:
+        # Validate an element type (lower case) with N_vpe vertices
+        if value is None:
+            raise ValueError(
+                f"Input 'element_type' is required. Supported types are: "
+                f"{list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
+            )
+        value = _validate_element_type(value)
+        expected_N_vpe = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[value]["expected_N_vpe"]
+        if n_vertices_per_element != expected_N_vpe:
+            raise ValueError(
+                f"The elements have {n_vertices_per_element} vertices per element, which "
+                f"does not match the expected {expected_N_vpe} for element type '{value}'."
+            )
+        return value
 
     @staticmethod
     def _as_elements(value: ArrayLike, n_vertices_per_element: Optional[int]) -> numpy.ndarray:
@@ -232,8 +248,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
 
         - The elements are a ``numpy.int64`` array of shape :math:`(N_e, N_{vpe})` with
           :math:`N_{vpe} \geq 1` and non-negative indices.
-        - If ``element_type`` is set, it is an implemented type with :math:`N_{vpe}`
-          vertices.
+        - The element type is an implemented type with :math:`N_{vpe}` vertices.
         - The properties are a :class:`pysdic.core.property_container.PropertyContainer` with
           :math:`N = N_e`.
 
@@ -274,21 +289,20 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             )
 
         # --- element type consistency ---
-        if self._element_type is not None:
-            if self._element_type not in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES:
-                raise ValueError(
-                    f"[Connectivity validate] Element type '{self._element_type}' is not "
-                    f"implemented. Supported types are: "
-                    f"{list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
-                )
-            expected_N_vpe = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[self._element_type]["expected_N_vpe"]
-            if self.n_vertices_per_element != expected_N_vpe:
-                raise ValueError(
-                    f"[Connectivity validate] Current elements have "
-                    f"{self.n_vertices_per_element} vertices per element, which does not "
-                    f"match the expected {expected_N_vpe} for element type "
-                    f"'{self._element_type}'."
-                )
+        if self._element_type not in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES:
+            raise ValueError(
+                f"[Connectivity validate] Element type '{self._element_type}' is not "
+                f"implemented. Supported types are: "
+                f"{list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
+            )
+        expected_N_vpe = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[self._element_type]["expected_N_vpe"]
+        if self.n_vertices_per_element != expected_N_vpe:
+            raise ValueError(
+                f"[Connectivity validate] Current elements have "
+                f"{self.n_vertices_per_element} vertices per element, which does not "
+                f"match the expected {expected_N_vpe} for element type "
+                f"'{self._element_type}'."
+            )
 
         # --- properties must be a PropertyContainer with the same number of elements ---
         if not isinstance(self._properties, PropertyContainer):
@@ -389,66 +403,35 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         return self._elements.shape[1]
 
     @property
-    def element_type(self) -> Optional[str]:
+    def element_type(self) -> str:
         r"""
-        [Get/Set] The type of the elements (see the table in
-        :class:`pysdic.Connectivity`), or ``None`` if no type is associated.
+        [Get] The type of the elements (see the table in :class:`pysdic.Connectivity`),
+        in lower case.
 
-        Parameters
-        ----------
-        value: Optional[str]
-            An implemented element type (case insensitive) with :math:`N_{vpe}`
-            vertices, or ``None``.
+        The element type is set at the creation and cannot be changed: create a new
+        connectivity to use another type.
 
         Returns
         -------
-        Optional[str]
-            The element type in lower case, or ``None``.
-
-        Raises
-        ------
-        TypeError
-            If the value is not a string or ``None``.
-
-        ValueError
-            If the type is not implemented or if its number of vertices does not match
-            :math:`N_{vpe}`.
-
-        RuntimeError
-            If the connectivity is locked (see ``locked_message``).
+        str
+            The element type.
 
         """
         return self._element_type
 
-    @element_type.setter
-    def element_type(self, value: Optional[str]) -> None:
-        self._check_unlocked("set the element type")
-        if value is not None:
-            value = _validate_element_type(value)
-            expected_N_vpe = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[value]["expected_N_vpe"]
-            if self.n_vertices_per_element != expected_N_vpe:
-                raise ValueError(
-                    f"Current elements have {self.n_vertices_per_element} vertices per "
-                    f"element, which does not match the expected {expected_N_vpe} for "
-                    f"element type '{value}'."
-                )
-        self._element_type = value
-
-    def _element_type_property(self, name: str) -> Optional[Any]:
-        # Property of the element type in the fem mapping, or None if no type is set
-        if self._element_type is None:
-            return None
+    def _element_type_property(self, name: str) -> Any:
+        # Property of the element type in the fem mapping
         return _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[self._element_type][name]
 
     @property
-    def n_topological_dimensions(self) -> Optional[int]:
+    def n_topological_dimensions(self) -> int:
         r"""
         [Get] The topological dimension :math:`K` of the elements (1 for segments, 2
-        for triangles and quadrangles), or ``None`` if ``element_type`` is not set.
+        for triangles and quadrangles).
 
         Returns
         -------
-        Optional[int]
+        int
             The topological dimension of the elements.
 
         """
@@ -514,32 +497,31 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         return self._properties.n_properties
 
     @property
-    def _meshio_cell_type(self) -> Optional[str]:
-        # meshio cell type of the elements, or None if element_type is not set
+    def _meshio_cell_type(self) -> str:
+        # meshio cell type of the elements
         return self._element_type_property("meshio_cell_type")
 
     @property
-    def _vtk_cell_type(self) -> Optional[int]:
-        # VTK cell type of the elements, or None if element_type is not set
+    def _vtk_cell_type(self) -> int:
+        # VTK cell type of the elements
         return self._element_type_property("vtk_cell_type")
 
     @property
-    def _expected_N_vpe(self) -> Optional[int]:
-        # Number of vertices of the element type, or None if element_type is not set
+    def _expected_N_vpe(self) -> int:
+        # Number of vertices of the element type
         return self._element_type_property("expected_N_vpe")
 
     @property
-    def _expected_K(self) -> Optional[int]:
+    def _expected_K(self) -> int:
         # Same as n_topological_dimensions (kept for internal callers)
         return self._element_type_property("expected_K")
 
     def __repr__(self) -> str:
         string = (
             f"Connectivity(n_elements={self.n_elements}, "
-            f"n_vertices_per_element={self.n_vertices_per_element})"
+            f"n_vertices_per_element={self.n_vertices_per_element}, "
+            f"element_type='{self._element_type}')"
         )
-        if self._element_type is not None:
-            string += f"\n  - Element Type: '{self._element_type}'"
         for key in self._properties.keys():
             string += f"\n  - Property: '{key}' with shape {self._properties.get_shape(key)}"
         return string
@@ -552,25 +534,25 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         cls,
         elements: ArrayLike,
         *,
+        element_type: str,
         properties: Optional[Union[Dict[str, ArrayLike], PropertyContainer]] = None,
-        element_type: Optional[str] = None,
     ) -> Connectivity:
         r"""
         Create a connectivity from an array of elements.
 
-        Equivalent to ``Connectivity(elements, properties=properties,
-        element_type=element_type)``.
+        Equivalent to ``Connectivity(elements, element_type=element_type,
+        properties=properties)``.
 
         Parameters
         ----------
         elements: ArrayLike
             An integer array of shape :math:`(N_e, N_{vpe})` with the vertex indices.
 
+        element_type: str
+            Required. The type of the elements (see :class:`pysdic.Connectivity`).
+
         properties: Optional[Union[Dict[str, ArrayLike], PropertyContainer]], optional
             The properties of the elements (see :class:`pysdic.Connectivity`).
-
-        element_type: Optional[str], optional (default: ``None``)
-            The type of the elements.
 
         Returns
         -------
@@ -605,9 +587,9 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
 
         The dictionary must contain the key ``"elements"`` with an array of shape
         :math:`(N_e, N_{vpe})`. The properties are read from the keys
-        ``"_property/{property_name}"``, and the element type from the optional key
+        ``"_property/{property_name}"``, and the element type from the key
         ``"element_type"`` (a string, or an array with one string as written by the NPZ
-        and HDF5 serializers).
+        and HDF5 serializers) or from the parameter ``element_type``.
 
         .. note::
 
@@ -623,13 +605,18 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             If False, the properties are ignored.
 
         element_type: Optional[str], optional (default: ``None``)
-            The expected element type. If the dictionary also defines one, both must
-            be the same.
+            The element type. Required if the dictionary does not define one. If the
+            dictionary also defines one, both must be the same.
 
         Returns
         -------
         :class:`pysdic.Connectivity`
             The new connectivity.
+
+        Raises
+        ------
+        ValueError
+            If no element type is defined, or if both element types differ.
 
         """
         if not isinstance(data, Mapping):
@@ -657,6 +644,11 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
                     f"element_type '{read_element_type}' in the input dictionary."
                 )
             element_type = read_element_type
+        if element_type is None:
+            raise ValueError(
+                "The element type is required: the input dictionary has no key "
+                "'element_type', give it with the parameter 'element_type'."
+            )
 
         return cls(elements=data["elements"], properties=properties, element_type=element_type)
 
@@ -665,7 +657,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         Convert the connectivity to a flat dictionary.
 
         The elements are stored under the key ``"elements"``, the properties under the
-        keys ``"_property/{property_name}"`` and the element type (if set) under the key
+        keys ``"_property/{property_name}"`` and the element type under the key
         ``"element_type"``. All the arrays are copies.
 
         .. note::
@@ -690,8 +682,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         if save_properties:
             for key, values in self._properties.to_dict().items():
                 data[f"_property/{key}"] = values
-        if self._element_type is not None:
-            data["element_type"] = self._element_type
+        data["element_type"] = self._element_type
         return data
 
     # =======================
@@ -708,8 +699,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             The vertex indices are not shifted: both connectivities must refer to the
             same set of vertices.
 
-        The element type of the result is the common element type of both
-        connectivities, or ``None`` if one of them has no type.
+        Both connectivities must have the same element type.
 
         The properties are concatenated with :meth:`pysdic.core.property_container.PropertyContainer.concatenate`:
         a property present in only one connectivity is completed with ``numpy.nan``
@@ -719,7 +709,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         Parameters
         ----------
         other: :class:`pysdic.Connectivity`
-            The connectivity to append, with the same :math:`N_{vpe}`.
+            The connectivity to append, with the same element type.
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new connectivity has no properties.
@@ -732,29 +722,17 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         Raises
         ------
         ValueError
-            If the numbers of vertices per element differ, or if both connectivities
-            have different element types.
+            If the element types differ.
 
         """
         if not isinstance(other, Connectivity):
             raise TypeError(f"Input 'other' must be a Connectivity. Got type {type(other)}.")
         propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
-        if self.n_vertices_per_element != other.n_vertices_per_element:
-            raise ValueError(
-                f"Connectivity instances must have the same number of vertices per "
-                f"element to be concatenated. Got {self.n_vertices_per_element} and "
-                f"{other.n_vertices_per_element}."
-            )
-        if (
-            self._element_type is not None
-            and other._element_type is not None
-            and self._element_type != other._element_type
-        ):
+        if self._element_type != other._element_type:
             raise ValueError(
                 f"Connectivity instances with different element types cannot be "
                 f"concatenated. Got '{self._element_type}' and '{other._element_type}'."
             )
-        element_type = self._element_type if self._element_type == other._element_type else None
 
         concatenated_properties = None
         if propagate_properties:
@@ -766,7 +744,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             elements=numpy.vstack((self._elements, other._elements)),
             n_vertices_per_element=self.n_vertices_per_element,
             properties=concatenated_properties,
-            element_type=element_type,
+            element_type=self._element_type,
         )
 
     def copy(self, *, copy_properties: bool = True) -> Connectivity:
@@ -805,7 +783,16 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         propagate_properties: bool = True,
     ) -> Connectivity:
         r"""
-        Keep only the elements selected by a boolean mask (the element type is kept).
+        Keep the elements selected by a boolean mask, and **remove** the others
+        (:math:`N_e` decreases).
+
+        The kept elements keep their original order and the element type is kept. The
+        vertex indices are not changed.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.filter_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
 
         Parameters
         ----------
@@ -825,7 +812,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         ------
         TypeError
             If the mask is not a boolean array (an integer array is rejected: use
-            :meth:`keep_elements_by_index` for indices).
+            :meth:`keep_elements` for indices).
 
         ValueError
             If the mask does not have the shape :math:`(N_e,)`.
@@ -847,14 +834,22 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             element_type=self._element_type,
         )
 
-    def remove_elements_by_index(
+    def remove_elements(
         self,
         indices: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> Connectivity:
         r"""
-        Remove the elements with the given indices.
+        Remove the elements with the given indices (:math:`N_e` decreases).
+
+        The other elements keep their original order and the element type is kept. The
+        vertex indices are not changed.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.remove_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
 
         Parameters
         ----------
@@ -886,19 +881,27 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             mask, propagate_properties=propagate_properties
         )
 
-    def keep_elements_by_index(
+    def keep_elements(
         self,
         indices: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> Connectivity:
         r"""
-        Keep only the elements with the given indices.
+        Keep the elements with the given indices, and **remove** the others
+        (:math:`N_e` decreases).
+
+        The element type is kept. The vertex indices are not changed.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.keep_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
 
         .. note::
 
             The elements keep their original order and duplicated indices are ignored:
-            ``keep_elements_by_index([2, 0])`` returns the elements 0 and 2, in this
+            ``keep_elements([2, 0])`` returns the elements 0 and 2, in this
             order.
 
         Parameters
@@ -929,6 +932,44 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         mask[indices] = True
         return self.filter_elements(
             mask, propagate_properties=propagate_properties
+        )
+
+    def remove_degenerate_elements(self, *, propagate_properties: bool = True) -> Connectivity:
+        r"""
+        Remove the degenerate elements, i.e. the elements using the same vertex at
+        least twice (see :meth:`is_degenerate`). :math:`N_e` decreases.
+
+        The other elements keep their original order and the element type is kept. The
+        vertex indices are not changed. Equivalent to ``filter_elements(~is_degenerate())``.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.filter_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
+
+        Parameters
+        ----------
+        propagate_properties: bool, optional (default: ``True``)
+            If False, the new connectivity has no properties.
+
+        Returns
+        -------
+        :class:`pysdic.Connectivity`
+            The connectivity without degenerate elements.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import Connectivity
+
+            connectivity = Connectivity([[0, 1, 2], [1, 2, 2], [2, 3, 0]], element_type="triangle_3")
+            print(connectivity.remove_degenerate_elements().elements)  # [[0 1 2] [2 3 0]]
+
+        """
+        return self.filter_elements(
+            ~self.is_degenerate(), propagate_properties=propagate_properties
         )
 
     # ==========================
@@ -987,7 +1028,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             import numpy
             from pysdic import Connectivity
 
-            connectivity = Connectivity([[0, 1, 2], [1, 3, 2]])
+            connectivity = Connectivity([[0, 1, 2], [1, 3, 2]], element_type="triangle_3")
 
             print(connectivity.all_close([[1, 3, 2], [0, 1, 2]]))                 # False
             print(connectivity.all_close([[1, 3, 2], [0, 1, 2]], ordered=False))  # True
@@ -1113,3 +1154,33 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         """
         value = _validate_real(value, "value")
         return (self._elements > value).any(axis=1)
+
+
+    def is_degenerate(self) -> numpy.ndarray:
+        r"""
+        Check which elements are degenerate, i.e. use the same vertex at least twice.
+
+        .. note::
+
+            Only repeated indices are detected: an element with distinct but aligned
+            (or coincident) vertices is not considered degenerate, since the
+            connectivity does not know the coordinates of the vertices.
+
+        Returns
+        -------
+        numpy.ndarray
+            A boolean array of shape :math:`(N_e,)`, True for the degenerate elements.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import Connectivity
+
+            connectivity = Connectivity([[0, 1, 2], [1, 2, 2], [2, 3, 0]], element_type="triangle_3")
+            print(connectivity.is_degenerate())  # [False  True False]
+
+        """
+        sorted_indices = numpy.sort(self._elements, axis=1)
+        return numpy.any(sorted_indices[:, 1:] == sorted_indices[:, :-1], axis=1)

@@ -16,7 +16,12 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy to GitHub Pages (otherwise only build the docs)"
+        type: boolean
+        default: false
 
 env:
   # Folder containing Sphinx's conf.py.
@@ -71,7 +76,15 @@ jobs:
         # Without this, GitHub Pages ignores Sphinx's _static/ folder.
         run: touch public/.nojekyll
 
+      - name: Upload the built documentation
+        # The HTML can be downloaded from the run page (Artifacts), to check it locally.
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation-html
+          path: public/
+
       - name: Deploy to GitHub Pages
+        if: github.event_name == 'push' || inputs.deploy
         uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages

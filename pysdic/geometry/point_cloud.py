@@ -106,8 +106,8 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
     the properties.
 
     The methods never modify the point cloud in place: the methods that change the
-    points (:meth:`filter_points`, :meth:`frame_transform`, :meth:`remove_dimension`,
-    ...) return a new point cloud. Only the ``coordinates`` setter (same number of
+    points (:meth:`filter_points`, :meth:`keep_points`, :meth:`remove_points`,
+    :meth:`remove_non_finite`, :meth:`frame_transform`, ...) return a new point cloud. Only the ``coordinates`` setter (same number of
     points) and the properties modify an existing point cloud.
 
     .. note::
@@ -599,8 +599,9 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         Parameters
         ----------
         only_finite: bool, optional (default: ``False``)
-            If True, the points with non-finite coordinates are skipped. Otherwise, a
-            ``ValueError`` is raised if such points exist.
+            If True, the points with non-finite coordinates are skipped (see also
+            :meth:`remove_non_finite`). Otherwise, a ``ValueError`` is raised if such
+            points exist.
 
         save_properties: bool, optional (default: ``True``)
             If False, the properties are not saved.
@@ -685,8 +686,9 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         Parameters
         ----------
         only_finite: bool, optional (default: ``False``)
-            If True, the points with non-finite coordinates are skipped. Otherwise, a
-            ``ValueError`` is raised if such points exist.
+            If True, the points with non-finite coordinates are skipped (see also
+            :meth:`remove_non_finite`). Otherwise, a ``ValueError`` is raised if such
+            points exist.
 
         save_properties: bool, optional (default: ``True``)
             If False, the properties are not saved.
@@ -737,7 +739,7 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         if not only_finite and not numpy.all(finite_mask):
             raise ValueError(
                 "Point cloud contains NaN or infinite values. Consider using "
-                "'only_finite=True' to skip them."
+                "'only_finite=True' to skip them, or 'remove_non_finite()' to remove them."
             )
         if not numpy.any(finite_mask):
             raise ValueError("No finite points to save in the point cloud.")
@@ -845,8 +847,9 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
             If True, the file is written in binary format.
 
         only_finite: bool, optional (default: ``False``)
-            If True, the points with non-finite coordinates are skipped. Otherwise, a
-            ``ValueError`` is raised if such points exist.
+            If True, the points with non-finite coordinates are skipped (see also
+            :meth:`remove_non_finite`). Otherwise, a ``ValueError`` is raised if such
+            points exist.
 
         save_properties: bool, optional (default: ``True``)
             If False, the properties are not saved.
@@ -977,7 +980,16 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         propagate_properties: bool = True,
     ) -> PointCloud:
         r"""
-        Keep only the points selected by a boolean mask.
+        Keep the points selected by a boolean mask, and **remove** the others
+        (:math:`N_p` decreases).
+
+        The kept points keep their original order.
+
+        .. seealso::
+
+            - :meth:`remove_points` and :meth:`keep_points` to select the points by index.
+            - :meth:`remove_non_finite` to remove the points with NaN or infinite
+              coordinates.
 
         Parameters
         ----------
@@ -997,7 +1009,7 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         ------
         TypeError
             If the mask is not a boolean array (an integer array is rejected: use
-            :meth:`keep_points_by_index` for indices).
+            :meth:`keep_points` for indices).
 
         ValueError
             If the mask does not have the shape :math:`(N_p,)`.
@@ -1018,14 +1030,16 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
             properties=new_properties,
         )
 
-    def remove_points_by_index(
+    def remove_points(
         self,
         indices: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> PointCloud:
         r"""
-        Remove the points with the given indices.
+        Remove the points with the given indices (:math:`N_p` decreases).
+
+        The other points keep their original order. See :meth:`filter_points`.
 
         Parameters
         ----------
@@ -1057,19 +1071,20 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
             mask, propagate_properties=propagate_properties
         )
 
-    def keep_points_by_index(
+    def keep_points(
         self,
         indices: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> PointCloud:
         r"""
-        Keep only the points with the given indices.
+        Keep the points with the given indices, and **remove** the others
+        (:math:`N_p` decreases). See :meth:`filter_points`.
 
         .. note::
 
             The points keep their original order and duplicated indices are ignored:
-            ``keep_points_by_index([2, 0])`` returns the points 0 and 2, in this order.
+            ``keep_points([2, 0])`` returns the points 0 and 2, in this order.
 
         Parameters
         ----------
@@ -1099,6 +1114,40 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         mask[indices] = True
         return self.filter_points(
             mask, propagate_properties=propagate_properties
+        )
+
+    def remove_non_finite(self, *, propagate_properties: bool = True) -> PointCloud:
+        r"""
+        Remove the points with at least one NaN or infinite coordinate (:math:`N_p`
+        decreases).
+
+        The other points keep their original order. Equivalent to
+        ``filter_points(is_finite())``.
+
+        Parameters
+        ----------
+        propagate_properties: bool, optional (default: ``True``)
+            If False, the new point cloud has no properties.
+
+        Returns
+        -------
+        :class:`pysdic.PointCloud`
+            The point cloud with only the finite points.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            import numpy
+            from pysdic import PointCloud
+
+            point_cloud = PointCloud([[0, 0, 0], [numpy.nan, 1, 0], [2, numpy.inf, 0], [3, 0, 0]])
+            print(point_cloud.remove_non_finite().n_points)  # 2
+
+        """
+        return self.filter_points(
+            self.is_finite(), propagate_properties=propagate_properties
         )
 
     # ==========================
@@ -1654,5 +1703,5 @@ class PointCloud(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Ser
         )
         if show_bounds:
             plotter.set_bounds()
-        plotter.set_title(title=title)
+        plotter.set_title(title=title if title is not None else "")
         plotter.show(screenshot=screenshot)
