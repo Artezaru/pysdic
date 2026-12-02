@@ -51,16 +51,16 @@ def _add_mid_edge_nodes(
     mesh: Mesh,
     linear_type: str,
     quadratic_type: str,
-    propagate_vertices_properties: bool,
-    propagate_elements_properties: bool,
+    propagate_vertex_properties: bool,
+    propagate_element_properties: bool,
 ) -> Mesh:
     # Quadratic mesh with one new vertex at the middle of each edge (shared by the elements of the edge)
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
     if mesh.element_type != linear_type:
         raise ValueError(f"Input 'mesh' must have the element type {linear_type!r}. Got {mesh.element_type!r}.")
-    propagate_vertices_properties = _validate_bool(propagate_vertices_properties, "propagate_vertices_properties")
-    propagate_elements_properties = _validate_bool(propagate_elements_properties, "propagate_elements_properties")
+    propagate_vertex_properties = _validate_bool(propagate_vertex_properties, "propagate_vertex_properties")
+    propagate_element_properties = _validate_bool(propagate_element_properties, "propagate_element_properties")
     N_v, N_e = mesh.n_vertices, mesh.n_elements
     local_edges = numpy.array(_LINEAR_EDGES[linear_type])  # (N_c, 2)
     N_c = local_edges.shape[0]
@@ -75,31 +75,34 @@ def _add_mid_edge_nodes(
     # Mid-edge vertices at the middle of the straight edges, with the mean of the vertex properties
     coordinates = numpy.concatenate((mesh.coordinates, mesh.coordinates[edges].mean(axis=1)), axis=0)
     vertex_properties = {}
-    if propagate_vertices_properties:
+    if propagate_vertex_properties:
         for key, values in mesh.vertices.properties.items():
             values = numpy.asarray(values)
             if not numpy.issubdtype(values.dtype, numpy.floating):
                 raise ValueError(
-                    f"The vertex property {key!r} (dtype {values.dtype}) cannot be interpolated at the "
-                    "mid-edge vertices: only floating point properties can be propagated. Remove it or "
-                    "use propagate_vertices_properties=False."
+                    f"The vertex property {key!r} (dtype {values.dtype}) cannot be propagated: the "
+                    "values at the new mid-edge vertices are interpolated (mean of the two vertices of "
+                    "the edge), which requires a floating point property. Convert it to float, remove "
+                    "it, or use propagate_vertex_properties=False."
                 )
             vertex_properties[key] = numpy.concatenate((values, values[edges].mean(axis=1)), axis=0)
 
-    # Element properties copied, the UV map interpolated in each element (the seams are respected)
+    # Element properties copied (same elements)
     element_properties = {}
-    if propagate_elements_properties:
+    if propagate_element_properties:
         for key, values in mesh.connectivity.properties.items():
-            if key == "uvmap":
-                uv = values.reshape((N_e, -1, 2))  # (N_e, N_c, 2): (u, v) of the corners
-                mid_uv = uv[:, local_edges].mean(axis=2)  # (N_e, N_c, 2)
-                element_properties[key] = numpy.concatenate((uv, mid_uv), axis=1).reshape((N_e, -1))
-            else:
-                element_properties[key] = numpy.array(values, copy=True)
+            element_properties[key] = numpy.array(values, copy=True)
+
+    # UV map (always converted): interpolated at the mid-edge nodes in each element (the seams are respected)
+    uvmap = None
+    if mesh._uvmap is not None:
+        uv = mesh._uvmap.reshape((N_e, -1, 2))  # (N_e, N_c, 2): (u, v) of the corners
+        mid_uv = uv[:, local_edges].mean(axis=2)  # (N_e, N_c, 2)
+        uvmap = numpy.concatenate((uv, mid_uv), axis=1).reshape((N_e, -1))
 
     vertices = PointCloud(coordinates, n_dimensions=mesh.n_dimensions, properties=vertex_properties)
     connectivity = Connectivity(elements, properties=element_properties, element_type=quadratic_type)
-    return Mesh._from_owned(vertices, connectivity)
+    return Mesh._from_owned(vertices, connectivity, uvmap)
 
 
 def quadrangle_4_to_triangle_3(
@@ -107,8 +110,8 @@ def quadrangle_4_to_triangle_3(
     diagonal: str = "first",
     *,
     seed: Optional[Union[Integral, numpy.random.Generator]] = None,
-    propagate_vertices_properties: bool = True,
-    propagate_elements_properties: bool = True,
+    propagate_vertex_properties: bool = True,
+    propagate_element_properties: bool = True,
 ) -> Mesh:
     r"""
     Convert a ``quadrangle_4`` mesh to a ``triangle_3`` mesh by splitting each
@@ -126,7 +129,7 @@ def quadrangle_4_to_triangle_3(
     - ``"random"``: a random diagonal for each quadrangle (see ``seed``).
 
     The triangles keep the orientation of the quadrangles. The vertices are unchanged
-    (same order).
+    (same order). The UV map of the mesh, if set, is always split with the quadrangles.
 
     Parameters
     ----------
@@ -141,13 +144,12 @@ def quadrangle_4_to_triangle_3(
         The seed (or the random generator) of ``diagonal="random"``, for reproducible
         results. Ignored for the other diagonals.
 
-    propagate_vertices_properties: bool, optional (default: ``True``)
+    propagate_vertex_properties: bool, optional (default: ``True``)
         If True, the vertex properties are copied to the triangle mesh.
 
-    propagate_elements_properties: bool, optional (default: ``True``)
+    propagate_element_properties: bool, optional (default: ``True``)
         If True, the element properties are copied to both triangles of each
-        quadrangle. The UV map (element property ``"uvmap"``) is split with the
-        quadrangles.
+        quadrangle.
 
     Returns
     -------
@@ -173,8 +175,8 @@ def quadrangle_4_to_triangle_3(
             f"Input 'mesh' must have the element type 'quadrangle_4'. Got {mesh.element_type!r}."
         )
     diagonal = _validate_choice(diagonal, "diagonal", ("first", "second", "alternate", "random"))
-    propagate_vertices_properties = _validate_bool(propagate_vertices_properties, "propagate_vertices_properties")
-    propagate_elements_properties = _validate_bool(propagate_elements_properties, "propagate_elements_properties")
+    propagate_vertex_properties = _validate_bool(propagate_vertex_properties, "propagate_vertex_properties")
+    propagate_element_properties = _validate_bool(propagate_element_properties, "propagate_element_properties")
     N_e = mesh.n_elements
 
     # Diagonal of each quadrangle: True for "first", False for "second"
@@ -201,24 +203,26 @@ def quadrangle_4_to_triangle_3(
     ).reshape((2 * N_e, 3))  # Triangles 2q and 2q + 1 of the quadrangle q
 
     element_properties = {}
-    if propagate_elements_properties:
+    if propagate_element_properties:
         for key, values in mesh.connectivity.properties.items():
-            if key == "uvmap":
-                uv = values.reshape((N_e, 4, 2))  # (u_i, v_i) of the 4 vertices
-                uv = numpy.take_along_axis(uv[:, numpy.newaxis], local[..., numpy.newaxis], axis=2)
-                element_properties[key] = uv.reshape((2 * N_e, 6))
-            else:
-                element_properties[key] = numpy.repeat(values, 2, axis=0)
+            element_properties[key] = numpy.repeat(values, 2, axis=0)
 
-    vertices = mesh.vertices.copy(copy_properties=propagate_vertices_properties)
+    # UV map (always converted): the (u, v) of the vertices of the two triangles of each quadrangle
+    uvmap = None
+    if mesh._uvmap is not None:
+        uv = mesh._uvmap.reshape((N_e, 4, 2))  # (u_i, v_i) of the 4 vertices
+        uv = numpy.take_along_axis(uv[:, numpy.newaxis], local[..., numpy.newaxis], axis=2)
+        uvmap = uv.reshape((2 * N_e, 6))
+
+    vertices = mesh.vertices.copy(copy_properties=propagate_vertex_properties)
     connectivity = Connectivity(triangles, properties=element_properties, element_type="triangle_3")
-    return Mesh._from_owned(vertices, connectivity)
+    return Mesh._from_owned(vertices, connectivity, uvmap)
 
 def triangle_3_to_triangle_6(
     mesh: Mesh,
     *,
-    propagate_vertices_properties: bool = True,
-    propagate_elements_properties: bool = True,
+    propagate_vertex_properties: bool = True,
+    propagate_element_properties: bool = True,
 ) -> Mesh:
     r"""
     Convert a ``triangle_3`` mesh to a ``triangle_6`` mesh by adding a vertex at the middle
@@ -233,22 +237,28 @@ def triangle_3_to_triangle_6(
     The mid-edge vertices are added after them, one per edge, in the lexicographic order of
     the (sorted) indices of the vertices of their edge. They are at the middle of the
     straight edges: the geometry of the mesh is unchanged, curved edges can be obtained by
-    moving them afterwards.
+    moving them afterwards. The UV map of the mesh, if set, is always interpolated at the
+    mid-edge vertices in each element, so the seams of the UV map are respected.
+
+    .. warning::
+
+        With ``propagate_vertex_properties=True``, all the vertex properties must be
+        floating point properties: their values at the mid-edge vertices are interpolated.
+        An integer or boolean property (labels, masks, ...) raises a ``ValueError``:
+        convert it to float, remove it, or use ``propagate_vertex_properties=False``.
 
     Parameters
     ----------
     mesh: :class:`pysdic.Mesh`
         A mesh with element type ``"triangle_3"``.
 
-    propagate_vertices_properties: bool, optional (default: ``True``)
+    propagate_vertex_properties: bool, optional (default: ``True``)
         If True, the vertex properties are copied to the original vertices and interpolated
-        (mean of the two vertices of the edge) at the mid-edge vertices. Only floating point
-        properties can be interpolated.
+        (mean of the two vertices of the edge) at the mid-edge vertices (see the warning
+        above).
 
-    propagate_elements_properties: bool, optional (default: ``True``)
-        If True, the element properties are copied (same elements). The UV map (element
-        property ``"uvmap"``) is interpolated at the mid-edge vertices in each element, so
-        the seams of the UV map are respected.
+    propagate_element_properties: bool, optional (default: ``True``)
+        If True, the element properties are copied (same elements).
 
     Returns
     -------
@@ -279,15 +289,15 @@ def triangle_3_to_triangle_6(
 
     """
     return _add_mid_edge_nodes(
-        mesh, "triangle_3", "triangle_6", propagate_vertices_properties, propagate_elements_properties
+        mesh, "triangle_3", "triangle_6", propagate_vertex_properties, propagate_element_properties
     )
 
 
 def quadrangle_4_to_quadrangle_8(
     mesh: Mesh,
     *,
-    propagate_vertices_properties: bool = True,
-    propagate_elements_properties: bool = True,
+    propagate_vertex_properties: bool = True,
+    propagate_element_properties: bool = True,
 ) -> Mesh:
     r"""
     Convert a ``quadrangle_4`` mesh to a ``quadrangle_8`` mesh by adding a vertex at the
@@ -302,22 +312,28 @@ def quadrangle_4_to_quadrangle_8(
     The mid-edge vertices are added after them, one per edge, in the lexicographic order of
     the (sorted) indices of the vertices of their edge. They are at the middle of the
     straight edges: the geometry of the mesh is unchanged, curved edges can be obtained by
-    moving them afterwards.
+    moving them afterwards. The UV map of the mesh, if set, is always interpolated at the
+    mid-edge vertices in each element, so the seams of the UV map are respected.
+
+    .. warning::
+
+        With ``propagate_vertex_properties=True``, all the vertex properties must be
+        floating point properties: their values at the mid-edge vertices are interpolated.
+        An integer or boolean property (labels, masks, ...) raises a ``ValueError``:
+        convert it to float, remove it, or use ``propagate_vertex_properties=False``.
 
     Parameters
     ----------
     mesh: :class:`pysdic.Mesh`
         A mesh with element type ``"quadrangle_4"``.
 
-    propagate_vertices_properties: bool, optional (default: ``True``)
+    propagate_vertex_properties: bool, optional (default: ``True``)
         If True, the vertex properties are copied to the original vertices and interpolated
-        (mean of the two vertices of the edge) at the mid-edge vertices. Only floating point
-        properties can be interpolated.
+        (mean of the two vertices of the edge) at the mid-edge vertices (see the warning
+        above).
 
-    propagate_elements_properties: bool, optional (default: ``True``)
-        If True, the element properties are copied (same elements). The UV map (element
-        property ``"uvmap"``) is interpolated at the mid-edge vertices in each element, so
-        the seams of the UV map are respected.
+    propagate_element_properties: bool, optional (default: ``True``)
+        If True, the element properties are copied (same elements).
 
     Returns
     -------
@@ -347,5 +363,5 @@ def quadrangle_4_to_quadrangle_8(
 
     """
     return _add_mid_edge_nodes(
-        mesh, "quadrangle_4", "quadrangle_8", propagate_vertices_properties, propagate_elements_properties
+        mesh, "quadrangle_4", "quadrangle_8", propagate_vertex_properties, propagate_element_properties
     )

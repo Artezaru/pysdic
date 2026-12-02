@@ -16,7 +16,9 @@ all the surface element types (``triangle_3``, ``triangle_6``, ``quadrangle_4``,
 ``quadrangle_8``).
 
 The orientation of the normals follows the order of the vertices of the elements (the
-``direct`` argument of the ``create_3d_*`` functions).
+``direct`` argument of the ``create_3d_*`` functions). With the default ``direct=True``,
+the normals of the height maps point towards :math:`+z`, and those of the cylinders and
+spheres point outwards.
 
 """
 
@@ -32,7 +34,7 @@ from pysdic import Plotter3D, create_3d_quadrangle_4_cylindrical
 
 n_t = 20
 cylinder = create_3d_quadrangle_4_cylindrical(
-    t_bounds=(0.0, 2 * numpy.pi * (1 - 1 / n_t)), h_bounds=(0.0, 2.0), n_t=n_t, n_h=6, close=True
+    t_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_t), h_bounds=(0.0, 2.0), n_t=n_t, n_h=6, close=True
 )
 areas = cylinder.compute_elements_areas()  # (N_e,)
 print(f"Total area: {areas.sum():.4f} (cylinder: {4 * numpy.pi:.4f})")
@@ -65,14 +67,15 @@ plotter.show()
 # -----------------------
 #
 # The normal at a vertex is the mean of the normals of its elements, weighted by their
-# areas. With ``direct=False``, the normals of the sphere point outward.
+# areas. On a closed sphere (with its two poles), the normals point outward.
 
 from pysdic import create_3d_triangle_3_spherical
 
-n_p = 24
+n_lon = 24
 sphere = create_3d_triangle_3_spherical(
-    t_bounds=(0.15, numpy.pi - 0.15), p_bounds=(0.0, 2 * numpy.pi * (1 - 1 / n_p)), n_t=12, n_p=n_p,
-    close=True, direct=False,
+    lon_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_lon), n_lon=n_lon,
+    lat_bounds=(-numpy.pi / 2 + 0.15, numpy.pi / 2 - 0.15), n_lat=12,
+    close=True, add_south=True, add_north=True,
 )
 vertex_normals = sphere.compute_vertices_normals()  # (N_v, 3)
 radial = sphere.coordinates / numpy.linalg.norm(sphere.coordinates, axis=1, keepdims=True)

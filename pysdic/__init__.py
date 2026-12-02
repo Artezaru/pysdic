@@ -111,8 +111,8 @@ from .geometry.mesh_conversion import (
     triangle_3_to_triangle_6,
     quadrangle_4_to_quadrangle_8,
 )
+from .geometry.grid_meshes import create_grid_quadrangle_4_mesh
 from .geometry.create_3D_surface_meshes import (
-    create_uniform_quadrangle_4_mesh,
     create_3d_quadrangle_4_heightmap,
     create_3d_triangle_3_heightmap,
     create_3d_quadrangle_4_cylindrical,
@@ -272,7 +272,7 @@ __all__ = [
     "quadrangle_4_to_triangle_3",
     "triangle_3_to_triangle_6",
     "quadrangle_4_to_quadrangle_8",
-    "create_uniform_quadrangle_4_mesh",
+    "create_grid_quadrangle_4_mesh",
     "create_3d_quadrangle_4_heightmap",
     "create_3d_triangle_3_heightmap",
     "create_3d_quadrangle_4_cylindrical",

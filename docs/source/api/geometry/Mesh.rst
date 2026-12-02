@@ -23,8 +23,10 @@ Instantiation
 
 The :class:`Mesh` class can be instantiated in several ways:
 
-- **From the coordinates of the vertices and the elements** with the constructor (``Mesh(vertices, elements, element_type=...)``).
-- **From other libraries**: ``meshio`` (:meth:`from_meshio`), ``pyvista`` (:meth:`from_pyvista`) or ``vtk`` (:meth:`from_vtk`, :meth:`from_vtk_file`).
+- **From the coordinates of the vertices and the elements** with the constructor (``Mesh(vertices, elements, element_type=...)``). The element type is required with an array of elements, and taken from the connectivity with a :class:`pysdic.Connectivity`.
+- **From other libraries**: ``meshio`` (:meth:`from_meshio`), ``pyvista`` (:meth:`from_pyvista`) or ``vtk`` (:meth:`from_vtk`, :meth:`from_vtk_file`). The element type is inferred from the cell type, which must match an implemented element type.
+
+The element type of a mesh is set at the creation and cannot be changed.
 - **With the mesh creation functions** (see :doc:`Geometry <../geometry>`).
 
 .. autosummary::
@@ -72,18 +74,75 @@ Structure methods
    :signatures: long
 
    Mesh.copy
-   Mesh.add_connectivity
+   Mesh.add_elements
    Mesh.add_vertices
-   Mesh.filter_connectivity
-   Mesh.keep_connectivity_by_index
-   Mesh.remove_connectivity_by_index
+
+
+Filtering methods
+^^^^^^^^^^^^^^^^^
+
+The filtering methods keep some elements or vertices and **remove** the others. They
+never modify the mesh in place: they return a new mesh, in which the kept elements and
+vertices keep their original order.
+
+**Filtering the elements.** The elements are selected with a boolean mask of shape
+:math:`(N_e,)` (:meth:`filter_elements`) or with their indices (:meth:`keep_elements`,
+:meth:`remove_elements`). :meth:`remove_degenerate_elements` removes the elements using
+the same vertex at least twice.
+
+.. note::
+
+   The vertices are not changed. Use :meth:`remove_unused_vertices` to remove the
+   vertices used by no element.
+
+.. autosummary::
+   :toctree: ./_generated/
+   :signatures: long
+
+   Mesh.filter_elements
+   Mesh.keep_elements
+   Mesh.remove_elements
+   Mesh.remove_degenerate_elements
+
+**Filtering the vertices.** The vertices are selected with a boolean mask of shape
+:math:`(N_v,)` (:meth:`filter_vertices`) or with their indices (:meth:`keep_vertices`,
+:meth:`remove_vertices`). :meth:`remove_unused_vertices` removes the vertices used by no
+element, and :meth:`remove_non_finite_vertices` the vertices with NaN or infinite
+coordinates.
+
+.. important::
+
+   The elements using at least one removed vertex are **removed too**, and the vertex
+   indices of the other elements are renumbered. :meth:`remove_unused_vertices` is the
+   only one that never removes an element.
+
+.. autosummary::
+   :toctree: ./_generated/
+   :signatures: long
+
    Mesh.filter_vertices
-   Mesh.keep_vertices_by_index
-   Mesh.remove_vertices_by_index
-   Mesh.get_used_vertices_mask
+   Mesh.keep_vertices
+   Mesh.remove_vertices
    Mesh.remove_unused_vertices
-   Mesh.get_degenerated_elements_mask
-   Mesh.remove_degenerated_elements
+   Mesh.remove_non_finite_vertices
+
+**Integration points.** After a filtering, the elements are renumbered
+:math:`0, 1, 2, \dots`. To keep integration points consistent with the new mesh, apply
+the same operation to them with ``renumber=True`` (see
+:meth:`pysdic.IntegrationPoints.filter_elements`). When the removed elements are not
+chosen by the user (vertex methods, :meth:`remove_degenerate_elements`), use
+``return_element_mask=True`` to get the mask of the kept elements.
+
+.. code-block:: python
+   :linenos:
+
+   # Elements chosen by the user: same operation on both
+   new_mesh = mesh.remove_elements([1, 4])
+   new_integration_points = integration_points.remove_elements([1, 4], renumber=True)
+
+   # Elements removed by the mesh: use the returned mask
+   new_mesh, element_mask = mesh.remove_vertices([2], return_element_mask=True)
+   new_integration_points = integration_points.filter_elements(element_mask, renumber=True)
 
 
 Checks
@@ -135,12 +194,14 @@ Geometry of the elements
 Adjacency and neighborhoods
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+To build the adjacency graphs for more complex operations, see
+:func:`pysdic.fem.assemble_vertices_adjacency_graph` and
+:func:`pysdic.fem.assemble_elements_adjacency_graph`.
+
 .. autosummary::
    :toctree: ./_generated/
    :signatures: long
 
-   Mesh.assemble_vertices_adjacency_graph
-   Mesh.assemble_elements_adjacency_graph
    Mesh.compute_vertices_neighborhood
    Mesh.compute_elements_neighborhood
    Mesh.compute_integration_points_neighborhood

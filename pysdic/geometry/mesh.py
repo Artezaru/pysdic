@@ -85,9 +85,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         :func:`pysdic.fem.compute_shape_functions` for the shape functions.
 
-    The element types implemented in :mod:`pysdic.fem` are listed in
-    :class:`pysdic.Connectivity`. An element type is required for the operations that
-    use shape functions and for the meshio and VTK exports.
+    Every mesh has an element type (see the implemented types in
+    :class:`pysdic.Connectivity`). It is set at the creation and cannot be changed.
 
     .. important::
 
@@ -103,12 +102,19 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         check of the vertex indices: prefer the setters of :class:`pysdic.Mesh`, or call
         :meth:`validate`.
 
+    .. warning::
+
+        Do not name an element property ``"uvmap"``: it is reserved for the UV map of
+        the mesh (see :attr:`uvmap`). When a mesh is created or read, an element
+        property ``"uvmap"`` is moved to ``mesh.uvmap`` and removed from
+        ``mesh.connectivity``.
+
     .. note::
 
         A mesh can be locked by an object of the package that owns it (for example an
         SDIC analysis, see :class:`pysdic.core.lockable.LockableMixin`). Its vertices and
         its connectivity are locked with it: the setters ``vertices``, ``connectivity``,
-        ``coordinates``, ``elements`` and ``element_type`` of the mesh, and the setters of
+        ``coordinates`` and ``elements`` of the mesh, and the setters of
         ``mesh.vertices`` and ``mesh.connectivity``, then raise a :class:`RuntimeError`
         explaining why. The properties (and the ``uvmap``) can always be modified. A copy
         (``copy``) is always unlocked.
@@ -125,20 +131,21 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         properties and element type).
 
     element_type: Optional[str], optional (default: ``None``)
-        The type of the elements. If the connectivity already has an element type,
-        both must be the same.
+        The type of the elements. Required if ``connectivity`` is an array. If
+        ``connectivity`` is a :class:`pysdic.Connectivity`, it is optional and must be
+        its element type.
 
     Notes
     -----
     The methods never modify the mesh in place: the methods that change the vertices or
-    the elements (:meth:`filter_connectivity`, :meth:`filter_vertices`,
+    the elements (:meth:`filter_elements`, :meth:`filter_vertices`,
     :meth:`remove_unused_vertices`, ...) return a new mesh, and the current one is
     unchanged. The new mesh never shares its point cloud, connectivity or properties
     with the current one.
 
     """
 
-    __slots__ = ["_vertices", "_connectivity"]
+    __slots__ = ["_vertices", "_connectivity", "_uvmap"]
 
     def __init__(
         self,
@@ -150,66 +157,85 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         vertices = (
             vertices.copy() if isinstance(vertices, PointCloud) else PointCloud(vertices)
         )
-        connectivity = (
-            connectivity.copy()
-            if isinstance(connectivity, Connectivity)
-            else Connectivity(connectivity)
-        )
-
-        if element_type is not None:
-            element_type = _validate_element_type(element_type)
-            if connectivity.element_type not in (None, element_type):
+        if isinstance(connectivity, Connectivity):
+            connectivity = connectivity.copy()
+            if element_type is not None:
+                element_type = _validate_element_type(element_type)
+                if element_type != connectivity.element_type:
+                    raise ValueError(
+                        f"Input 'element_type' ('{element_type}') does not match the "
+                        f"element type of the connectivity ('{connectivity.element_type}')."
+                    )
+        else:
+            if element_type is None:
                 raise ValueError(
-                    f"Input 'element_type' ('{element_type}') does not match the element "
-                    f"type of the connectivity ('{connectivity.element_type}')."
+                    "Input 'element_type' is required when 'connectivity' is an array."
                 )
-            connectivity.element_type = element_type  # on the copy only
+            connectivity = Connectivity(connectivity, element_type=element_type)
 
         self._vertices = vertices
         self._connectivity = connectivity
+        self._uvmap = None
         self.validate(recursive=True)
+        self._take_uvmap_property()
 
     @classmethod
-    def _from_owned(cls, vertices: PointCloud, connectivity: Connectivity) -> Mesh:
-        # Build a mesh from objects that are not referenced anywhere else (no copy)
+    def _from_owned(
+        cls,
+        vertices: PointCloud,
+        connectivity: Connectivity,
+        uvmap: Optional[numpy.ndarray] = None,
+    ) -> Mesh:
+        # Build a mesh from objects that are not referenced anywhere else (no copy).
+        # 'uvmap' is a validated (N_e, 2 N_vpe) float64 array owned by the mesh, or None.
         mesh = cls.__new__(cls)
         mesh._vertices = vertices
         mesh._connectivity = connectivity
+        mesh._uvmap = uvmap
         mesh.validate(recursive=False)
         return mesh
+
+    def _take_uvmap_property(self) -> None:
+        # Move the element property "uvmap" (created by the user or read from a file) to
+        # the uvmap attribute of the mesh
+        if "uvmap" not in self._connectivity:
+            return
+        if self._uvmap is not None:
+            raise ValueError(
+                "The mesh has a UV map and an element property 'uvmap'. Rename the "
+                "property: 'uvmap' is reserved for the UV map of the mesh."
+            )
+        value = self._connectivity["uvmap"]
+        del self._connectivity["uvmap"]
+        self.uvmap = value  # validation
+
+    def _uvmap_rows(self, element_mask: numpy.ndarray) -> Optional[numpy.ndarray]:
+        # UV map of the elements selected by a validated mask (copy), or None
+        return None if self._uvmap is None else self._uvmap[element_mask]
 
     # =======================
     # Internals
     # =======================
-    def _get_expected_N_vpe(self) -> Optional[int]:
-        # Number of vertices of the element type, or None if element_type is not set
+    def _get_expected_N_vpe(self) -> int:
+        # Number of vertices of the element type
         return self._connectivity._expected_N_vpe
 
-    def _get_expected_K(self) -> Optional[int]:
-        # Topological dimension of the element type, or None if element_type is not set
+    def _get_expected_K(self) -> int:
+        # Topological dimension of the element type
         return self._connectivity._expected_K
 
-    def _get_meshio_cell_type(self) -> Optional[str]:
-        # meshio cell type of the elements, or None if element_type is not set
+    def _get_meshio_cell_type(self) -> str:
+        # meshio cell type of the elements
         return self._connectivity._meshio_cell_type
 
-    def _get_vtk_cell_type(self) -> Optional[int]:
-        # VTK cell type of the elements, or None if element_type is not set
+    def _get_vtk_cell_type(self) -> int:
+        # VTK cell type of the elements
         return self._connectivity._vtk_cell_type
 
-    def _check_surface_mesh(
-        self, feature: str, *, require_3d: bool = False, require_element_type: bool = True
-    ) -> Optional[str]:
+    def _check_surface_mesh(self, feature: str, *, require_3d: bool = False) -> str:
         # Check that the mesh is a surface mesh (K = 2), in 3D if required, and return its
-        # element type. Without element type, raise an error if required, otherwise return None.
+        # element type.
         element_type = self.element_type
-        if element_type is None:
-            if require_element_type:
-                raise ValueError(
-                    f"'{feature}' requires the element type of the mesh. "
-                    f"Set 'mesh.element_type' first."
-                )
-            return None
         expected_K = self._get_expected_K()
         if expected_K != 2:
             raise ValueError(
@@ -240,6 +266,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         - The vertices are a :class:`pysdic.PointCloud` and the connectivity a
           :class:`pysdic.Connectivity`.
         - All the vertex indices of the elements are lower than :math:`N_v`.
+        - The UV map is ``None``, or a finite ``numpy.float64`` array of shape
+          :math:`(N_e, 2 N_{vpe})` for a surface mesh.
 
         Parameters
         ----------
@@ -272,6 +300,22 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         self._check_indices(self._connectivity._elements, self._vertices.n_points)
 
+        if self._uvmap is not None:
+            expected_shape = (self.n_elements, 2 * self.n_vertices_per_element)
+            if (
+                not isinstance(self._uvmap, numpy.ndarray)
+                or self._uvmap.dtype != numpy.float64
+                or self._uvmap.shape != expected_shape
+            ):
+                raise ValueError(
+                    f"[Mesh validate] uvmap should be a float64 array of shape "
+                    f"{expected_shape}."
+                )
+            if self._get_expected_K() != 2:
+                raise ValueError("[Mesh validate] uvmap is only allowed for surface meshes (K = 2).")
+            if not numpy.all(numpy.isfinite(self._uvmap)):
+                raise ValueError("[Mesh validate] uvmap should contain finite values.")
+
     def validate_integration_points(self, integration_points: IntegrationPoints) -> None:
         r"""
         Check that integration points are consistent with the mesh.
@@ -279,8 +323,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         The following conditions are checked:
 
         - ``integration_points`` is a :class:`pysdic.IntegrationPoints`.
-        - The element type of the mesh is set, and its topological dimension :math:`K`
-          is the number of natural coordinates of the points.
+        - The topological dimension :math:`K` of the elements of the mesh is the number
+          of natural coordinates of the points.
         - The element indices of the located points are lower than :math:`N_e` (the
           unlocated points, with element index ``-1``, are accepted).
 
@@ -298,7 +342,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             If ``integration_points`` is not a :class:`pysdic.IntegrationPoints`.
 
         ValueError
-            If the mesh has no element type, or if the topological dimensions differ.
+            If the topological dimensions differ.
 
         IndexError
             If a point refers to an element :math:`\geq N_e`.
@@ -322,11 +366,6 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
                 f"Got type {type(integration_points)}."
             )
         expected_K = self._get_expected_K()
-        if expected_K is None:
-            raise ValueError(
-                "Cannot check integration points against a mesh without element type. "
-                "Set 'mesh.element_type' first."
-            )
         if integration_points.n_topological_dimensions != expected_K:
             raise ValueError(
                 f"The integration points have K={integration_points.n_topological_dimensions} "
@@ -374,7 +413,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         - ``mesh.points`` → vertices,
         - ``mesh.cells[0].data`` → connectivity,
         - ``mesh.point_data`` → vertex properties,
-        - ``mesh.cell_data`` → element properties.
+        - ``mesh.cell_data`` → element properties (the cell data ``"uvmap"`` becomes
+          the UV map of the mesh, see :attr:`uvmap`).
 
         .. seealso::
 
@@ -388,7 +428,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         element_type: Optional[str], optional
             The type of the elements. By default, it is inferred from the meshio cell
-            type when this type is implemented (otherwise the mesh has no element type).
+            type, which must match an implemented element type.
 
         load_properties: bool, optional (default: ``True``)
             If False, the point and cell data are ignored.
@@ -404,8 +444,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             If ``mesh`` is not a :class:`meshio.Mesh`.
 
         ValueError
-            If the mesh does not contain exactly one cell block, or if ``element_type``
-            does not match the cells.
+            If the mesh is empty or does not contain exactly one cell block, if the cell type does
+            not match an implemented element type, or if ``element_type`` does not match
+            the cells.
 
         Examples
         --------
@@ -428,6 +469,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         if not isinstance(mesh, meshio.Mesh):
             raise TypeError(f"Input 'mesh' must be a meshio.Mesh. Got type {type(mesh)}.")
         load_properties = _validate_bool(load_properties, "load_properties")
+        if len(mesh.cells) == 0:
+            raise ValueError("Cannot create a mesh from an empty meshio.Mesh (no cells).")
         if len(mesh.cells) != 1:
             raise ValueError(
                 f"Input 'mesh' must contain exactly one cell block. Got {len(mesh.cells)}."
@@ -441,29 +484,29 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             element_properties = {key: value[0] for key, value in mesh.cell_data.items()}
 
         if element_type is None:
-            for name, properties in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES.items():
-                if properties["meshio_cell_type"] == cell_block.type:
-                    element_type = name
-                    break
+            element_type = cls._infer_element_type("meshio_cell_type", cell_block.type)
 
         vertices = PointCloud(mesh.points, properties=vertex_properties)
         connectivity = Connectivity(
             cell_block.data, properties=element_properties, element_type=element_type
         )
-        return cls._from_owned(vertices, connectivity)
+        output = cls._from_owned(vertices, connectivity)
+        output._take_uvmap_property()
+        return output
 
     def to_meshio(self, *, save_properties: bool = True) -> meshio.Mesh:
         r"""
         Convert the mesh to a :class:`meshio.Mesh` with a single cell block.
 
-        The element type must be set and the mesh must not be empty.
+        The mesh must not be empty.
 
         The following fields are written:
 
         - vertices → ``mesh.points``,
         - connectivity → ``mesh.cells[0]``,
         - vertex properties → ``mesh.point_data``,
-        - element properties → ``mesh.cell_data``.
+        - element properties → ``mesh.cell_data`` (with the UV map, if set, under the
+          name ``"uvmap"``).
 
         .. seealso::
 
@@ -483,7 +526,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         Raises
         ------
         ValueError
-            If the mesh is empty or has no element type.
+            If the mesh is empty.
 
         """
         meshio = import_optional("meshio", "Mesh.to_meshio")
@@ -492,19 +535,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         if self.n_vertices == 0 or self.n_elements == 0:
             raise ValueError("Cannot convert an empty mesh to a meshio.Mesh.")
         meshio_cell_type = self._get_meshio_cell_type()
-        if meshio_cell_type is None:
-            raise ValueError(
-                "Cannot convert a mesh without element type to a meshio.Mesh. "
-                "Set 'mesh.element_type' first."
-            )
 
-        point_data = {}
-        cell_data = {}
-        if save_properties:
-            point_data = self._vertices.properties.to_dict()
-            cell_data = {
-                key: [value] for key, value in self._connectivity.properties.to_dict().items()
-            }
+        point_data = self._vertices.properties.to_dict() if save_properties else {}
+        cell_data = {key: [value] for key, value in self._export_cell_data(save_properties).items()}
 
         return meshio.Mesh(
             points=self._vertices.to_array(),
@@ -526,14 +559,16 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         The dictionary must contain the keys ``"coordinates"`` (shape :math:`(N_v, E)`)
         and ``"elements"`` (shape :math:`(N_e, N_{vpe})`). The properties are read from
-        the keys ``"_vertex_property/{name}"`` and ``"_element_property/{name}"``, and
-        the element type from the optional key ``"element_type"`` (a string, or an
-        array with one string as written by the NPZ and HDF5 serializers).
+        the keys ``"_vertex_property/{name}"`` and ``"_element_property/{name}"``, the
+        UV map from the optional key ``"uvmap"`` (see :attr:`uvmap`), and the element
+        type from the key ``"element_type"`` (a string, or an array with
+        one string as written by the NPZ and HDF5 serializers) or from the parameter
+        ``element_type``.
 
         .. note::
 
             The dictionary is flat (one level), as required by the NPZ format. See
-            :class:`pysdic.NpzSerializerMixin`.
+            :class:`pysdic.core.serialization.NpzSerializerMixin`.
 
         Parameters
         ----------
@@ -544,13 +579,18 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             If False, the properties are ignored.
 
         element_type: Optional[str], optional (default: ``None``)
-            The expected element type. If the dictionary also defines one, both must
-            be the same.
+            The element type. Required if the dictionary does not define one. If the
+            dictionary also defines one, both must be the same.
 
         Returns
         -------
         :class:`pysdic.Mesh`
             The new mesh.
+
+        Raises
+        ------
+        ValueError
+            If no element type is defined, or if both element types differ.
 
         """
         if not isinstance(data, Mapping):
@@ -583,26 +623,35 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
                     f"element_type '{read_element_type}' in the input dictionary."
                 )
             element_type = read_element_type
+        if element_type is None:
+            raise ValueError(
+                "The element type is required: the input dictionary has no key "
+                "'element_type', give it with the parameter 'element_type'."
+            )
 
         vertices = PointCloud(data["coordinates"], properties=vertex_properties)
         connectivity = Connectivity(
             data["elements"], properties=element_properties, element_type=element_type
         )
-        return cls._from_owned(vertices, connectivity)
+        output = cls._from_owned(vertices, connectivity)
+        if data.get("uvmap") is not None:
+            output.uvmap = data["uvmap"]  # validation
+        output._take_uvmap_property()
+        return output
 
     def to_dict(self, *, save_properties: bool = True) -> Dict[str, Any]:
         r"""
         Convert the mesh to a flat dictionary.
 
         The coordinates are stored under the key ``"coordinates"``, the elements under
-        ``"elements"``, the element type (if set) under ``"element_type"`` and the
-        properties under ``"_vertex_property/{name}"`` and
+        ``"elements"``, the element type under ``"element_type"``, the UV map (if set)
+        under ``"uvmap"`` and the properties under ``"_vertex_property/{name}"`` and
         ``"_element_property/{name}"``. All the arrays are copies.
 
         .. note::
 
             The dictionary is flat (one level), as required by the NPZ format. See
-            :class:`pysdic.NpzSerializerMixin`.
+            :class:`pysdic.core.serialization.NpzSerializerMixin`.
 
         Parameters
         ----------
@@ -621,8 +670,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             "coordinates": self._vertices.to_array(),
             "elements": self._connectivity.to_array(),
         }
-        if self.element_type is not None:
-            data["element_type"] = self.element_type
+        data["element_type"] = self.element_type
+        if self._uvmap is not None:
+            data["uvmap"] = self._uvmap.copy()
         if save_properties:
             for key, values in self._vertices.properties.to_dict().items():
                 data[f"_vertex_property/{key}"] = values
@@ -630,27 +680,37 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
                 data[f"_element_property/{key}"] = values
         return data
 
+    def _export_cell_data(self, save_properties: bool) -> Dict[str, numpy.ndarray]:
+        # Cell data to export: the element properties (if save_properties) and the UV map
+        cell_data = self._connectivity.properties.to_dict() if save_properties else {}
+        if self._uvmap is not None:
+            if "uvmap" in cell_data:
+                raise ValueError(
+                    "The mesh has a UV map and an element property 'uvmap': both cannot be "
+                    "exported. Rename the property: 'uvmap' is reserved for the UV map."
+                )
+            cell_data["uvmap"] = self._uvmap.copy()
+        return cell_data
+
     def _check_vtk_export(self) -> int:
-        # The mesh must be 3D, non-empty and have an element type: return its VTK cell type
+        # The mesh must be 3D and non-empty: return its VTK cell type
         if self.n_dimensions != 3:
             raise ValueError("VTK format only supports meshes with E = 3.")
         if self.n_vertices == 0 or self.n_elements == 0:
             raise ValueError("Cannot convert an empty mesh to VTK.")
-        vtk_cell_type = self._get_vtk_cell_type()
-        if vtk_cell_type is None:
-            raise ValueError(
-                "Cannot convert a mesh without element type to VTK. "
-                "Set 'mesh.element_type' first."
-            )
-        return vtk_cell_type
+        return self._get_vtk_cell_type()
 
     @staticmethod
-    def _element_type_from_vtk_cell_type(vtk_cell_type: int) -> Optional[str]:
-        # Implemented element type with this VTK cell type, or None
+    def _infer_element_type(field: str, cell_type: Any) -> str:
+        # Implemented element type whose 'field' ("meshio_cell_type" or "vtk_cell_type") is
+        # 'cell_type', or a ValueError
         for name, properties in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES.items():
-            if properties["vtk_cell_type"] == vtk_cell_type:
+            if properties[field] == cell_type:
                 return name
-        return None
+        raise ValueError(
+            f"The cell type {cell_type!r} does not match an implemented element type. "
+            f"Supported types are: {list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
+        )
 
     @classmethod
     def from_pyvista(
@@ -670,7 +730,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         - ``mesh.points`` → vertices (always 3D, :math:`E = 3`),
         - the cells → connectivity,
         - ``mesh.point_data`` → vertex properties,
-        - ``mesh.cell_data`` → element properties.
+        - ``mesh.cell_data`` → element properties (the cell data ``"uvmap"`` becomes
+          the UV map of the mesh, see :attr:`uvmap`).
 
         .. seealso::
 
@@ -683,8 +744,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             The dataset to read. All its cells must have the same type.
 
         element_type: Optional[str], optional
-            The type of the elements. By default, it is inferred from the VTK cell type
-            when this type is implemented (otherwise the mesh has no element type).
+            The type of the elements. By default, it is inferred from the VTK cell type,
+            which must match an implemented element type.
 
         load_properties: bool, optional (default: ``True``)
             If False, the point and cell data are ignored.
@@ -700,8 +761,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             If ``mesh`` is not a :class:`pyvista.DataSet`.
 
         ValueError
-            If the cells do not have exactly one type, or if ``element_type`` does not
-            match the cells.
+            If the dataset is empty, if the cells do not have exactly one type, if the
+            cell type does not match an implemented element type, or if
+            ``element_type`` does not match the cells.
 
         """
         pyvista = import_optional("pyvista", "Mesh.from_pyvista")
@@ -713,6 +775,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             mesh = mesh.cast_to_unstructured_grid()
 
         cells_dict = mesh.cells_dict  # {vtk cell type: (N_e, N_vpe) array}
+        if len(cells_dict) == 0:
+            raise ValueError("Cannot create a mesh from an empty dataset (no cells).")
         if len(cells_dict) != 1:
             raise ValueError(
                 f"Input 'mesh' must contain exactly one cell type. Got {len(cells_dict)}."
@@ -727,18 +791,21 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             element_properties = {key: numpy.asarray(mesh.cell_data[key]) for key in mesh.cell_data.keys()}
 
         if element_type is None:
-            element_type = cls._element_type_from_vtk_cell_type(int(vtk_cell_type))
+            element_type = cls._infer_element_type("vtk_cell_type", int(vtk_cell_type))
 
         vertices = PointCloud(numpy.asarray(mesh.points), n_dimensions=3, properties=vertex_properties)
         connectivity = Connectivity(elements, properties=element_properties, element_type=element_type)
-        return cls._from_owned(vertices, connectivity)
+        output = cls._from_owned(vertices, connectivity)
+        output._take_uvmap_property()
+        return output
 
     def to_pyvista(self, *, save_properties: bool = True) -> pyvista.UnstructuredGrid:
         r"""
         Convert the mesh to a :class:`pyvista.UnstructuredGrid` (only for :math:`E = 3`).
 
-        The element type must be set and the mesh must not be empty. The vertex
-        properties are saved as point data and the element properties as cell data.
+        The mesh must not be empty. The vertex properties are saved as point data and
+        the element properties as cell data (with the UV map, if set, under the name
+        ``"uvmap"``).
 
         .. seealso::
 
@@ -758,7 +825,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         Raises
         ------
         ValueError
-            If :math:`E \neq 3`, if the mesh is empty or has no element type.
+            If :math:`E \neq 3` or if the mesh is empty.
 
         """
         pyvista = import_optional("pyvista", "Mesh.to_pyvista")
@@ -771,12 +838,13 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         cells[:, 1:] = elements
         cell_types = numpy.full(self.n_elements, vtk_cell_type, dtype=numpy.uint8)
 
+        cell_data = self._export_cell_data(save_properties)
         grid = pyvista.UnstructuredGrid(cells.ravel(), cell_types, self._vertices.to_array())
         if save_properties:
             for key, values in self._vertices.properties.to_dict().items():
                 grid.point_data[key] = values
-            for key, values in self._connectivity.properties.to_dict().items():
-                grid.cell_data[key] = values
+        for key, values in cell_data.items():
+            grid.cell_data[key] = values
         return grid
 
     @classmethod
@@ -797,7 +865,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         - the points → vertices (always 3D, :math:`E = 3`),
         - the cells → connectivity,
         - the point data → vertex properties,
-        - the cell data → element properties.
+        - the cell data → element properties (the cell data ``"uvmap"`` becomes the UV
+          map of the mesh, see :attr:`uvmap`).
 
         .. note::
 
@@ -809,8 +878,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             The VTK dataset to read. All its cells must have the same type.
 
         element_type: Optional[str], optional
-            The type of the elements. By default, it is inferred from the VTK cell type
-            when this type is implemented (otherwise the mesh has no element type).
+            The type of the elements. By default, it is inferred from the VTK cell type,
+            which must match an implemented element type.
 
         load_properties: bool, optional (default: ``True``)
             If False, the point and cell data are ignored.
@@ -827,9 +896,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             (use ``load_properties=False`` to ignore the data).
 
         ValueError
-            If the dataset has no points, if the cells do not have exactly one type,
-            if a data array has no name, or if ``element_type`` does not match the
-            cells.
+            If the dataset has no points or no cells, if the cells do not have exactly one type,
+            if the cell type does not match an implemented element type, if a data array
+            has no name, or if ``element_type`` does not match the cells.
 
         """
         import_optional("vtk", "Mesh.from_vtk")
@@ -849,9 +918,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             dataset = append.GetOutput()
 
         n_elements = dataset.GetNumberOfCells()
-        cell_types = (
-            numpy.unique(vtk_to_numpy(dataset.GetCellTypesArray())) if n_elements > 0 else numpy.empty(0)
-        )
+        if n_elements == 0:
+            raise ValueError("Cannot create a mesh from an empty dataset (no cells).")
+        cell_types = numpy.unique(vtk_to_numpy(dataset.GetCellTypesArray()))
         if cell_types.size != 1:
             raise ValueError(f"Input 'dataset' must contain exactly one cell type. Got {cell_types.size}.")
         cells = dataset.GetCells()
@@ -868,20 +937,22 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             element_properties = _vtk_attributes_to_dict(dataset.GetCellData(), "cell data")
 
         if element_type is None:
-            element_type = cls._element_type_from_vtk_cell_type(int(cell_types[0]))
+            element_type = cls._infer_element_type("vtk_cell_type", int(cell_types[0]))
 
         coordinates = vtk_to_numpy(dataset.GetPoints().GetData())  # copied by PointCloud
         vertices = PointCloud(coordinates, n_dimensions=3, properties=vertex_properties)
         connectivity = Connectivity(elements, properties=element_properties, element_type=element_type)
-        return cls._from_owned(vertices, connectivity)
+        output = cls._from_owned(vertices, connectivity)
+        output._take_uvmap_property()
+        return output
 
     def to_vtk(self, *, save_properties: bool = True) -> vtkUnstructuredGrid:
         r"""
         Convert the mesh to a ``vtkUnstructuredGrid`` (only for :math:`E = 3`).
 
-        The element type must be set and the mesh must not be empty. The vertex
-        properties are saved as point data arrays and the element properties as cell
-        data arrays (named after the properties).
+        The mesh must not be empty. The vertex properties are saved as point data
+        arrays and the element properties as cell data arrays (named after the
+        properties, with the UV map, if set, under the name ``"uvmap"``).
 
         .. note::
 
@@ -902,8 +973,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         Raises
         ------
         ValueError
-            If :math:`E \neq 3`, if the mesh is empty or has no element type, or if a
-            property has more than 2 dimensions.
+            If :math:`E \neq 3`, if the mesh is empty, or if a property has more than 2
+            dimensions.
 
         """
         import_optional("vtk", "Mesh.to_vtk")
@@ -914,13 +985,10 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         save_properties = _validate_bool(save_properties, "save_properties")
         vtk_cell_type = self._check_vtk_export()
 
-        point_data = {}
-        cell_data = {}
-        if save_properties:
-            point_data = self._vertices.properties.to_dict()
-            cell_data = self._connectivity.properties.to_dict()
-            _check_vtk_property_shapes(point_data)
-            _check_vtk_property_shapes(cell_data)
+        point_data = self._vertices.properties.to_dict() if save_properties else {}
+        cell_data = self._export_cell_data(save_properties)
+        _check_vtk_property_shapes(point_data)
+        _check_vtk_property_shapes(cell_data)
 
         vtk_points = vtkPoints()
         vtk_points.SetData(numpy_to_vtk(numpy.ascontiguousarray(self._vertices._coordinates), deep=True))
@@ -1018,7 +1086,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         r"""
         Save the mesh to a legacy VTK file (``.vtk``, only for :math:`E = 3`).
 
-        The mesh must have an element type and must not be empty.
+        The mesh must not be empty.
 
         .. warning::
 
@@ -1130,10 +1198,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         :math:`(N_e, N_{vpe})`.
 
         The getter returns the internal connectivity (see the class documentation). The
-        setter copies the given connectivity, which must keep :math:`N_e` and
-        :math:`N_{vpe}` and refer to existing vertices. A connectivity given as an
-        array keeps the current element type. The setter is refused if the mesh is
-        locked.
+        setter copies the given connectivity, which must keep :math:`N_e`, the element
+        type and refer to existing vertices. A connectivity given as an array takes the
+        element type of the mesh. The setter is refused if the mesh is locked.
 
         Parameters
         ----------
@@ -1152,6 +1219,11 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
     def connectivity(self, value: Union[Connectivity, ArrayLike]) -> None:
         self._check_unlocked("replace the connectivity of the mesh")
         if isinstance(value, Connectivity):
+            if value.element_type != self.element_type:
+                raise ValueError(
+                    f"Input 'connectivity' must have the element type of the mesh "
+                    f"('{self.element_type}'). Got '{value.element_type}'."
+                )
             value = value.copy()
         else:
             value = Connectivity(value, element_type=self.element_type)
@@ -1169,8 +1241,34 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
     @property
     def coordinates(self) -> numpy.ndarray:
         r"""
-        [Get/Set] The coordinates of the vertices, a read-only array of shape
-        :math:`(N_v, E)` (shortcut for ``mesh.vertices.coordinates``).
+        [Get/Set] The coordinates of the vertices, an array of shape :math:`(N_v, E)`
+        (shortcut for ``mesh.vertices.coordinates``).
+
+        The getter returns a read-only view. The setter copies the given array, whose
+        shape must be :math:`(N_v, E)`. The setter is refused if the mesh is locked.
+
+        .. seealso::
+
+            :attr:`pysdic.PointCloud.coordinates`.
+
+        Parameters
+        ----------
+        value: ArrayLike
+            An array of shape :math:`(N_v, E)`.
+
+        Returns
+        -------
+        numpy.ndarray
+            A read-only view of shape :math:`(N_v, E)` on the coordinates.
+
+        Raises
+        ------
+        ValueError
+            If the shape of the input is not :math:`(N_v, E)`.
+
+        RuntimeError
+            If the mesh is locked.
+
         """
         return self._vertices.coordinates
 
@@ -1182,10 +1280,44 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
     @property
     def elements(self) -> numpy.ndarray:
         r"""
-        [Get/Set] The vertex indices of the elements, a read-only array of shape
+        [Get/Set] The vertex indices of the elements, an array of shape
         :math:`(N_e, N_{vpe})` (shortcut for ``mesh.connectivity.elements``).
 
-        The setter checks that all the indices refer to existing vertices.
+        The getter returns a read-only view. The setter copies the given array, whose
+        shape must be :math:`(N_e, N_{vpe})` and whose indices must refer to existing
+        vertices (unlike ``mesh.connectivity.elements = ...``, which does not check
+        them). The setter is refused if the mesh is locked.
+
+        .. seealso::
+
+            :attr:`pysdic.Connectivity.elements`.
+
+        Parameters
+        ----------
+        value: ArrayLike
+            An integer array of shape :math:`(N_e, N_{vpe})` with indices in
+            :math:`[0, N_v)`.
+
+        Returns
+        -------
+        numpy.ndarray
+            A read-only view of shape :math:`(N_e, N_{vpe})` on the elements.
+
+        Raises
+        ------
+        TypeError
+            If the input does not contain integers.
+
+        ValueError
+            If the shape of the input is not :math:`(N_e, N_{vpe})` or if it contains
+            negative indices.
+
+        IndexError
+            If an index is :math:`\geq N_v`.
+
+        RuntimeError
+            If the mesh is locked.
+
         """
         return self._connectivity.elements
 
@@ -1225,29 +1357,24 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         return self._connectivity.n_vertices_per_element
 
     @property
-    def n_topological_dimensions(self) -> Optional[int]:
+    def n_topological_dimensions(self) -> int:
         r"""
-        [Get] The topological dimension :math:`K` of the elements, or ``None`` if the
-        element type is not set.
+        [Get] The topological dimension :math:`K` of the elements.
         """
         return self._connectivity.n_topological_dimensions
 
     @property
-    def element_type(self) -> Optional[str]:
+    def element_type(self) -> str:
         r"""
-        [Get/Set] The type of the elements (shortcut for
+        [Get] The type of the elements (shortcut for
         ``mesh.connectivity.element_type``), e.g. ``"triangle_3"`` or
-        ``"quadrangle_4"``, or ``None`` if not set.
+        ``"quadrangle_4"``.
 
-        See :class:`pysdic.Connectivity` for the implemented types.
+        The element type is set at the creation and cannot be changed. See
+        :class:`pysdic.Connectivity` for the implemented types.
 
         """
         return self._connectivity.element_type
-
-    @element_type.setter
-    def element_type(self, value: Optional[str]) -> None:
-        self._check_unlocked("set the element type of the mesh")
-        self._connectivity.element_type = value
 
     # =======================
     # Lock
@@ -1289,8 +1416,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
     # =======================
     def copy(self, *, copy_properties: bool = True) -> Mesh:
         r"""
-        Create a copy of the mesh (with the same element type). The copy, its vertices
-        and its connectivity are always unlocked.
+        Create a copy of the mesh (with the same element type and UV map). The copy, its
+        vertices and its connectivity are always unlocked.
 
         Parameters
         ----------
@@ -1306,26 +1433,33 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         return self._from_owned(
             self._vertices.copy(copy_properties=copy_properties),
             self._connectivity.copy(copy_properties=copy_properties),
+            None if self._uvmap is None else self._uvmap.copy(),
         )
 
-    def add_connectivity(
+    def add_elements(
         self,
-        new_connectivity: Union[Connectivity, ArrayLike],
+        new_elements: Union[Connectivity, ArrayLike],
         *,
+        new_uvmap: Optional[ArrayLike] = None,
         propagate_properties: bool = True,
     ) -> Mesh:
         r"""
-        Return a new mesh with additional elements (appended after the current ones).
+        Return a new mesh with additional elements (appended after the current ones, so
+        the current element indices are unchanged).
 
-        The new elements must refer to the existing vertices. See
-        :meth:`pysdic.Connectivity.concatenate` for the element type and the
-        properties.
+        The new elements must refer to the existing vertices and have the element type
+        of the mesh. See :meth:`pysdic.Connectivity.concatenate` for the properties.
 
         Parameters
         ----------
-        new_connectivity: Union[:class:`pysdic.Connectivity`, ArrayLike]
-            The new elements, as a :class:`pysdic.Connectivity` or an integer array of
-            shape :math:`(R, N_{vpe})`. An array takes the element type of the mesh.
+        new_elements: Union[:class:`pysdic.Connectivity`, ArrayLike]
+            The new elements, as a :class:`pysdic.Connectivity` with the element type
+            of the mesh, or an integer array of shape :math:`(R, N_{vpe})` (which takes
+            the element type of the mesh).
+
+        new_uvmap: Optional[ArrayLike], optional (default: ``None``)
+            The UV map of the new elements, an array of shape :math:`(R, 2 N_{vpe})`.
+            Required if the mesh has a UV map, forbidden otherwise (see :attr:`uvmap`).
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new mesh has no element properties. The vertex properties are
@@ -1335,6 +1469,16 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         -------
         :class:`pysdic.Mesh`
             A new mesh with :math:`N_e + R` elements.
+
+        Raises
+        ------
+        ValueError
+            If the element type of the new elements is not the element type of the mesh,
+            or if ``new_uvmap`` is missing (mesh with a UV map) or given (mesh without UV
+            map).
+
+        IndexError
+            If a new element refers to a vertex :math:`\geq N_v`.
 
         Examples
         --------
@@ -1347,16 +1491,38 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             mesh = Mesh([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]], [[0, 1, 2]], element_type="triangle_3")
             mesh.connectivity["material"] = [10.0]
 
-            mesh = mesh.add_connectivity([[1, 3, 2]])
+            mesh = mesh.add_elements([[1, 3, 2]])
             print(mesh.connectivity["material"])  # [[10.] [nan]]
 
         """
-        if not isinstance(new_connectivity, Connectivity):
-            new_connectivity = Connectivity(new_connectivity, element_type=self.element_type)
+        if not isinstance(new_elements, Connectivity):
+            new_elements = Connectivity(new_elements, element_type=self.element_type)
         combined = self._connectivity.concatenate(
-            new_connectivity, propagate_properties=propagate_properties
+            new_elements, propagate_properties=propagate_properties
         )
-        return self._from_owned(self._vertices.copy(), combined)
+
+        combined_uvmap = None
+        if self._uvmap is None:
+            if new_uvmap is not None:
+                raise ValueError(
+                    "Input 'new_uvmap' is given but the mesh has no UV map. Set "
+                    "'mesh.uvmap' first, or do not give 'new_uvmap'."
+                )
+        else:
+            if new_uvmap is None:
+                raise ValueError(
+                    "The mesh has a UV map: 'new_uvmap' is required for the new elements. "
+                    "Use 'mesh.uvmap = None' first to remove the UV map."
+                )
+            new_uvmap = _as_array(
+                new_uvmap, "new_uvmap", numpy.float64,
+                shape=(new_elements.n_elements, 2 * self.n_vertices_per_element),
+                shape_hint=f"({new_elements.n_elements}, {2 * self.n_vertices_per_element})",
+                finite=True,
+            )
+            combined_uvmap = numpy.vstack((self._uvmap, new_uvmap))
+
+        return self._from_owned(self._vertices.copy(), combined, combined_uvmap)
 
     def add_vertices(
         self,
@@ -1405,20 +1571,34 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         combined = self._vertices.concatenate(
             new_vertices, propagate_properties=propagate_properties
         )
-        return self._from_owned(combined, self._connectivity.copy())
+        return self._from_owned(
+            combined,
+            self._connectivity.copy(),
+            None if self._uvmap is None else self._uvmap.copy(),
+        )
 
     # -----------------------
     # Elements
     # -----------------------
-    def filter_connectivity(
+    def filter_elements(
         self,
         mask: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> Mesh:
         r"""
-        Keep only the elements selected by a boolean mask. The vertices are unchanged
-        (see :meth:`remove_unused_vertices`).
+        Keep the elements selected by a boolean mask, and remove the others
+        (:math:`N_e` decreases, the kept elements keep their order).
+
+        .. note::
+
+            The vertices are not changed. Use :meth:`remove_unused_vertices` to remove
+            the vertices used by no element.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.filter_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
 
         Parameters
         ----------
@@ -1426,12 +1606,21 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             A boolean array of shape :math:`(N_e,)`, True for the elements to keep.
 
         propagate_properties: bool, optional (default: ``True``)
-            If False, the new mesh has no element properties.
+            If False, the new mesh has no element properties. The vertex properties are
+            always copied.
 
         Returns
         -------
         :class:`pysdic.Mesh`
             The mesh with the selected elements.
+
+        Raises
+        ------
+        TypeError
+            If the mask is not a boolean array.
+
+        ValueError
+            If the mask does not have the shape :math:`(N_e,)`.
 
         Examples
         --------
@@ -1445,77 +1634,157 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             elements = numpy.array([[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]])
             mesh = Mesh(points, elements, element_type="triangle_3")
 
-            filtered = mesh.filter_connectivity([True, False, True, False])
-            print(filtered.elements)  # [[0 1 2] [0 2 3]]
+            filtered = mesh.filter_elements([True, False, True, False])
+            print(filtered.elements)    # [[0 1 2] [0 2 3]]
+            print(filtered.n_vertices)  # 4 (unchanged)
 
         """
+        mask = _as_bool_mask(mask, self.n_elements)
         connectivity = self._connectivity.filter_elements(
             mask, propagate_properties=propagate_properties
         )
-        return self._from_owned(self._vertices.copy(), connectivity)
+        return self._from_owned(self._vertices.copy(), connectivity, self._uvmap_rows(mask))
 
-    def keep_connectivity_by_index(
+    def keep_elements(
         self,
-        indices: Union[Integral, ArrayLike],
+        indices: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> Mesh:
         r"""
-        Keep only the elements with the given indices (in their original order). The
-        vertices are unchanged.
+        Keep the elements with the given indices, and remove the others (:math:`N_e`
+        decreases, the kept elements keep their original order).
+
+        .. note::
+
+            The vertices are not changed. Use :meth:`remove_unused_vertices` to remove
+            the vertices used by no element.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.keep_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
 
         Parameters
         ----------
-        indices: Union[Integral, ArrayLike]
-            An index or an integer array of shape :math:`(R,)` with indices in
-            :math:`[0, N_e)`.
+        indices: ArrayLike
+            An integer array of shape :math:`(R,)` with indices in
+            :math:`[0, N_e)`. Duplicates are ignored.
 
         propagate_properties: bool, optional (default: ``True``)
-            If False, the new mesh has no element properties.
+            If False, the new mesh has no element properties. The vertex properties are
+            always copied.
 
         Returns
         -------
         :class:`pysdic.Mesh`
             The mesh with the selected elements.
 
+        Raises
+        ------
+        TypeError
+            If the indices are not integers.
+
+        IndexError
+            If an index is out of :math:`[0, N_e)`.
+
         """
-        indices = _as_index_array(numpy.atleast_1d(indices), self.n_elements)
+        indices = _as_index_array(indices, self.n_elements)
         mask = numpy.zeros(self.n_elements, dtype=bool)
         mask[indices] = True
-        return self.filter_connectivity(
-            mask, propagate_properties=propagate_properties
-        )
+        return self.filter_elements(mask, propagate_properties=propagate_properties)
 
-    def remove_connectivity_by_index(
+    def remove_elements(
         self,
-        indices: Union[Integral, ArrayLike],
+        indices: ArrayLike,
         *,
         propagate_properties: bool = True,
     ) -> Mesh:
         r"""
-        Remove the elements with the given indices. The vertices are unchanged.
+        Remove the elements with the given indices (:math:`N_e` decreases, the other
+        elements keep their order).
+
+        .. note::
+
+            The vertices are not changed. Use :meth:`remove_unused_vertices` to remove
+            the vertices used by no element.
+
+        .. seealso::
+
+            :meth:`pysdic.IntegrationPoints.remove_elements` with ``renumber=True`` to
+            update the integration points of the mesh after the same operation.
 
         Parameters
         ----------
-        indices: Union[Integral, ArrayLike]
-            An index or an integer array of shape :math:`(R,)` with indices in
-            :math:`[0, N_e)`.
+        indices: ArrayLike
+            An integer array of shape :math:`(R,)` with indices in
+            :math:`[0, N_e)`. Duplicates are allowed.
 
         propagate_properties: bool, optional (default: ``True``)
-            If False, the new mesh has no element properties.
+            If False, the new mesh has no element properties. The vertex properties are
+            always copied.
 
         Returns
         -------
         :class:`pysdic.Mesh`
             The mesh without the given elements.
 
+        Raises
+        ------
+        TypeError
+            If the indices are not integers.
+
+        IndexError
+            If an index is out of :math:`[0, N_e)`.
+
         """
-        indices = _as_index_array(numpy.atleast_1d(indices), self.n_elements)
+        indices = _as_index_array(indices, self.n_elements)
         mask = numpy.ones(self.n_elements, dtype=bool)
         mask[indices] = False
-        return self.filter_connectivity(
-            mask, propagate_properties=propagate_properties
-        )
+        return self.filter_elements(mask, propagate_properties=propagate_properties)
+
+    def remove_degenerate_elements(
+        self,
+        *,
+        propagate_properties: bool = True,
+        return_element_mask: bool = False,
+    ) -> Union[Mesh, Tuple[Mesh, numpy.ndarray]]:
+        r"""
+        Remove the degenerate elements, i.e. the elements using the same vertex at
+        least twice (see :meth:`pysdic.Connectivity.is_degenerate`). :math:`N_e`
+        decreases and the other elements keep their order.
+
+        .. note::
+
+            The vertices are not changed. Use :meth:`remove_unused_vertices` to remove
+            the vertices used by no element.
+
+        Parameters
+        ----------
+        propagate_properties: bool, optional (default: ``True``)
+            If False, the new mesh has no element properties. The vertex properties are
+            always copied.
+
+        return_element_mask: bool, optional (default: ``False``)
+            If True, the mask of the kept elements is also returned, to update the
+            integration points of the mesh with
+            ``integration_points.filter_elements(element_mask, renumber=True)``.
+
+        Returns
+        -------
+        mesh: :class:`pysdic.Mesh`
+            The mesh without degenerate elements.
+
+        element_mask: numpy.ndarray
+            Only returned if ``return_element_mask`` is True. A boolean array of shape
+            :math:`(N_e,)` (number of elements before the operation), True for the
+            kept elements.
+
+        """
+        return_element_mask = _validate_bool(return_element_mask, "return_element_mask")
+        element_mask = ~self._connectivity.is_degenerate()
+        mesh = self.filter_elements(element_mask, propagate_properties=propagate_properties)
+        return (mesh, element_mask) if return_element_mask else mesh
 
     # -----------------------
     # Vertices
@@ -1525,12 +1794,19 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         mask: ArrayLike,
         *,
         propagate_properties: bool = True,
-    ) -> Mesh:
+        return_element_mask: bool = False,
+    ) -> Union[Mesh, Tuple[Mesh, numpy.ndarray]]:
         r"""
-        Keep only the vertices selected by a boolean mask.
+        Keep the vertices selected by a boolean mask, and remove the others
+        (:math:`N_v` decreases, the kept vertices keep their order).
 
-        The elements using a removed vertex are removed too, and the indices of the
-        remaining elements are renumbered.
+        .. important::
+
+            The elements using at least one removed vertex are **removed too**
+            (:math:`N_e` may decrease). The vertex indices of the other elements are
+            renumbered for the new vertices. Use ``return_element_mask=True`` to update
+            the integration points of the mesh with
+            ``integration_points.filter_elements(element_mask, renumber=True)``.
 
         Parameters
         ----------
@@ -1540,10 +1816,26 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         propagate_properties: bool, optional (default: ``True``)
             If False, the new mesh has no vertex and element properties.
 
+        return_element_mask: bool, optional (default: ``False``)
+            If True, the mask of the kept elements is also returned.
+
         Returns
         -------
-        :class:`pysdic.Mesh`
+        mesh: :class:`pysdic.Mesh`
             The mesh with the selected vertices.
+
+        element_mask: numpy.ndarray
+            Only returned if ``return_element_mask`` is True. A boolean array of shape
+            :math:`(N_e,)` (number of elements before the operation), True for the
+            kept elements.
+
+        Raises
+        ------
+        TypeError
+            If the mask is not a boolean array.
+
+        ValueError
+            If the mask does not have the shape :math:`(N_v,)`.
 
         Examples
         --------
@@ -1551,225 +1843,228 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             :linenos:
 
             import numpy
-            from pysdic import Mesh
+            from pysdic import Mesh, IntegrationPoints
 
             points = numpy.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
             elements = numpy.array([[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]])
             mesh = Mesh(points, elements, element_type="triangle_3")
+            integration_points = IntegrationPoints.from_gauss_points("triangle_3", mesh.n_elements)
 
-            filtered = mesh.filter_vertices([True, True, False, True])
+            filtered, element_mask = mesh.filter_vertices([True, True, False, True], return_element_mask=True)
             print(filtered.n_vertices)  # 3
             print(filtered.elements)    # [[0 1 2]] (the old element [0, 1, 3])
+            print(element_mask)         # [False  True False False]
+
+            integration_points = integration_points.filter_elements(element_mask, renumber=True)
 
         """
         keep = _as_bool_mask(mask, self.n_vertices)
         propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
+        return_element_mask = _validate_bool(return_element_mask, "return_element_mask")
 
         # Elements using only kept vertices, renumbered with the new vertex indices
         elements = self._connectivity._elements
-        keep_elements = keep[elements].all(axis=1)  # (N_e,)
+        element_mask = keep[elements].all(axis=1)  # (N_e,)
         new_index = numpy.cumsum(keep) - 1  # old index -> new index (for kept vertices)
-        new_elements = new_index[elements[keep_elements]]
+        new_elements = new_index[elements[element_mask]]
 
         # All the inputs are validated: the following operations cannot fail
         connectivity = self._connectivity.filter_elements(
-            keep_elements, propagate_properties=propagate_properties
+            element_mask, propagate_properties=propagate_properties
         )
         connectivity.elements = new_elements
         vertices = self._vertices.filter_points(keep, propagate_properties=propagate_properties)
-        return self._from_owned(vertices, connectivity)
+        mesh = self._from_owned(vertices, connectivity, self._uvmap_rows(element_mask))
+        return (mesh, element_mask) if return_element_mask else mesh
 
-    def keep_vertices_by_index(
+    def keep_vertices(
         self,
-        indices: Union[Integral, ArrayLike],
+        indices: ArrayLike,
         *,
         propagate_properties: bool = True,
-    ) -> Mesh:
+        return_element_mask: bool = False,
+    ) -> Union[Mesh, Tuple[Mesh, numpy.ndarray]]:
         r"""
-        Keep only the vertices with the given indices (in their original order).
+        Keep the vertices with the given indices, and remove the others (:math:`N_v`
+        decreases, the kept vertices keep their original order).
 
-        The elements using a removed vertex are removed too, and the indices of the
-        remaining elements are renumbered.
+        .. important::
+
+            The elements using at least one removed vertex are **removed too**
+            (:math:`N_e` may decrease). See :meth:`filter_vertices`, and
+            ``return_element_mask`` to update the integration points of the mesh.
 
         Parameters
         ----------
-        indices: Union[Integral, ArrayLike]
-            An index or an integer array of shape :math:`(R,)` with indices in
-            :math:`[0, N_v)`.
+        indices: ArrayLike
+            An integer array of shape :math:`(R,)` with indices in
+            :math:`[0, N_v)`. Duplicates are ignored.
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new mesh has no vertex and element properties.
 
+        return_element_mask: bool, optional (default: ``False``)
+            If True, the mask of the kept elements is also returned.
+
         Returns
         -------
-        :class:`pysdic.Mesh`
+        mesh: :class:`pysdic.Mesh`
             The mesh with the selected vertices.
 
+        element_mask: numpy.ndarray
+            Only returned if ``return_element_mask`` is True. A boolean array of shape
+            :math:`(N_e,)` (number of elements before the operation), True for the
+            kept elements.
+
+        Raises
+        ------
+        TypeError
+            If the indices are not integers.
+
+        IndexError
+            If an index is out of :math:`[0, N_v)`.
+
         """
-        indices = _as_index_array(numpy.atleast_1d(indices), self.n_vertices)
+        indices = _as_index_array(indices, self.n_vertices)
         mask = numpy.zeros(self.n_vertices, dtype=bool)
         mask[indices] = True
         return self.filter_vertices(
-            mask, propagate_properties=propagate_properties
+            mask, propagate_properties=propagate_properties, return_element_mask=return_element_mask
         )
 
-    def remove_vertices_by_index(
+    def remove_vertices(
         self,
-        indices: Union[Integral, ArrayLike],
+        indices: ArrayLike,
         *,
         propagate_properties: bool = True,
-    ) -> Mesh:
+        return_element_mask: bool = False,
+    ) -> Union[Mesh, Tuple[Mesh, numpy.ndarray]]:
         r"""
-        Remove the vertices with the given indices.
+        Remove the vertices with the given indices (:math:`N_v` decreases, the other
+        vertices keep their order).
 
-        The elements using a removed vertex are removed too, and the indices of the
-        remaining elements are renumbered.
+        .. important::
+
+            The elements using at least one removed vertex are **removed too**
+            (:math:`N_e` may decrease). See :meth:`filter_vertices`, and
+            ``return_element_mask`` to update the integration points of the mesh.
 
         Parameters
         ----------
-        indices: Union[Integral, ArrayLike]
-            An index or an integer array of shape :math:`(R,)` with indices in
+        indices: ArrayLike
+            An integer array of shape :math:`(R,)` with indices in
             :math:`[0, N_v)`. Duplicates are allowed.
 
         propagate_properties: bool, optional (default: ``True``)
             If False, the new mesh has no vertex and element properties.
 
+        return_element_mask: bool, optional (default: ``False``)
+            If True, the mask of the kept elements is also returned.
+
         Returns
         -------
-        :class:`pysdic.Mesh`
+        mesh: :class:`pysdic.Mesh`
             The mesh without the given vertices.
 
-        Examples
-        --------
-        .. code-block:: python
-            :linenos:
+        element_mask: numpy.ndarray
+            Only returned if ``return_element_mask`` is True. A boolean array of shape
+            :math:`(N_e,)` (number of elements before the operation), True for the
+            kept elements.
 
-            import numpy
-            from pysdic import Mesh
+        Raises
+        ------
+        TypeError
+            If the indices are not integers.
 
-            points = numpy.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
-            elements = numpy.array([[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]])
-            mesh = Mesh(points, elements, element_type="triangle_3")
-
-            filtered = mesh.remove_vertices_by_index(2)
-            print(filtered.n_vertices)  # 3
-            print(filtered.elements)    # [[0 1 2]] (the old element [0, 1, 3])
+        IndexError
+            If an index is out of :math:`[0, N_v)`.
 
         """
-        indices = _as_index_array(numpy.atleast_1d(indices), self.n_vertices)
+        indices = _as_index_array(indices, self.n_vertices)
         mask = numpy.ones(self.n_vertices, dtype=bool)
         mask[indices] = False
         return self.filter_vertices(
-            mask, propagate_properties=propagate_properties
+            mask, propagate_properties=propagate_properties, return_element_mask=return_element_mask
         )
 
-    def get_used_vertices_mask(self) -> numpy.ndarray:
-        r"""
-        Get the vertices used by at least one element.
-
-        Returns
-        -------
-        numpy.ndarray
-            A boolean array of shape :math:`(N_v,)`, True for the used vertices.
-
-        Examples
-        --------
-        .. code-block:: python
-            :linenos:
-
-            import numpy
-            from pysdic import Mesh
-
-            points = numpy.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]])
-            elements = numpy.array([[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 3]])
-            mesh = Mesh(points, elements, element_type="triangle_3")
-
-            print(mesh.get_used_vertices_mask())  # [ True  True  True  True False]
-
-        """
-        used_vertices_mask = numpy.zeros(self.n_vertices, dtype=bool)
-        used_vertices_mask[self._connectivity._elements.ravel()] = True
-        return used_vertices_mask
-
     def remove_unused_vertices(
-        self, *, propagate_properties: bool = True
-    ) -> Mesh:
+        self,
+        *,
+        propagate_properties: bool = True,
+        return_element_mask: bool = False,
+    ) -> Union[Mesh, Tuple[Mesh, numpy.ndarray]]:
         r"""
-        Remove the vertices that are not used by any element (the indices of the
-        elements are renumbered).
+        Remove the vertices used by no element (:math:`N_v` decreases, the other
+        vertices keep their order).
+
+        No element is removed: only the vertex indices of the elements are renumbered
+        for the new vertices. The returned element mask is always True, and the
+        integration points of the mesh stay consistent.
 
         Parameters
         ----------
         propagate_properties: bool, optional (default: ``True``)
             If False, the new mesh has no vertex and element properties.
 
+        return_element_mask: bool, optional (default: ``False``)
+            If True, the mask of the kept elements (all True) is also returned, as for
+            the other vertex methods.
+
         Returns
         -------
-        :class:`pysdic.Mesh`
+        mesh: :class:`pysdic.Mesh`
             The mesh without unused vertices.
 
+        element_mask: numpy.ndarray
+            Only returned if ``return_element_mask`` is True. A boolean array of shape
+            :math:`(N_e,)` with only True values.
+
         """
+        used = numpy.zeros(self.n_vertices, dtype=bool)
+        used[self._connectivity._elements.ravel()] = True
         return self.filter_vertices(
-            self.get_used_vertices_mask(),
-            propagate_properties=propagate_properties,
+            used, propagate_properties=propagate_properties, return_element_mask=return_element_mask
         )
 
-    def get_degenerated_elements_mask(self) -> numpy.ndarray:
-        r"""
-        Get the degenerated elements, i.e. the elements using the same vertex at least
-        twice.
-
-        .. note::
-
-            Only repeated indices are detected: an element with distinct but aligned
-            (or coincident) vertices is not considered degenerated.
-
-        Returns
-        -------
-        numpy.ndarray
-            A boolean array of shape :math:`(N_e,)`, True for the degenerated elements.
-
-        Examples
-        --------
-        .. code-block:: python
-            :linenos:
-
-            import numpy
-            from pysdic import Mesh
-
-            points = numpy.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
-            elements = numpy.array([[0, 1, 2], [0, 1, 3], [0, 2, 3], [1, 2, 2]])
-            mesh = Mesh(points, elements, element_type="triangle_3")
-
-            print(mesh.get_degenerated_elements_mask())  # [False False False  True]
-
-        """
-        sorted_indices = numpy.sort(self._connectivity._elements, axis=1)
-        return numpy.any(sorted_indices[:, 1:] == sorted_indices[:, :-1], axis=1)
-
-    def remove_degenerated_elements(
+    def remove_non_finite_vertices(
         self,
         *,
         propagate_properties: bool = True,
-    ) -> Mesh:
+        return_element_mask: bool = False,
+    ) -> Union[Mesh, Tuple[Mesh, numpy.ndarray]]:
         r"""
-        Remove the degenerated elements (see :meth:`get_degenerated_elements_mask`).
-        The vertices are unchanged.
+        Remove the vertices with at least one NaN or infinite coordinate (:math:`N_v`
+        decreases, the other vertices keep their order).
+
+        .. important::
+
+            The elements using at least one removed vertex are **removed too**
+            (:math:`N_e` may decrease). See :meth:`filter_vertices`, and
+            ``return_element_mask`` to update the integration points of the mesh.
 
         Parameters
         ----------
         propagate_properties: bool, optional (default: ``True``)
-            If False, the new mesh has no element properties.
+            If False, the new mesh has no vertex and element properties.
+
+        return_element_mask: bool, optional (default: ``False``)
+            If True, the mask of the kept elements is also returned.
 
         Returns
         -------
-        :class:`pysdic.Mesh`
-            The mesh without degenerated elements.
+        mesh: :class:`pysdic.Mesh`
+            The mesh with only finite vertices.
+
+        element_mask: numpy.ndarray
+            Only returned if ``return_element_mask`` is True. A boolean array of shape
+            :math:`(N_e,)` (number of elements before the operation), True for the
+            kept elements.
 
         """
-        return self.filter_connectivity(
-            ~self.get_degenerated_elements_mask(),
+        return self.filter_vertices(
+            self._vertices.is_finite(),
             propagate_properties=propagate_properties,
+            return_element_mask=return_element_mask,
         )
 
     # ===================================
@@ -1779,11 +2074,15 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
     def uvmap(self) -> Optional[numpy.ndarray]:
         r"""
         [Get/Set] The UV coordinates of the vertices of each element (only for surface
-        meshes, :math:`K = 2`).
+        meshes, :math:`K = 2`), or ``None`` if the mesh has no UV map.
 
         The UV map is an array of shape :math:`(N_e, 2 N_{vpe})` storing, for each
-        element, :math:`(u_1, v_1, u_2, v_2, ..., u_{N_{vpe}}, v_{N_{vpe}})`. It is
-        stored as the element property ``"uvmap"``.
+        element, :math:`(u_1, v_1, u_2, v_2, ..., u_{N_{vpe}}, v_{N_{vpe}})` (a vertex
+        can have different UV coordinates in different elements). It follows the
+        elements of the mesh in all the operations.
+
+        The getter returns a read-only view. The setter copies the given array. The UV
+        map can be set even if the mesh is locked.
 
         Parameters
         ----------
@@ -1794,41 +2093,34 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         Returns
         -------
         Optional[numpy.ndarray]
-            A read-only array of shape :math:`(N_e, 2 N_{vpe})`, or ``None`` if no UV
-            map is set.
+            A read-only view of shape :math:`(N_e, 2 N_{vpe})`, or ``None``.
 
         Raises
         ------
         ValueError
-            If the element type is set and :math:`K \neq 2`.
+            If :math:`K \neq 2`, or if the shape or the values of the input are invalid.
 
         """
-        self._check_surface_mesh("Mesh.uvmap", require_element_type=False)
-        if "uvmap" not in self._connectivity:
+        self._check_surface_mesh("Mesh.uvmap")
+        if self._uvmap is None:
             return None
-        uvmap = self._connectivity["uvmap"]
-        expected_shape = (self.n_elements, 2 * self.n_vertices_per_element)
-        if uvmap.shape != expected_shape:
-            raise ValueError(
-                f"The 'uvmap' element property must have shape {expected_shape}. "
-                f"Got {uvmap.shape}."
-            )
-        return uvmap
+        view = self._uvmap.view()
+        view.flags.writeable = False
+        return view
 
     @uvmap.setter
     def uvmap(self, value: Optional[ArrayLike]) -> None:
-        self._check_surface_mesh("Mesh.uvmap", require_element_type=False)
+        self._check_surface_mesh("Mesh.uvmap")
         if value is None:
-            if "uvmap" in self._connectivity:
-                del self._connectivity["uvmap"]
+            self._uvmap = None
             return
-
-        value = _as_array(
+        n_columns = 2 * self.n_vertices_per_element
+        self._uvmap = _as_array(
             value, "uvmap", numpy.float64,
-            shape=(self.n_elements, 2 * self.n_vertices_per_element),
-            finite=True,
+            shape=(self.n_elements, n_columns),
+            shape_hint=f"({self.n_elements}, {n_columns})",
+            finite=True, copy=True,
         )
-        self._connectivity["uvmap"] = value
 
     # =======================
     # FEM operations
@@ -1873,6 +2165,12 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         the mesh and the natural coordinates of ``integration_points`` (see this function
         for the conventions on ``default`` and ``tolerance``).
 
+        .. note::
+
+            The unlocated points (element index ``-1``) have no weight on the vertices:
+            their shape functions (and derivatives) are always ``0.0``, whatever
+            ``default``.
+
         Parameters
         ----------
         integration_points: :class:`pysdic.IntegrationPoints`
@@ -1884,7 +2182,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             coordinates are also returned.
 
         default: Optional[Real], optional (default: ``0.0``)
-            The value of the shape functions at the points outside the reference element.
+            The value of the shape functions at the located points outside the reference
+            element.
 
         tolerance: Real, optional (default: ``0.0``)
             The tolerance to decide if a point is inside the reference element.
@@ -1911,14 +2210,19 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             print(mesh.compute_shape_functions(integration_points))  # [[0.33333333 0.33333333 0.33333333]]
 
         """
-        element_type, natural_coordinates, _ = self._fem_inputs(integration_points)
-        return fem.compute_shape_functions(
+        element_type, natural_coordinates, element_indices = self._fem_inputs(integration_points)
+        result = fem.compute_shape_functions(
             natural_coordinates,
             element_type,
             return_derivatives=return_derivatives,
             default=default,
             tolerance=tolerance,
         )
+        unlocated = element_indices == -1
+        if numpy.any(unlocated):  # No weight on the vertices, whatever 'default'
+            for array in (result if return_derivatives else (result,)):
+                array[unlocated] = 0.0
+        return result
 
     def compute_property_interpolation(
         self,
@@ -2004,8 +2308,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         respect to the global coordinates, at integration points.
 
         Shortcut for :func:`pysdic.fem.compute_property_derivative` with the coordinates,
-        connectivity and element type of the mesh (see this function for the shape of
-        the output and the treatment of degenerated elements).
+        connectivity and element type of the mesh (see this function for the treatment
+        of degenerate elements).
 
         Parameters
         ----------
@@ -2029,9 +2333,10 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         Returns
         -------
-        numpy.ndarray
-            The derivatives of the property at the integration points (see
-            :func:`pysdic.fem.compute_property_derivative`).
+        gradients: numpy.ndarray
+            An array of shape :math:`(N_{p}, P, E)` containing the derivatives of the
+            property at each of the :math:`N_{p}` integration points with respect to the
+            global coordinates :math:`(x, y, z, ...)`.
 
         """
         element_type, natural_coordinates, element_indices = self._fem_inputs(integration_points)
@@ -2345,43 +2650,6 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             default=default,
         )
 
-    def assemble_vertices_adjacency_graph(self) -> scipy.sparse.csr_matrix:
-        r"""
-        Assemble the vertices adjacency graph of the mesh: two vertices are neighbors if
-        they belong to the same element.
-
-        Shortcut for :func:`pysdic.fem.assemble_vertices_adjacency_graph` with the
-        connectivity and the number of vertices of the mesh (the vertices used by no
-        element have no neighbors).
-
-        Returns
-        -------
-        scipy.sparse.csr_matrix
-            A symmetric boolean sparse matrix of shape :math:`(N_v, N_v)` with an empty
-            diagonal. The neighbors of vertex :math:`i` are ``graph[i].indices``.
-
-        """
-        return fem.assemble_vertices_adjacency_graph(
-            self._connectivity._elements, n_vertices=self.n_vertices
-        )
-
-    def assemble_elements_adjacency_graph(self) -> scipy.sparse.csr_matrix:
-        r"""
-        Assemble the elements adjacency graph of the mesh: two elements are neighbors if
-        they share at least one vertex.
-
-        Shortcut for :func:`pysdic.fem.assemble_elements_adjacency_graph` with the
-        connectivity of the mesh.
-
-        Returns
-        -------
-        scipy.sparse.csr_matrix
-            A symmetric boolean sparse matrix of shape :math:`(N_e, N_e)` with an empty
-            diagonal. The neighbors of element :math:`i` are ``graph[i].indices``.
-
-        """
-        return fem.assemble_elements_adjacency_graph(self._connectivity._elements)
-
     def compute_elements_centers(self) -> numpy.ndarray:
         r"""
         Compute the center of each element of the mesh, the image of the center of the
@@ -2406,11 +2674,6 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             print(mesh.compute_elements_centers())  # [[1. 1. 0.]]
 
         """
-        if self.element_type is None:
-            raise ValueError(
-                "'Mesh.compute_elements_centers' requires the element type of the mesh. "
-                "Set 'mesh.element_type' first."
-            )
         return fem.compute_elements_centers(
             self._vertices._coordinates, self._connectivity._elements, self.element_type
         )
@@ -2456,7 +2719,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         -------
         numpy.ndarray
             An array of shape :math:`(N_e, 3)` with the unit normal of each element (NaN
-            for the degenerated elements).
+            for the degenerate elements).
 
         """
         element_type = self._check_surface_mesh("Mesh.compute_elements_normals", require_3d=True)
@@ -2772,6 +3035,12 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         connectivity and the number of vertices of the mesh (the vertices used by no
         element have an empty neighborhood, or only themselves).
 
+        .. seealso::
+
+            :func:`pysdic.fem.assemble_vertices_adjacency_graph` to build the adjacency
+            graph of the vertices (distance 1, empty diagonal) for more complex
+            operations.
+
         Parameters
         ----------
         max_distance: Integral, optional (default: ``1``)
@@ -2804,6 +3073,12 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         Shortcut for :func:`pysdic.fem.compute_elements_neighborhood` with the
         connectivity of the mesh.
 
+        .. seealso::
+
+            :func:`pysdic.fem.assemble_elements_adjacency_graph` to build the adjacency
+            graph of the elements (distance 1, empty diagonal) for more complex
+            operations.
+
         Parameters
         ----------
         max_distance: Integral, optional (default: ``1``)
@@ -2831,7 +3106,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         *,
         max_distance: Integral = 1,
         self_neighborhood: bool = True,
-        skip_m1: bool = True,
+        allow_unlocated_points: bool = False,
     ) -> scipy.sparse.csr_matrix:
         r"""
         Compute, for each element of the mesh, the integration points located in the
@@ -2853,9 +3128,9 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             If True, the neighborhood of each element includes the element itself (and
             so its own integration points).
 
-        skip_m1: bool, optional (default: ``True``)
+        allow_unlocated_points: bool, optional (default: ``False``)
             If True, the unlocated points (element index ``-1``) belong to no
-            neighborhood. Otherwise, they raise an ``IndexError``.
+            neighborhood. Otherwise, they raise an error.
 
         Returns
         -------
@@ -2871,7 +3146,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             element_indices,
             max_distance=max_distance,
             self_neighborhood=self_neighborhood,
-            skip_m1=skip_m1,
+            skip_m1=_validate_bool(allow_unlocated_points, "allow_unlocated_points"),
         )
 
     # =======================

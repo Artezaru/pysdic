@@ -28,10 +28,11 @@ import numpy
 from .._validation import _validate_bool, _validate_real
 from .mesh import Mesh
 from .mesh_conversion import quadrangle_4_to_triangle_3
-from .create_3D_surface_meshes import (
+from .grid_meshes import (
     _UV_MODES,
     _UV_MODES_ANGLE,
     _create_grid_quadrangle_4_mesh,
+    _check_angle_span,
     _grid_axis,
     _uv_fractions,
     _validate_uv_mode,
@@ -74,6 +75,7 @@ def _polar_mesh(
     uv_mode = _validate_uv_mode(uv_mode, _UV_MODES_ANGLE)
     r = _grid_axis(r_bounds, r_array, n_r, ("r_bounds", "r_array", "n_r"))
     t = _grid_axis(t_bounds, t_array, n_t, ("t_bounds", "t_array", "n_t"))
+    _check_angle_span(t, close, "theta (t_bounds or t_array)")
     if numpy.any(r < 0):
         raise ValueError(f"The radii (r_bounds or r_array) must be non-negative. Got a minimum of {r.min()}.")
     r_grid, t_grid = numpy.meshgrid(r, t, indexing="ij")  # (n_r, n_t)
@@ -105,19 +107,33 @@ def create_2d_quadrangle_4_rectangle(
     r"""
     Create a 2D ``quadrangle_4`` mesh (:math:`E = 2`) of a rectangular grid.
 
-    The grid of vertices is given, for each axis, either by bounds and a number of
-    vertices (uniform grid), or by an array of coordinates.
+    **Frame.** The vertices are in the plane :math:`(x, y)`: the vertex at
+    :math:`(x, y)` has the coordinates :math:`(x, y)`.
+
+    **Grid.** The grid of vertices is given, for each axis, either by bounds and a number
+    of vertices (uniform grid), or by an array of coordinates.
 
     .. important::
 
         ``n_x`` and ``n_y`` are numbers of **vertices**, not elements.
 
-    The vertex at the indices ``i_x`` along :math:`x` and ``i_y`` along :math:`y` (both
-    starting from 0) is ``mesh.coordinates[i_y * n_x + i_x]``.
+    **Indexing.** The vertex at :math:`(x_{i_x}, y_{i_y})` is
+    ``mesh.coordinates[i_y * n_x + i_x]``. The element between the vertices
+    :math:`(i_x, i_y)` and :math:`(i_x + 1, i_y + 1)` is
+    ``mesh.elements[i_y * (n_x - 1) + i_x]``.
+
+    **Orientation.** If ``direct`` is True, the elements are counterclockwise in the plane
+    (for increasing coordinates :math:`x` and :math:`y`), otherwise clockwise.
+
+    The mesh has a UV map (see ``uv_layout`` and ``uv_mode``).
 
     .. seealso::
 
-        :func:`pysdic.create_3d_quadrangle_4_heightmap` for a 3D surface :math:`z = f(x, y)`.
+        - :func:`pysdic.create_2d_triangle_3_rectangle` for a ``triangle_3`` mesh.
+        - :func:`pysdic.create_3d_quadrangle_4_heightmap` for a 3D surface
+          :math:`z = f(x, y)`.
+        - :func:`pysdic.create_grid_quadrangle_4_mesh` for the details of the grid and
+          of the UV layouts.
 
     Parameters
     ----------
@@ -134,12 +150,11 @@ def create_2d_quadrangle_4_rectangle(
         Required with the bounds, checked against the arrays if given.
 
     direct: bool, optional (default: ``True``)
-        If True, the vertices of the quadrangles are ordered counterclockwise in the
-        plane (for increasing coordinates), otherwise clockwise.
+        If True, the elements are counterclockwise in the plane, otherwise clockwise.
 
     uv_layout: Integral, optional (default: ``0``)
         The UV mapping strategy, between 0 and 7 (see
-        :func:`pysdic.create_uniform_quadrangle_4_mesh`).
+        :func:`pysdic.create_grid_quadrangle_4_mesh`).
 
     uv_mode: str, optional (default: ``"parametric"``)
         How the UV coordinates are distributed between the corners of the grid:
@@ -155,7 +170,8 @@ def create_2d_quadrangle_4_rectangle(
     Returns
     -------
     :class:`pysdic.Mesh`
-        The 2D ``quadrangle_4`` mesh, with a UV map.
+        The 2D ``quadrangle_4`` mesh, with :math:`n_x n_y` vertices,
+        :math:`(n_x - 1)(n_y - 1)` elements and a UV map.
 
     Examples
     --------
@@ -188,27 +204,55 @@ def create_2d_triangle_3_rectangle(
     r"""
     Create a 2D ``triangle_3`` mesh (:math:`E = 2`) of a rectangular grid.
 
-    The ``quadrangle_4`` mesh of :func:`pysdic.create_2d_quadrangle_4_rectangle` is split
-    into triangles with :func:`pysdic.quadrangle_4_to_triangle_3` (the quadrangle
-    :math:`q` gives the triangles :math:`2q` and :math:`2q + 1`). The vertices are the
-    same.
+    **Frame.** The vertices are in the plane :math:`(x, y)`: the vertex at
+    :math:`(x, y)` has the coordinates :math:`(x, y)`.
+
+    .. important::
+
+        ``n_x`` and ``n_y`` are numbers of **vertices**, not elements.
+
+    **Indexing.** The vertex at :math:`(x_{i_x}, y_{i_y})` is
+    ``mesh.coordinates[i_y * n_x + i_x]``. The quadrangle of the grid between the
+    vertices :math:`(i_x, i_y)` and :math:`(i_x + 1, i_y + 1)`, of index
+    :math:`q = i_y (n_x - 1) + i_x`, is split into the triangles ``mesh.elements[2 * q]``
+    and ``mesh.elements[2 * q + 1]`` (see :func:`pysdic.quadrangle_4_to_triangle_3`).
+
+    **Orientation.** If ``direct`` is True, the elements are counterclockwise in the plane
+    (for increasing coordinates :math:`x` and :math:`y`), otherwise clockwise.
+
+    The mesh has a UV map (see ``uv_layout`` and ``uv_mode``).
+
+    .. seealso::
+
+        - :func:`pysdic.create_2d_quadrangle_4_rectangle` for the ``quadrangle_4`` mesh
+          and the details of the parameters.
+        - :func:`pysdic.create_grid_quadrangle_4_mesh` for the details of the grid and
+          of the UV layouts.
 
     Parameters
     ----------
-    x_bounds, y_bounds, x_array, y_array, n_x, n_y, direct, uv_layout, uv_mode:
-        See :func:`pysdic.create_2d_quadrangle_4_rectangle`.
+    x_bounds, y_bounds, x_array, y_array, n_x, n_y: optional
+        The grid along :math:`x` and :math:`y`: bounds with numbers of vertices, or
+        arrays of coordinates (see :func:`pysdic.create_2d_quadrangle_4_rectangle`).
+
+    direct: bool, optional (default: ``True``)
+        If True, the elements are counterclockwise in the plane, otherwise clockwise.
 
     diagonal: str, optional (default: ``"first"``)
         The diagonal used to split the quadrangles: ``"first"``, ``"second"``,
-        ``"alternate"`` or ``"random"``.
+        ``"alternate"`` or ``"random"`` (see :func:`pysdic.quadrangle_4_to_triangle_3`).
 
     seed: Optional[Union[Integral, numpy.random.Generator]], optional (default: ``None``)
         The seed of ``diagonal="random"``.
 
+    uv_layout, uv_mode: optional
+        The UV map (see :func:`pysdic.create_2d_quadrangle_4_rectangle`).
+
     Returns
     -------
     :class:`pysdic.Mesh`
-        The 2D ``triangle_3`` mesh, with a UV map.
+        The 2D ``triangle_3`` mesh, with :math:`n_x n_y` vertices,
+        :math:`2 (n_x - 1)(n_y - 1)` elements and a UV map.
 
     """
     mesh = create_2d_quadrangle_4_rectangle(
@@ -238,56 +282,61 @@ def create_2d_quadrangle_4_polar(
     Create a 2D ``quadrangle_4`` mesh (:math:`E = 2`) of a polar grid: an annulus or a
     sector of an annulus.
 
-    The vertex at the radius :math:`r` and the angle :math:`\theta` is
-    :math:`(r \cos\theta, r \sin\theta)`.
+    **Frame.** The vertices are in the plane :math:`(x, y)`, centered on the origin, with
+    the angle :math:`\theta` measured from the :math:`x`-axis towards the :math:`y`-axis:
+    the vertex at :math:`(r, \theta)` is :math:`(r \cos\theta, r \sin\theta)`.
+
+    **Grid.** The grid of vertices is given, for each axis, either by bounds and a number
+    of vertices (uniform grid), or by an array of coordinates. The angles can take any
+    values, as long as they span at most :math:`2\pi`, for example in :math:`[-\pi, \pi]`
+    (convention of the examples) or :math:`[0, 2\pi]`. If ``close`` is True, the last and
+    first angles are connected by one more ring of elements, and the angles must span less
+    than :math:`2\pi`. For a uniform closed grid, use ``t_bounds=(-pi, pi - 2 * pi / n_t)``.
+    The radii must be strictly
+    positive (at :math:`r = 0` the quadrangles would be degenerate): use
+    :func:`pysdic.create_2d_triangle_3_polar` with ``stick=True`` for a disk.
 
     .. important::
 
         ``n_r`` and ``n_t`` are numbers of **vertices**, not elements.
 
-    The vertex at the indices ``i_r`` along :math:`r` and ``i_t`` along :math:`\theta`
-    (both starting from 0) is ``mesh.coordinates[i_t * n_r + i_r]``.
+    **Indexing.** The vertex at :math:`(r_{i_r}, \theta_{i_t})` is
+    ``mesh.coordinates[i_t * n_r + i_r]``. The element between the vertices
+    :math:`(i_r, i_t)` and :math:`(i_r + 1, i_t + 1)` is
+    ``mesh.elements[i_t * (n_r - 1) + i_r]`` (with ``close``, the closing ring of
+    elements is the last one, :math:`i_t = n_t - 1`).
 
-    If ``close`` is True, the last and first angles are connected by one more ring of
-    elements. For a uniform closed grid, use ``t_bounds=(0, 2 * pi * (1 - 1 / n_t))``.
+    **Orientation.** If ``direct`` is True, the elements are counterclockwise in the plane
+    (for increasing radii and angles), otherwise clockwise.
 
-    The radii must be strictly positive: at :math:`r = 0` the quadrangles would be
-    degenerated. Use :func:`pysdic.create_2d_triangle_3_polar` with ``stick=True`` for a
-    disk.
-
-    The UV coordinates depend on ``uv_mode``:
+    **UV map.** The mesh has a UV map, which depends on ``uv_mode``:
 
     - ``"parametric"`` (default): proportional to :math:`r` and :math:`\theta` (the
       annulus is unrolled into a rectangle). The texture does not depend on the
       discretization of the grid, but it is stretched along :math:`\theta` proportionally
       to :math:`r`.
     - ``"parametric-angle"``: proportional to :math:`\rho = \ln r` and :math:`\theta`
-      (log-polar projection), which preserves the angles in the plane. The local scale
-      :math:`r` is the same along both axes, so the texture is not stretched in one
-      direction, only scaled (smaller near the center). The radii must be strictly positive.
+      (log-polar projection), which preserves the angles in the plane: the texture is not
+      stretched in one direction, only scaled (smaller near the center). The angles are
+      exactly preserved only if the image has the aspect ratio of the projected grid,
+      :math:`\text{width} / \text{height} = L_\rho / L_\theta` with
+      :math:`L_\rho = |\ln r_{n_r - 1} - \ln r_0|` and :math:`L_\theta = 2\pi` if
+      ``close`` else :math:`|\theta_{n_t - 1} - \theta_0|` (inverse ratio with
+      ``uv_layout`` in 1, 2, 4, 6).
     - ``"index"``: proportional to the indices of the vertices (uniform in the grid,
       whatever its coordinates).
 
     With ``"parametric"`` and ``"parametric-angle"``, the coordinates of the grid must be
-    strictly monotonic, and if ``close`` is True, the angles must span less than
-    :math:`2\pi` and the UV coordinate along :math:`\theta` is
-    :math:`(\theta - \theta_0) / (\pm 2\pi)` (the closing ring of elements goes up to the
-    UV coordinate 1).
-
-    .. important::
-
-        The UV square :math:`[0, 1]^2` is stretched onto the whole texture image, so with
-        ``"parametric-angle"`` the angles are exactly preserved only if the image has the
-        aspect ratio of the projected grid:
-        :math:`\text{width} / \text{height} = L_\rho / L_\theta` with
-        :math:`L_\rho = |\ln r_{n_r - 1} - \ln r_0|` and :math:`L_\theta = 2\pi` if
-        ``close`` else :math:`|\theta_{n_t - 1} - \theta_0|` (with ``uv_layout`` in 0, 3, 5,
-        7; inverse ratio with ``uv_layout`` in 1, 2, 4, 6). Otherwise, the distortion is a
-        uniform stretch of the whole texture along one axis.
+    strictly monotonic (with ``close``, the closing ring of elements goes up to the UV
+    coordinate 1).
 
     .. seealso::
 
-        :func:`pysdic.create_3d_quadrangle_4_cylindrical` for a 3D cylindrical surface.
+        - :func:`pysdic.create_2d_triangle_3_polar` for a ``triangle_3`` mesh, which can
+          be a disk.
+        - :func:`pysdic.create_3d_quadrangle_4_cylindrical` for a 3D cylindrical surface.
+        - :func:`pysdic.create_grid_quadrangle_4_mesh` for the details of the grid and
+          of the UV layouts.
 
     Parameters
     ----------
@@ -304,15 +353,14 @@ def create_2d_quadrangle_4_polar(
         Required with the bounds, checked against the arrays if given.
 
     direct: bool, optional (default: ``True``)
-        If True, the vertices of the quadrangles are ordered counterclockwise in the
-        plane (for increasing radii and angles), otherwise clockwise.
+        If True, the elements are counterclockwise in the plane, otherwise clockwise.
 
     close: bool, optional (default: ``False``)
         If True, the mesh is closed along :math:`\theta`.
 
     uv_layout: Integral, optional (default: ``0``)
         The UV mapping strategy, between 0 and 7 (see
-        :func:`pysdic.create_uniform_quadrangle_4_mesh`), with :math:`r` as the first
+        :func:`pysdic.create_grid_quadrangle_4_mesh`), with :math:`r` as the first
         axis of the grid and :math:`\theta` as the second one.
 
     uv_mode: str, optional (default: ``"parametric"``)
@@ -322,7 +370,7 @@ def create_2d_quadrangle_4_polar(
     Returns
     -------
     :class:`pysdic.Mesh`
-        The 2D ``quadrangle_4`` mesh, with a UV map.
+        The 2D ``quadrangle_4`` mesh, with :math:`n_r n_t` vertices and a UV map.
 
     Raises
     ------
@@ -341,7 +389,7 @@ def create_2d_quadrangle_4_polar(
 
         n_t = 24
         mesh = create_2d_quadrangle_4_polar(
-            r_bounds=(1, 2), n_r=4, t_bounds=(0, 2 * numpy.pi * (1 - 1 / n_t)), n_t=n_t, close=True,
+            r_bounds=(1, 2), n_r=4, t_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_t), n_t=n_t, close=True,
         )
         print(mesh.n_vertices, mesh.n_elements)  # 96 72
 
@@ -376,24 +424,53 @@ def create_2d_triangle_3_polar(
     Create a 2D ``triangle_3`` mesh (:math:`E = 2`) of a polar grid: an annulus, a disk or
     a sector.
 
-    The ``quadrangle_4`` polar grid (see :func:`pysdic.create_2d_quadrangle_4_polar`) is
-    split into triangles with :func:`pysdic.quadrangle_4_to_triangle_3`.
+    **Frame.** The vertices are in the plane :math:`(x, y)`, centered on the origin, with
+    the angle :math:`\theta` measured from the :math:`x`-axis towards the :math:`y`-axis:
+    the vertex at :math:`(r, \theta)` is :math:`(r \cos\theta, r \sin\theta)`. If
+    ``close`` is True, the mesh is closed along :math:`\theta`. The angles can take any
+    values, as long as they span at most :math:`2\pi` (less than :math:`2\pi` with
+    ``close``), for example in :math:`[-\pi, \pi]`.
 
-    If ``stick`` is True, the vertices at the center (radius lower than ``stick_eps``) are
-    merged into a single vertex at the origin. The triangles that become degenerated are
-    removed, and the unused vertices too, so the indexing of the vertices of the polar
-    grid is no longer valid. Use it for a disk (``r_bounds=(0, R)``) or a sector of a
-    disk.
+    .. important::
+
+        ``n_r`` and ``n_t`` are numbers of **vertices**, not elements.
+
+    **Indexing.** Without ``stick``, the vertex at :math:`(r_{i_r}, \theta_{i_t})` is
+    ``mesh.coordinates[i_t * n_r + i_r]``, and the quadrangle of the grid between the
+    vertices :math:`(i_r, i_t)` and :math:`(i_r + 1, i_t + 1)`, of index
+    :math:`q = i_t (n_r - 1) + i_r`, is split into the triangles ``mesh.elements[2 * q]``
+    and ``mesh.elements[2 * q + 1]`` (see :func:`pysdic.quadrangle_4_to_triangle_3`).
+
+    **Stick.** If ``stick`` is True, the vertices at the center (radius lower than
+    ``stick_eps``) are merged into a single vertex at the origin. The triangles that
+    become degenerate are removed, and the unused vertices too, so the indexing above is
+    no longer valid. Use it for a disk (``r_bounds=(0, R)``) or a sector of a disk.
+
+    **Orientation.** If ``direct`` is True, the elements are counterclockwise in the plane
+    (for increasing radii and angles), otherwise clockwise.
+
+    The mesh has a UV map (see ``uv_layout`` and ``uv_mode``).
 
     .. seealso::
 
-        :func:`pysdic.create_3d_triangle_3_cylindrical` for a 3D cylindrical surface.
+        - :func:`pysdic.create_2d_quadrangle_4_polar` for the ``quadrangle_4`` mesh and
+          the details of the parameters.
+        - :func:`pysdic.create_3d_triangle_3_cylindrical` for a 3D cylindrical surface.
+        - :func:`pysdic.create_grid_quadrangle_4_mesh` for the details of the grid and
+          of the UV layouts.
 
     Parameters
     ----------
-    r_bounds, t_bounds, r_array, t_array, n_r, n_t, direct, close, uv_layout, uv_mode:
-        See :func:`pysdic.create_2d_quadrangle_4_polar`. Here, the radius :math:`r = 0`
-        is accepted, except with ``uv_mode="parametric-angle"``.
+    r_bounds, t_bounds, r_array, t_array, n_r, n_t: optional
+        The grid along :math:`r` and :math:`\theta`: bounds with numbers of vertices, or
+        arrays of coordinates (see :func:`pysdic.create_2d_quadrangle_4_polar`). Here, the
+        radius :math:`r = 0` is accepted, except with ``uv_mode="parametric-angle"``.
+
+    direct: bool, optional (default: ``True``)
+        If True, the elements are counterclockwise in the plane, otherwise clockwise.
+
+    close: bool, optional (default: ``False``)
+        If True, the mesh is closed along :math:`\theta`.
 
     stick: bool, optional (default: ``False``)
         If True, the vertices at the center are merged (see above).
@@ -403,10 +480,13 @@ def create_2d_triangle_3_polar(
 
     diagonal: str, optional (default: ``"first"``)
         The diagonal used to split the quadrangles: ``"first"``, ``"second"``,
-        ``"alternate"`` or ``"random"``.
+        ``"alternate"`` or ``"random"`` (see :func:`pysdic.quadrangle_4_to_triangle_3`).
 
     seed: Optional[Union[Integral, numpy.random.Generator]], optional (default: ``None``)
         The seed of ``diagonal="random"``.
+
+    uv_layout, uv_mode: optional
+        The UV map (see :func:`pysdic.create_2d_quadrangle_4_polar`).
 
     Returns
     -------
@@ -425,7 +505,7 @@ def create_2d_triangle_3_polar(
 
         n_t = 24
         mesh = create_2d_triangle_3_polar(
-            r_bounds=(0, 1), n_r=5, t_bounds=(0, 2 * numpy.pi * (1 - 1 / n_t)), n_t=n_t,
+            r_bounds=(0, 1), n_r=5, t_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_t), n_t=n_t,
             close=True, stick=True,
         )
         print(mesh.n_vertices, mesh.n_elements)  # 97 168
@@ -446,6 +526,6 @@ def create_2d_triangle_3_polar(
             coordinates[at_center] = 0.0
             mesh.coordinates = coordinates
             mesh.elements = mapping[mesh.elements]
-            mesh = mesh.remove_degenerated_elements()  # The methods return a new mesh
+            mesh = mesh.remove_degenerate_elements()  # The methods return a new mesh
             mesh = mesh.remove_unused_vertices()
     return mesh
