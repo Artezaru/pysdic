@@ -40,7 +40,7 @@ from pysdic import (
 
 radius, t_bounds, h_bounds = 50.0, (0.0, numpy.pi), (-40.0, 40.0)
 mesh = create_3d_quadrangle_4_cylindrical(
-    lambda h, t: radius, t_bounds=t_bounds, h_bounds=h_bounds, n_t=19, n_h=5, uv_layout=0
+    lambda t, h: radius, t_bounds=t_bounds, h_bounds=h_bounds, n_t=19, n_h=5, uv_layout=0
 )
 mesh.coordinates = mesh.coordinates[:, [2, 0, 1]]  # Axis of the cylinder along X
 

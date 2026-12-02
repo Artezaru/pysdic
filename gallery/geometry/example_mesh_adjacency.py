@@ -19,9 +19,12 @@ the neighbors of the vertex (or element) :math:`i` are ``matrix[i].indices``.
 
 .. seealso::
 
-    :func:`pysdic.fem.compute_vertices_distance_matrix` and
-    :func:`pysdic.fem.compute_elements_distance_matrix` for the distances between all the
-    pairs of vertices or elements.
+    - :func:`pysdic.fem.assemble_vertices_adjacency_graph` and
+      :func:`pysdic.fem.assemble_elements_adjacency_graph` to build the adjacency graphs
+      from the elements, for more complex operations.
+    - :func:`pysdic.fem.compute_vertices_distance_matrix` and
+      :func:`pysdic.fem.compute_elements_distance_matrix` for the distances between all
+      the pairs of vertices or elements.
 
 """
 
@@ -47,25 +50,27 @@ mesh = Mesh(points, elements, element_type="triangle_3")
 mesh.quick_visualize(edge_color="black", vertex_size=10, vertex_color="red", face_opacity=0.2, show_bounds=False)
 
 # %%
-# Adjacency graphs
+# Direct neighbors
 # ----------------
 #
-# The isolated vertex 8 has no neighbor, and the isolated element 5 has no neighbor.
+# The direct neighbors are the neighborhood at the distance 1, without the vertex (or
+# element) itself. The isolated vertex 8 and the isolated element 5 have no neighbor.
 
-vertices_graph = mesh.assemble_vertices_adjacency_graph()  # (N_v, N_v)
-elements_graph = mesh.assemble_elements_adjacency_graph()  # (N_e, N_e)
+vertices_neighbors = mesh.compute_vertices_neighborhood(max_distance=1, self_neighborhood=False)  # (N_v, N_v)
+elements_neighbors = mesh.compute_elements_neighborhood(max_distance=1, self_neighborhood=False)  # (N_e, N_e)
 
 for vertex in (1, 4, 8):
-    print(f"Neighbors of vertex {vertex}: {vertices_graph[vertex].indices}")
+    print(f"Neighbors of vertex {vertex}: {vertices_neighbors[vertex].indices}")
 for element in (4, 5):
-    print(f"Neighbors of element {element}: {elements_graph[element].indices}")
+    print(f"Neighbors of element {element}: {elements_neighbors[element].indices}")
 
 # %%
 # Neighborhoods
 # -------------
 #
 # The neighborhood at a distance :math:`d` contains the vertices (or elements) reached in at
-# most :math:`d` steps of the adjacency graph, here on a larger 2D mesh.
+# most :math:`d` steps of the adjacency graph, here on a larger 2D mesh. By default, it
+# includes the vertex (or element) itself.
 
 from pysdic import Plotter3D, create_2d_triangle_3_rectangle
 

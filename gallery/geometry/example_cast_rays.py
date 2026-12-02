@@ -57,9 +57,11 @@ print(f"Rays: batch shape {rays.batch_shape}")
 
 from pysdic import Plotter3D, PointCloud, create_3d_triangle_3_spherical
 
-n_p = 30
+n_lon = 30
 sphere = create_3d_triangle_3_spherical(
-    t_bounds=(0.1, numpy.pi - 0.1), p_bounds=(0.0, 2 * numpy.pi * (1 - 1 / n_p)), n_t=15, n_p=n_p, close=True
+    lon_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_lon), n_lon=n_lon,
+    lat_bounds=(-numpy.pi / 2 + 0.1, numpy.pi / 2 - 0.1), n_lat=15,
+    close=True, add_south=True, add_north=True,
 )
 hits = sphere.cast_rays(rays)
 hit_grid = hits.is_located().reshape(rays.batch_shape)  # (20, 30)

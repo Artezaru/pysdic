@@ -25,8 +25,9 @@ All the lengths are in millimeters.
 # The cylindrical surface
 # -----------------------
 #
-# :func:`pysdic.create_3d_quadrangle_4_cylindrical` creates a cylinder of axis :math:`z`. A
-# cyclic permutation of the coordinates (a rotation) puts its axis along :math:`X`:
+# :func:`pysdic.create_3d_quadrangle_4_cylindrical` creates a cylinder of axis :math:`z` and
+# radius :math:`f(\theta, h)`, here constant, with outward normals. A cyclic permutation of
+# the coordinates (a rotation) puts its axis along :math:`X`:
 # :math:`\vec{X}(\theta, h) = (h, R \cos\theta, R \sin\theta)`. Only the part facing the
 # cameras is meshed, :math:`\theta \in [45°, 135°]` and :math:`h \in [-80, 80]`. With
 # ``uv_layout=0``, the UV map is :math:`u \propto \theta` and :math:`v \propto h`.
@@ -39,7 +40,7 @@ t_bounds = (numpy.radians(45.0), numpy.radians(135.0))
 h_bounds = (-80.0, 80.0)
 
 mesh = create_3d_quadrangle_4_cylindrical(
-    lambda h, t: radius, t_bounds=t_bounds, h_bounds=h_bounds, n_t=37, n_h=33, uv_layout=0
+    lambda t, h: radius, t_bounds=t_bounds, h_bounds=h_bounds, n_t=37, n_h=33, uv_layout=0
 )
 mesh.coordinates = mesh.coordinates[:, [2, 0, 1]]  # Axis of the cylinder along X
 print(mesh)
@@ -158,11 +159,7 @@ visible = numpy.ones(integration_points.n_points, dtype=bool)
 for f, d in enumerate(displacements):
     for view in (left_views[f], right_views[f]):
         visible &= compute_visibility(mesh, integration_points, view, warp_by=d)
-integration_points = IntegrationPoints(
-    integration_points.natural_coordinates[visible],
-    integration_points.element_indices[visible],
-    weights=integration_points.weights[visible],
-)
+integration_points = integration_points.filter_points(visible)  # The other points are removed
 print(f"{integration_points.n_points} visible integration points")
 
 
