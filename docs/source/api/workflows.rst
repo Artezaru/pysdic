@@ -13,7 +13,7 @@ workflows are not part of the base API: they are called from their namespace,
 
 .. code-block:: python
 
-   from pysdic.workflows import create_grid_integration_points, measure_reference_shape
+   from pysdic.workflows import compute_grid_size, measure_reference_shape
 
 so that the base API stays small while new workflows can be added freely.
 
@@ -33,11 +33,10 @@ Conventions of a workflow:
 Integration points
 ------------------
 
-Prepare the material points of a correlation: a regular grid of points in each element (weighted by the area of
-their cell or by 1), sized from the number of pixels per element, and the selection of the points visible in all the
-views.
+Prepare the material points of a correlation: the size of the regular grid of points in each element (see
+:meth:`pysdic.IntegrationPoints.from_grid`) from the number of pixels per element, and the selection of the points
+visible in all the views.
 
-- :doc:`create_grid_integration_points <workflows/create_grid_integration_points>`: Regular grid of :math:`n \times n` integration points (midpoints of the cells) in each element (or in some elements), with the weights of the cells.
 - :doc:`compute_grid_size <workflows/compute_grid_size>`: The size :math:`n` of the grid giving a target density of points per pixel, from the projected areas of the elements (or the area of their visible part).
 - :doc:`select_visible_integration_points <workflows/select_visible_integration_points>`: Keep the points visible in all the views of some frames (projection in the image, not hidden by the mesh, by ray casting or rasterization).
 - :doc:`VisibleIntegrationPointsResult <workflows/VisibleIntegrationPointsResult>`: Result of :func:`select_visible_integration_points` (selected points, mask and visibility per view).
@@ -46,7 +45,6 @@ views.
    :maxdepth: 1
    :hidden:
 
-   ./workflows/create_grid_integration_points.rst
    ./workflows/compute_grid_size.rst
    ./workflows/select_visible_integration_points.rst
    ./workflows/VisibleIntegrationPointsResult.rst

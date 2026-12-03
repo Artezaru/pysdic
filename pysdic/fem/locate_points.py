@@ -29,9 +29,14 @@ from numpy.typing import ArrayLike
 import numpy
 
 from .._validation import _as_array, _validate_integer, _validate_real
-from ._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
-from ._validation import _validate_connectivity, _validate_element_type
-from .cast_rays import _DEFAULT_SUBDIVISIONS, _clamp_to_reference_element, _subdivide_reference_element
+from .element_types import get_element_type_properties
+from ._validation import _check_scope, _validate_connectivity
+from ._reference_element import (
+    _barycentric_to_natural,
+    _clamp_to_reference_element,
+    _inside_reference_element,
+    _subdivide_reference_element,
+)
 from .shape_functions import compute_shape_functions
 
 
@@ -40,21 +45,9 @@ __all__ = [
 ]
 
 
-# Relative enlargement of the bounding boxes of the elements: the curved edges of the
-# quadratic elements can go slightly beyond the bounding box of their vertices
-_BOX_MARGIN = {
-    "triangle_3": 0.0,
-    "quadrangle_4": 0.0,
-    "triangle_6": 0.25,
-    "quadrangle_8": 0.25,
-}
-
-# Center of the reference elements: initial guess of the Newton iterations
-_REFERENCE_CENTER = {
-    "triangle_6": (1.0 / 3.0, 1.0 / 3.0),
-    "quadrangle_4": (0.0, 0.0),
-    "quadrangle_8": (0.0, 0.0),
-}
+# Relative enlargement of the bounding boxes of the quadratic elements: their curved edges
+# can go slightly beyond the bounding box of their nodes
+_QUADRATIC_BOX_MARGIN = 0.25
 
 # Number of points processed at once (bounds the memory of the candidate pairs)
 _CHUNK_SIZE = 100_000
@@ -116,13 +109,6 @@ class _ElementGrid:
         x = points[pair_points]
         inside = numpy.all((x >= box[:, 0]) & (x <= box[:, 1]), axis=1)
         return pair_points[inside], pair_elements[inside]
-
-
-def _inside(xi: numpy.ndarray, element_type: str, tolerance: float) -> numpy.ndarray:
-    # Mask of the natural coordinates (M, 2) inside the reference element enlarged by the
-    # tolerance (False for NaN)
-    shape_functions = compute_shape_functions(xi, element_type, default=numpy.nan, tolerance=tolerance)
-    return numpy.all(numpy.isfinite(shape_functions), axis=1)
 
 
 def _first_element(pair_points: numpy.ndarray, pair_elements: numpy.ndarray) -> Tuple[numpy.ndarray, numpy.ndarray]:
@@ -271,8 +257,7 @@ def locate_points(
         element.
 
     element_type: str
-        The type of the elements (case insensitive), a surface element type
-        (``triangle_3``, ``triangle_6``, ``quadrangle_4`` or ``quadrangle_8``).
+        The type of the elements (case insensitive), a surface element type (:math:`K = 2`).
 
     points: ArrayLike
         An array of shape :math:`(N_p, 2)` with the coordinates of the points to locate.
@@ -280,8 +265,9 @@ def locate_points(
 
     n_subdivisions: Optional[Integral], optional (default: ``None``)
         The number of segments per edge of the reference element for the first
-        approximation (:math:`\geq 1`). By default, 1 for ``quadrangle_4`` (2 triangles
-        per element) and 2 for the quadratic elements. Ignored for ``triangle_3``.
+        approximation (:math:`\geq 1`). By default, the order of the element: 1 for
+        ``quadrangle_4`` (2 triangles per element) and 2 for the quadratic elements. Ignored
+        for ``triangle_3``.
 
     max_iteration: Integral, optional (default: ``20``)
         The maximum number of Newton iterations (:math:`\geq 1`). Ignored for
@@ -333,17 +319,14 @@ def locate_points(
          [ nan  nan]] [ 0 -1]
 
     """
-    element_type = _validate_element_type(element_type)
-    properties = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[element_type]
-    if properties["expected_K"] != 2:
-        raise ValueError(
-            f"Points can only be located in surface elements (K = 2). Got element type "
-            f"'{element_type}' with K={properties['expected_K']}."
-        )
     vertices_coordinates = _as_array(
         vertices_coordinates, "vertices_coordinates", numpy.float64,
-        shape=(None, 2), shape_hint="(N_v, 2)", finite=True,
+        shape=(None, None), shape_hint="(N_v, 2)", finite=True,
     )
+    element_type = _check_scope(
+        "pysdic.fem.locate_points", element_type, vertices_coordinates.shape[1], K=(2,), same_dimension=True
+    )
+    properties = get_element_type_properties(element_type)
     connectivity_array, _ = _validate_connectivity(
         connectivity_array, vertices_coordinates.shape[0] or None, properties["expected_N_vpe"]
     )
@@ -353,7 +336,7 @@ def locate_points(
 
     n_subdivisions = _validate_integer(n_subdivisions, "n_subdivisions", min_value=1, allow_none=True)
     if n_subdivisions is None:
-        n_subdivisions = _DEFAULT_SUBDIVISIONS.get(element_type, 1)
+        n_subdivisions = properties["order"]
 
     N_p = points.shape[0]
     natural_coordinates = numpy.full((N_p, 2), numpy.nan, dtype=numpy.float64)
@@ -382,32 +365,39 @@ def locate_points(
     found = numpy.flatnonzero(sub_indices >= 0)
     elements = sub_indices[found] // S_t
     corners = sub_natural[sub_triangles[sub_indices[found] % S_t]]  # (M, 3, 2)
-    u, v = sub_xi[found, 0:1], sub_xi[found, 1:2]
-    xi0 = (1.0 - u - v) * corners[:, 0] + u * corners[:, 1] + v * corners[:, 2]
+    xi0 = _barycentric_to_natural(corners, sub_xi[found])
     xi, valid = _solve_newton(element_vertices[elements], points[found], element_type, xi0, max_iteration, tolerance)
-    valid &= _inside(xi, element_type, tolerance)
+    valid &= _inside_reference_element(xi, element_type, tolerance)
     natural_coordinates[found[valid]] = _clamp_to_reference_element(xi[valid], element_type)
     element_indices[found[valid]] = elements[valid]
 
     # 3. Remaining points (curved boundaries, points near an edge between two elements):
     # Newton iterations in all the candidate elements, from the center of the reference element
     remaining = numpy.flatnonzero((element_indices < 0) & numpy.all(numpy.isfinite(points), axis=1))
+
     if remaining.size == 0:
         return natural_coordinates, element_indices
+    if properties["order"] == 1:
+        relative_margin = 0.0  # Straight edges: the element is inside the box of its nodes
+    elif properties["order"] == 2:
+        relative_margin = _QUADRATIC_BOX_MARGIN
+    else:
+        raise RuntimeError(f"[INTERNAL] No bounding box margin for the elements of order {properties['order']}.")
+        
     box_min, box_max = element_vertices.min(axis=1), element_vertices.max(axis=1)
     size = numpy.max(box_max - box_min, axis=1, keepdims=True)
-    margin = _BOX_MARGIN[element_type] * size + 1e-9 * scale
+    margin = relative_margin * size + 1e-9 * scale
     grid = _ElementGrid(numpy.stack((box_min - margin, box_max + margin), axis=1))
     for start in range(0, remaining.size, _CHUNK_SIZE):
         chunk = remaining[start : start + _CHUNK_SIZE]
         pair_points, pair_elements = grid.candidates(points[chunk])
         if pair_points.size == 0:
             continue
-        center = numpy.tile(numpy.asarray(_REFERENCE_CENTER[element_type], dtype=numpy.float64), (pair_points.size, 1))
+        center = numpy.tile(numpy.asarray(properties["reference_center"], dtype=numpy.float64), (pair_points.size, 1))
         xi, valid = _solve_newton(
             element_vertices[pair_elements], points[chunk][pair_points], element_type, center, max_iteration, tolerance
         )
-        valid &= _inside(xi, element_type, tolerance)
+        valid &= _inside_reference_element(xi, element_type, tolerance)
         pair_points, pair_elements, xi = pair_points[valid], pair_elements[valid], xi[valid]
         selected, located = _first_element(pair_points, pair_elements)
         natural_coordinates[chunk[located]] = _clamp_to_reference_element(xi[selected], element_type)

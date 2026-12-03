@@ -25,7 +25,7 @@ from numbers import Integral, Real
 
 import numpy
 
-from .._validation import _validate_bool, _validate_real
+from .._validation import _validate_bool, _validate_choice, _validate_real
 from .mesh import Mesh
 from .mesh_conversion import quadrangle_4_to_triangle_3
 from .grid_meshes import (
@@ -35,7 +35,6 @@ from .grid_meshes import (
     _check_angle_span,
     _grid_axis,
     _uv_fractions,
-    _validate_uv_mode,
 )
 
 
@@ -55,7 +54,7 @@ def _log_radius(r: numpy.ndarray) -> numpy.ndarray:
 
 def _rectangle_mesh(x_bounds, y_bounds, x_array, y_array, n_x, n_y, direct, uv_layout, uv_mode) -> Mesh:
     # quadrangle_4 mesh of a rectangular grid (n_x, n_y)
-    uv_mode = _validate_uv_mode(uv_mode, _UV_MODES)
+    uv_mode = _validate_choice(uv_mode, "uv_mode", _UV_MODES)
     x = _grid_axis(x_bounds, x_array, n_x, ("x_bounds", "x_array", "n_x"))
     y = _grid_axis(y_bounds, y_array, n_y, ("y_bounds", "y_array", "n_y"))
     x_grid, y_grid = numpy.meshgrid(x, y, indexing="ij")  # (n_x, n_y)
@@ -72,7 +71,7 @@ def _polar_mesh(
     # quadrangle_4 mesh of a polar grid (n_r, n_t) and its radii (n_r,). The radius is the first axis of the
     # grid, so that the elements are counterclockwise in the plane (positive Jacobian)
     close = _validate_bool(close, "close")
-    uv_mode = _validate_uv_mode(uv_mode, _UV_MODES_ANGLE)
+    uv_mode = _validate_choice(uv_mode, "uv_mode", _UV_MODES_ANGLE)
     r = _grid_axis(r_bounds, r_array, n_r, ("r_bounds", "r_array", "n_r"))
     t = _grid_axis(t_bounds, t_array, n_t, ("t_bounds", "t_array", "n_t"))
     _check_angle_span(t, close, "theta (t_bounds or t_array)")

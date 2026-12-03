@@ -24,6 +24,11 @@ from .shape_functions import (
     compute_triangle_6_shape_functions,
     compute_quadrangle_4_shape_functions,
     compute_quadrangle_8_shape_functions,
+    compute_quadrangle_9_shape_functions,
+    compute_tetrahedron_4_shape_functions,
+    compute_tetrahedron_10_shape_functions,
+    compute_hexahedron_8_shape_functions,
+    compute_hexahedron_20_shape_functions,
     compute_shape_functions,
 )
 
@@ -34,8 +39,15 @@ from .gauss_points import (
     get_triangle_6_gauss_points,
     get_quadrangle_4_gauss_points,
     get_quadrangle_8_gauss_points,
+    get_quadrangle_9_gauss_points,
+    get_tetrahedron_4_gauss_points,
+    get_tetrahedron_10_gauss_points,
+    get_hexahedron_8_gauss_points,
+    get_hexahedron_20_gauss_points,
     get_gauss_points,
 )
+from .grid_points import get_grid_points
+from .element_types import get_element_type_properties, list_element_types
 
 from .operations import (
     assemble_shape_function_matrix,
@@ -70,7 +82,9 @@ from .adjacency import (
 )
 
 from .geometry import (
+    compute_elements_lengths,
     compute_elements_areas,
+    compute_elements_volumes,
     compute_integration_points_normals,
     compute_elements_normals,
     compute_vertices_normals,

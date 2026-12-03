@@ -18,23 +18,25 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
 r"""
-Geometric and mechanical quantities of the elements of a mesh: centers of the elements,
-areas and normals of surface elements (:math:`K = 2`), and strains.
+Geometric and mechanical quantities of the elements of a mesh: centers, lengths
+(:math:`K = 1`), areas (:math:`K = 2`) and volumes (:math:`K = 3`) of the elements, normals of
+3D surfaces, and strains.
 
 All the quantities are computed from the Jacobian matrices
 :math:`J = \frac{\partial X}{\partial \Xi}` of the elements (see
-:func:`pysdic.fem.compute_jacobian_matrix`), so the same functions work for every
-element type (linear or quadratic, triangles or quadrangles).
+:func:`pysdic.fem.compute_jacobian_matrix`), so the same functions work for every element type
+of their scope (linear or quadratic).
 """
 
 from numbers import Real
+from typing import Optional, Tuple
 from numpy.typing import ArrayLike
 
 import numpy
 
 from .._validation import _as_array
-from ._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
-from ._validation import _validate_connectivity, _validate_element_type
+from .element_types import get_element_type_properties
+from ._validation import _check_scope, _validate_connectivity
 from .gauss_points import get_gauss_points
 from .operations import (
     compute_jacobian_matrix,
@@ -46,33 +48,26 @@ from .operations import (
 # =============================================================================
 # Internal helpers
 # =============================================================================
-def _validate_surface_inputs(
+def _validate_mesh_inputs(
+    feature: str,
     vertices_coordinates: ArrayLike,
     connectivity_array: ArrayLike,
     element_type: str,
     *,
-    require_3d: bool,
-):
-    # Validate the inputs of a surface computation (K = 2, and E = 3 if required)
-    element_type = _validate_element_type(element_type)
-    properties = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[element_type]
-    if properties["expected_K"] != 2:
-        raise ValueError(
-            f"Only surface elements (K = 2) are supported. Got element type "
-            f"'{element_type}' with K={properties['expected_K']}."
-        )
+    K: Optional[Tuple[int, ...]] = None,
+    E: Optional[Tuple[int, ...]] = None,
+) -> Tuple[numpy.ndarray, numpy.ndarray, str]:
+    # Validate the vertices (N_v, E), the connectivity (N_e, N_vpe) and the element type, and
+    # check that 'feature' is defined for them (see _check_scope: E >= K always)
     vertices_coordinates = _as_array(
         vertices_coordinates, "vertices_coordinates", numpy.float64,
-        shape=(None, 3) if require_3d else (None, None),
-        shape_hint="(N_v, 3)" if require_3d else "(N_v, E)", finite=False,
+        shape=(None, None), shape_hint="(N_v, E)", finite=False,
     )
-    if not require_3d and vertices_coordinates.shape[1] < 2:
-        raise ValueError(
-            f"Input 'vertices_coordinates' must have E >= 2 for surface elements. "
-            f"Got shape {vertices_coordinates.shape}."
-        )
+    element_type = _check_scope(feature, element_type, vertices_coordinates.shape[1], K=K, E=E)
     connectivity_array, _ = _validate_connectivity(
-        connectivity_array, vertices_coordinates.shape[0] or None, properties["expected_N_vpe"]
+        connectivity_array,
+        vertices_coordinates.shape[0] or None,
+        get_element_type_properties(element_type)["expected_N_vpe"],
     )
     return vertices_coordinates, connectivity_array, element_type
 
@@ -86,11 +81,32 @@ def _normalize(vectors: numpy.ndarray) -> numpy.ndarray:
     return unit
 
 
-def _elements_centers(element_type: str, n_elements: int):
-    # Natural coordinates of the center of each element (mean of the Gauss points)
-    gauss_points = get_gauss_points(element_type)
-    center = gauss_points.mean(axis=0, keepdims=True)  # (1, K)
-    return numpy.repeat(center, n_elements, axis=0), numpy.arange(n_elements)
+def _elements_centers(element_type: str, n_elements: int) -> Tuple[numpy.ndarray, numpy.ndarray]:
+    # Natural coordinates (N_e, K) of the center of the reference element, for each element
+    center = numpy.asarray(get_element_type_properties(element_type)["reference_center"])
+    return numpy.tile(center, (n_elements, 1)), numpy.arange(n_elements)
+
+
+def _elements_measures(
+    vertices_coordinates: numpy.ndarray, connectivity_array: numpy.ndarray, element_type: str
+) -> numpy.ndarray:
+    # Measure (length, area or volume) of each element (validated inputs, K <= E):
+    # sum over the Gauss points of w_g sqrt(det(J^T J)), with J the (E, K) Jacobian
+    N_e = connectivity_array.shape[0]
+    gauss_points, gauss_weights = get_gauss_points(element_type, return_weights=True)
+    G = gauss_points.shape[0]
+    if N_e == 0:
+        return numpy.empty(0)
+    jacobians = compute_jacobian_matrix(
+        vertices_coordinates,
+        connectivity_array,
+        element_type,
+        numpy.tile(gauss_points, (N_e, 1)),
+        numpy.repeat(numpy.arange(N_e), G),
+    )  # (N_e * G, E, K)
+    metric = numpy.einsum("pek,pel->pkl", jacobians, jacobians)  # J^T J, (N_e * G, K, K)
+    measures = numpy.sqrt(numpy.clip(numpy.linalg.det(metric), 0.0, None))  # Rounding errors < 0
+    return (measures.reshape(N_e, G) * gauss_weights).sum(axis=1)
 
 
 # =============================================================================
@@ -104,13 +120,13 @@ def compute_elements_centers(
     r"""
     Compute the center of each element of a mesh.
 
-    The center of an element is the image :math:`X(\Xi_c)` of the center
-    :math:`\Xi_c` of the reference element, the mean of the Gauss points of the element
-    type (e.g. :math:`(\frac{1}{3}, \frac{1}{3})` for the triangles and :math:`(0, 0)`
-    for the quadrangles). For linear elements, it is the mean of the vertices of the
-    element (centroid of the triangles, mean of the 4 vertices of the quadrangles).
+    The center of an element is the image :math:`X(\Xi_c)` of the center :math:`\Xi_c` of
+    the reference element (``reference_center``, see
+    :func:`pysdic.fem.get_element_type_properties`), e.g. :math:`(\frac{1}{3}, \frac{1}{3})`
+    for the triangles and :math:`(0, 0)` for the quadrangles. For the linear elements, it is
+    the mean of the vertices of the element.
 
-    Any element type is supported.
+    Any element type, in a space of any dimension :math:`E \geq K`.
 
     .. note::
 
@@ -154,15 +170,8 @@ def compute_elements_centers(
          [2. 2. 1.]]
 
     """
-    element_type = _validate_element_type(element_type)
-    vertices_coordinates = _as_array(
-        vertices_coordinates, "vertices_coordinates", numpy.float64,
-        shape=(None, None), shape_hint="(N_v, E)", finite=False,
-    )
-    connectivity_array, _ = _validate_connectivity(
-        connectivity_array,
-        vertices_coordinates.shape[0] or None,
-        _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[element_type]["expected_N_vpe"],
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_elements_centers", vertices_coordinates, connectivity_array, element_type
     )
     natural_coordinates, element_indices = _elements_centers(element_type, connectivity_array.shape[0])
     return compute_property_interpolation(
@@ -171,27 +180,106 @@ def compute_elements_centers(
 
 
 # =============================================================================
-# Areas
+# Lengths, areas and volumes
 # =============================================================================
+def compute_elements_lengths(
+    vertices_coordinates: ArrayLike,
+    connectivity_array: ArrayLike,
+    element_type: str,
+) -> numpy.ndarray:
+    r"""
+    Compute the length of each line element (:math:`K = 1`) of a mesh, in a space of any
+    dimension :math:`E \geq 1`.
+
+    The length is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g` of the
+    element type (see :func:`pysdic.fem.get_gauss_points`):
+
+    .. math::
+
+        L = \int_{\hat{\Omega}} \sqrt{\det(J^T J)} \, d\Xi
+          \approx \sum_{g} w_g \sqrt{\det(J(\Xi_g)^T J(\Xi_g))}
+
+    where :math:`J` is the Jacobian matrix of shape :math:`(E, 1)` of the
+    element (:math:`\sqrt{\det(J^T J)} = \| \frac{\partial X}{\partial \xi} \|`).
+    The length is exact for the elements with a constant Jacobian
+    (``segment_2``) and approximated by the
+    quadrature otherwise.
+
+    .. note::
+
+        - Input ``vertices_coordinates`` will be converted to ``numpy.float64``.
+        - Input ``connectivity_array`` will be converted to ``numpy.int64``.
+
+    Parameters
+    ----------
+    vertices_coordinates: ArrayLike
+        An array of shape :math:`(N_v, E)` with the coordinates of the vertices.
+
+    connectivity_array: ArrayLike
+        An array of shape :math:`(N_e, N_{vpe})` with the vertex indices of each
+        element.
+
+    element_type: str
+        The type of the elements (case insensitive), a line element type (:math:`K = 1`).
+
+    Returns
+    -------
+    lengths: numpy.ndarray
+        An array of shape :math:`(N_e,)` with the length of each element (NaN for the
+        elements with non-finite vertices).
+
+    Raises
+    ------
+    ValueError
+        If the elements are not line elements, or an input has a wrong shape or value.
+
+    Examples
+    --------
+    .. code-block:: python
+        :linenos:
+
+        import numpy
+        from pysdic.fem import compute_elements_lengths
+
+        vertices_coordinates = numpy.array([[0, 0, 0], [3, 4, 0], [3, 4, 12]])
+        connectivity_array = numpy.array([[0, 1], [1, 2]])
+
+        lengths = compute_elements_lengths(vertices_coordinates, connectivity_array, "segment_2")
+        print(lengths)
+
+    .. code-block:: console
+
+        [ 5. 12.]
+
+    """
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_elements_lengths", vertices_coordinates, connectivity_array, element_type, K=(1,)
+    )
+    return _elements_measures(vertices_coordinates, connectivity_array, element_type)
+
+
 def compute_elements_areas(
     vertices_coordinates: ArrayLike,
     connectivity_array: ArrayLike,
     element_type: str,
 ) -> numpy.ndarray:
     r"""
-    Compute the area of each surface element (:math:`K = 2`) of a mesh.
+    Compute the area of each surface element (:math:`K = 2`) of a mesh, in a space of any
+    dimension :math:`E \geq 2`.
 
-    The area is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g`
-    of the element type (see :func:`pysdic.fem.get_gauss_points`):
+    The area is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g` of the
+    element type (see :func:`pysdic.fem.get_gauss_points`):
 
     .. math::
 
         A = \int_{\hat{\Omega}} \sqrt{\det(J^T J)} \, d\Xi
           \approx \sum_{g} w_g \sqrt{\det(J(\Xi_g)^T J(\Xi_g))}
 
-    where :math:`J` is the Jacobian matrix of shape :math:`(E, 2)` of the element. The
-    area is exact for the elements with a constant Jacobian (``triangle_3``,
-    parallelogram ``quadrangle_4``) and approximated by the quadrature otherwise.
+    where :math:`J` is the Jacobian matrix of shape :math:`(E, 2)` of the
+    element (for :math:`E = 2`, :math:`\sqrt{\det(J^T J)} = |\det J|`).
+    The area is exact for the elements with a constant Jacobian
+    (``triangle_3``, parallelogram ``quadrangle_4``) and approximated by the
+    quadrature otherwise.
 
     .. note::
 
@@ -209,14 +297,18 @@ def compute_elements_areas(
         element.
 
     element_type: str
-        The type of the elements (case insensitive), a surface element type
-        (``'triangle_3'``, ``'triangle_6'``, ``'quadrangle_4'`` or ``'quadrangle_8'``).
+        The type of the elements (case insensitive), a surface element type (:math:`K = 2`).
 
     Returns
     -------
     areas: numpy.ndarray
         An array of shape :math:`(N_e,)` with the area of each element (NaN for the
         elements with non-finite vertices).
+
+    Raises
+    ------
+    ValueError
+        If the elements are not surface elements, or an input has a wrong shape or value.
 
     Examples
     --------
@@ -237,24 +329,89 @@ def compute_elements_areas(
         [0.5       0.5       0.5       0.8660254]
 
     """
-    vertices_coordinates, connectivity_array, element_type = _validate_surface_inputs(
-        vertices_coordinates, connectivity_array, element_type, require_3d=False
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_elements_areas", vertices_coordinates, connectivity_array, element_type, K=(2,)
     )
-    N_e = connectivity_array.shape[0]
-    gauss_points, gauss_weights = get_gauss_points(element_type, return_weights=True)
-    G = gauss_points.shape[0]
+    return _elements_measures(vertices_coordinates, connectivity_array, element_type)
 
-    jacobians = compute_jacobian_matrix(
-        vertices_coordinates,
-        connectivity_array,
-        element_type,
-        numpy.tile(gauss_points, (N_e, 1)),
-        numpy.repeat(numpy.arange(N_e), G),
-    )  # (N_e * G, E, 2)
-    metric = numpy.einsum("pek,pel->pkl", jacobians, jacobians)  # J^T J, (N_e * G, 2, 2)
-    determinants = numpy.linalg.det(metric) if N_e > 0 else numpy.empty(0)
-    surface_elements = numpy.sqrt(numpy.clip(determinants, 0.0, None))  # Rounding errors < 0
-    return (surface_elements.reshape(N_e, G) * gauss_weights).sum(axis=1)
+
+def compute_elements_volumes(
+    vertices_coordinates: ArrayLike,
+    connectivity_array: ArrayLike,
+    element_type: str,
+) -> numpy.ndarray:
+    r"""
+    Compute the volume of each volume element (:math:`K = 3`) of a mesh, in a space of
+    dimension :math:`E \geq 3`.
+
+    The volume is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g` of the
+    element type (see :func:`pysdic.fem.get_gauss_points`):
+
+    .. math::
+
+        V = \int_{\hat{\Omega}} \sqrt{\det(J^T J)} \, d\Xi
+          \approx \sum_{g} w_g \sqrt{\det(J(\Xi_g)^T J(\Xi_g))}
+
+    where :math:`J` is the Jacobian matrix of shape :math:`(E, 3)` of the
+    element (for :math:`E = 3`, :math:`\sqrt{\det(J^T J)} = |\det J|`).
+    The volume is exact for the elements with a constant Jacobian
+    (``tetrahedron_4``, parallelepiped ``hexahedron_8``) and approximated by the
+    quadrature otherwise.
+
+    The volume is always positive (an inverted element has a positive volume too).
+
+    .. note::
+
+        - Input ``vertices_coordinates`` will be converted to ``numpy.float64``.
+        - Input ``connectivity_array`` will be converted to ``numpy.int64``.
+
+    Parameters
+    ----------
+    vertices_coordinates: ArrayLike
+        An array of shape :math:`(N_v, E)` with the coordinates of the vertices
+        (:math:`E \geq 3`).
+
+    connectivity_array: ArrayLike
+        An array of shape :math:`(N_e, N_{vpe})` with the vertex indices of each
+        element.
+
+    element_type: str
+        The type of the elements (case insensitive), a volume element type (:math:`K = 3`).
+
+    Returns
+    -------
+    volumes: numpy.ndarray
+        An array of shape :math:`(N_e,)` with the volume of each element (NaN for the
+        elements with non-finite vertices).
+
+    Raises
+    ------
+    ValueError
+        If the elements are not volume elements, or an input has a wrong shape or value.
+
+    Examples
+    --------
+    .. code-block:: python
+        :linenos:
+
+        import numpy
+        from pysdic.fem import compute_elements_volumes
+
+        vertices_coordinates = numpy.array([[0, 0, 0], [2, 0, 0], [0, 3, 0], [0, 0, 1]])
+        connectivity_array = numpy.array([[0, 1, 2, 3]])
+
+        volumes = compute_elements_volumes(vertices_coordinates, connectivity_array, "tetrahedron_4")
+        print(volumes)
+
+    .. code-block:: console
+
+        [1.]
+
+    """
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_elements_volumes", vertices_coordinates, connectivity_array, element_type, K=(3,)
+    )
+    return _elements_measures(vertices_coordinates, connectivity_array, element_type)
 
 
 # =============================================================================
@@ -345,8 +502,9 @@ def compute_integration_points_normals(
         [[ 0.         -0.4472136   0.89442719]]
 
     """
-    vertices_coordinates, connectivity_array, element_type = _validate_surface_inputs(
-        vertices_coordinates, connectivity_array, element_type, require_3d=True
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_integration_points_normals", vertices_coordinates, connectivity_array, element_type,
+        K=(2,), E=(3,),
     )
     jacobians = compute_jacobian_matrix(
         vertices_coordinates,
@@ -420,8 +578,9 @@ def compute_elements_normals(
          [ 0.57735027  0.57735027  0.57735027]]
 
     """
-    vertices_coordinates, connectivity_array, element_type = _validate_surface_inputs(
-        vertices_coordinates, connectivity_array, element_type, require_3d=True
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_elements_normals", vertices_coordinates, connectivity_array, element_type,
+        K=(2,), E=(3,),
     )
     natural_coordinates, element_indices = _elements_centers(
         element_type, connectivity_array.shape[0]
@@ -497,8 +656,9 @@ def compute_vertices_normals(
          [ 0.89442719  0.          0.4472136 ]]
 
     """
-    vertices_coordinates, connectivity_array, element_type = _validate_surface_inputs(
-        vertices_coordinates, connectivity_array, element_type, require_3d=True
+    vertices_coordinates, connectivity_array, element_type = _validate_mesh_inputs(
+        "pysdic.fem.compute_vertices_normals", vertices_coordinates, connectivity_array, element_type,
+        K=(2,), E=(3,),
     )
     N_vpe = connectivity_array.shape[1]
     areas = compute_elements_areas(vertices_coordinates, connectivity_array, element_type)
@@ -543,7 +703,7 @@ def compute_strains(
     :func:`pysdic.fem.compute_property_derivative`). For a surface embedded in 3D
     (:math:`K < E`), it is the tangential gradient.
 
-    Any element type is supported.
+    Any element type, in a space of any dimension :math:`E \geq K`.
 
     .. note::
 
@@ -616,6 +776,7 @@ def compute_strains(
          [0.  0.  0. ]]
 
     """
+    _validate_mesh_inputs("pysdic.fem.compute_strains", vertices_coordinates, connectivity_array, element_type)
     gradients = compute_property_derivative(
         displacements,
         vertices_coordinates,

@@ -43,7 +43,7 @@ from .._validation import (
     _as_bool_mask,
     _as_index_array,
 )
-from ..fem._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
+from ..fem.element_types import get_element_type_properties, list_element_types
 from ..fem._validation import _validate_element_type
 
 
@@ -100,6 +100,16 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
     | "quadrangle_4"      | 4-node quadrilateral element                                      |
     +---------------------+-------------------------------------------------------------------+
     | "quadrangle_8"      | 8-node quadrilateral element                                      |
+    +---------------------+-------------------------------------------------------------------+
+    | "quadrangle_9"      | 9-node quadrilateral element (Lagrange)                           |
+    +---------------------+-------------------------------------------------------------------+
+    | "tetrahedron_4"     | 4-node tetrahedral element                                        |
+    +---------------------+-------------------------------------------------------------------+
+    | "tetrahedron_10"    | 10-node tetrahedral element                                       |
+    +---------------------+-------------------------------------------------------------------+
+    | "hexahedron_8"      | 8-node hexahedral element                                         |
+    +---------------------+-------------------------------------------------------------------+
+    | "hexahedron_20"     | 20-node hexahedral element (serendipity)                          |
     +---------------------+-------------------------------------------------------------------+
 
     .. note::
@@ -210,10 +220,10 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         if value is None:
             raise ValueError(
                 f"Input 'element_type' is required. Supported types are: "
-                f"{list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
+                f"{list(list_element_types())}."
             )
         value = _validate_element_type(value)
-        expected_N_vpe = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[value]["expected_N_vpe"]
+        expected_N_vpe = get_element_type_properties(value)["expected_N_vpe"]
         if n_vertices_per_element != expected_N_vpe:
             raise ValueError(
                 f"The elements have {n_vertices_per_element} vertices per element, which "
@@ -289,13 +299,13 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             )
 
         # --- element type consistency ---
-        if self._element_type not in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES:
+        if self._element_type not in list_element_types():
             raise ValueError(
                 f"[Connectivity validate] Element type '{self._element_type}' is not "
                 f"implemented. Supported types are: "
-                f"{list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
+                f"{list(list_element_types())}."
             )
-        expected_N_vpe = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[self._element_type]["expected_N_vpe"]
+        expected_N_vpe = get_element_type_properties(self._element_type)["expected_N_vpe"]
         if self.n_vertices_per_element != expected_N_vpe:
             raise ValueError(
                 f"[Connectivity validate] Current elements have "
@@ -419,10 +429,6 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
         """
         return self._element_type
 
-    def _element_type_property(self, name: str) -> Any:
-        # Property of the element type in the fem mapping
-        return _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[self._element_type][name]
-
     @property
     def n_topological_dimensions(self) -> int:
         r"""
@@ -435,7 +441,7 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
             The topological dimension of the elements.
 
         """
-        return self._element_type_property("expected_K")
+        return get_element_type_properties(self._element_type)["expected_K"]
 
     @property
     def shape(self) -> Tuple[int, int]:
@@ -495,26 +501,6 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
 
         """
         return self._properties.n_properties
-
-    @property
-    def _meshio_cell_type(self) -> str:
-        # meshio cell type of the elements
-        return self._element_type_property("meshio_cell_type")
-
-    @property
-    def _vtk_cell_type(self) -> int:
-        # VTK cell type of the elements
-        return self._element_type_property("vtk_cell_type")
-
-    @property
-    def _expected_N_vpe(self) -> int:
-        # Number of vertices of the element type
-        return self._element_type_property("expected_N_vpe")
-
-    @property
-    def _expected_K(self) -> int:
-        # Same as n_topological_dimensions (kept for internal callers)
-        return self._element_type_property("expected_K")
 
     def __repr__(self) -> str:
         string = (

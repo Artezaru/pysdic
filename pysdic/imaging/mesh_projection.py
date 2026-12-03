@@ -91,6 +91,7 @@ _SUB_TRIANGLES = {
     "triangle_6": ((0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)),
     "quadrangle_4": ((0, 1, 2), (0, 2, 3)),
     "quadrangle_8": ((0, 4, 7), (4, 1, 5), (5, 2, 6), (6, 3, 7), (4, 5, 6), (4, 6, 7)),
+    "quadrangle_9": ((0, 4, 8), (4, 1, 8), (1, 5, 8), (5, 2, 8), (2, 6, 8), (6, 3, 8), (3, 7, 8), (7, 0, 8)),
 }
 _NODE_NATURAL_COORDINATES = {
     "triangle_3": ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)),
@@ -98,6 +99,10 @@ _NODE_NATURAL_COORDINATES = {
     "quadrangle_4": ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)),
     "quadrangle_8": (
         (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0),
+    ),
+    "quadrangle_9": (
+        (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0),
+        (0.0, 0.0),
     ),
 }
 
@@ -117,7 +122,7 @@ def _validate_method(method: str) -> str:
 def _check_projection(deformed_mesh: Mesh, camera: Camera, feature: str) -> str:
     # Check the (deformed) surface mesh against the camera and return its element type
     E = camera.input_dim
-    element_type = deformed_mesh._check_surface_mesh(feature, require_3d=(E == 3))
+    element_type = deformed_mesh._check_scope(feature, K=(2,), E=(3,) if E == 3 else None)
     if deformed_mesh.n_dimensions != E:
         raise ValueError(
             f"The mesh must have the input dimension of the camera ({E}). Got E={deformed_mesh.n_dimensions}."
@@ -566,8 +571,8 @@ def compute_projected_uvmap(
     Parameters
     ----------
     mesh : :class:`pysdic.Mesh`
-        The mesh, of dimension :math:`E` equal to the input dimension of the camera (the
-        element type is not used).
+        The surface mesh (:math:`K = 2`, see :attr:`pysdic.Mesh.is_surface`), of dimension
+        :math:`E` equal to the input dimension of the camera.
 
     camera : Union[:class:`pysdic.Camera`, :class:`pysdic.View`]
         The camera (or a view, whose camera is used).
@@ -589,7 +594,8 @@ def compute_projected_uvmap(
         If an input has a wrong type.
 
     ValueError
-        If the dimension of the mesh is not the input dimension of the camera.
+        If the mesh is not a surface mesh, or if its dimension is not the input dimension of
+        the camera.
 
     Examples
     --------
@@ -605,6 +611,7 @@ def compute_projected_uvmap(
     camera, _ = _as_camera(camera)
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
+    mesh._check_scope("compute_projected_uvmap", K=(2,))  # A UV map is only defined for a surface mesh
     if mesh.n_dimensions != camera.input_dim:
         raise ValueError(
             f"The mesh must have the input dimension of the camera ({camera.input_dim}). "
@@ -889,7 +896,7 @@ def compute_projected_elements_areas(
     camera, _ = _as_camera(camera)
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
-    element_type = mesh._check_surface_mesh("compute_projected_elements_areas")
+    element_type = mesh._check_scope("compute_projected_elements_areas", K=(2,))
     if mesh.n_dimensions != camera.input_dim:
         raise ValueError(
             f"The mesh must have the input dimension of the camera ({camera.input_dim}). "
@@ -1011,7 +1018,7 @@ def compute_visibility(
     if camera.input_dim != 3:
         raise ValueError(f"The camera must use 3D world points. Got an input dimension {camera.input_dim}.")
     deformed_mesh = _deformed_mesh(mesh, warp_by)
-    deformed_mesh._check_surface_mesh("compute_visibility", require_3d=True)
+    deformed_mesh._check_scope("compute_visibility", K=(2,), E=(3,))
     deformed_mesh.validate_integration_points(integration_points)
     coordinates = deformed_mesh.coordinates  # (N_v, 3)
     if tolerance is None:

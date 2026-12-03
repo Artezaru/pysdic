@@ -78,10 +78,10 @@ analysis.set_zero_displacement(0)  # The initial guess: the mesh as given
 # still see the same speckle), so each vertex only moves along its normal (``normal_only=True``,
 # default). The analysis is not modified: the result is written with ``set_displacement``.
 
-from pysdic import Pairing, compute_residuals
-from pysdic.workflows import create_grid_integration_points, measure_reference_shape
+from pysdic import IntegrationPoints, Pairing, compute_residuals
+from pysdic.workflows import measure_reference_shape
 
-integration_points = create_grid_integration_points(mesh, 6)
+integration_points = IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6)
 
 
 def stereo_rms() -> float:

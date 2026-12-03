@@ -106,6 +106,59 @@ plotter.set_title("Masks: first face and corner vertices")
 plotter.show()
 
 # %%
+# Curved edges and subdivisions
+# -----------------------------
+#
+# Each edge of an element is drawn once, as a curve through ``n_subdivisions + 1`` points
+# mapped with the shape functions. By default, ``n_subdivisions`` is the order of the
+# element (2 for the ``triangle_6`` elements): the curve passes through the mid-edge node.
+# A larger value follows the curved edges more closely. With ``vertex_property``, the
+# faces are split into the same number of segments per edge, and the property is
+# interpolated with the shape functions (the edges of this splitting are not drawn).
+
+import matplotlib.pyplot as plt
+
+figure, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+for ax, n_subdivisions in zip(axes, (1, None, 8)):
+    plotter = ImagePlotter((height, width), ax=ax)
+    plotter.add_sensor()
+    plotter.add_mesh(
+        mesh, n_subdivisions=n_subdivisions, vertex_property=mesh.coordinates[:, 1], face_opacity=0.8, vertex_size=10
+    )
+    plotter.set_title(f"n_subdivisions={n_subdivisions}" + (" (default: 2)" if n_subdivisions is None else ""))
+figure.tight_layout()
+plt.show()
+
+# %%
+# Volume meshes
+# -------------
+#
+# The edges of a volume mesh (:math:`K = 3`) are all drawn, hidden or not (a volume mesh
+# has no faces in the image). Here a ``hexahedron_8`` box is projected with a camera with a
+# strong distortion (see :ref:`example_camera_projection`): the straight edges of the box
+# are curved in the image, and are only followed with enough subdivisions.
+
+from pysdic import BrownDistortion, Camera, PerspectiveExtrinsic, PinholeIntrinsic, create_3d_hexahedron_8_box
+
+camera = Camera(
+    height,
+    width,
+    extrinsic=PerspectiveExtrinsic.from_rt(rvec=[numpy.pi + 0.3, 0.2, 0.0], tvec=[0.0, 0.3, 5.0]),
+    distortion=BrownDistortion([-0.8, 0.0, 0.0, 0.0, 0.0]),  # k1, k2, p1, p2, k3
+    intrinsic=PinholeIntrinsic.from_matrix([[150.0, 0.0, 80.0], [0.0, 150.0, 60.0], [0.0, 0.0, 1.0]]),
+)
+box = create_3d_hexahedron_8_box(x_bounds=(-2.0, 2.0), y_bounds=(-1.4, 1.4), z_bounds=(0.0, 1.0), n_x=4, n_y=3, n_z=2)
+
+figure, axes = plt.subplots(1, 2, figsize=(10, 4))
+for ax, n_subdivisions in zip(axes, (None, 10)):
+    plotter = ImagePlotter(camera, ax=ax)
+    plotter.add_sensor()
+    plotter.add_mesh(box, n_subdivisions=n_subdivisions, edge_color="navy", vertex_size=8)
+    plotter.set_title(f"hexahedron_8 box, n_subdivisions={n_subdivisions}" + (" (default: 1)" if n_subdivisions is None else ""))
+figure.tight_layout()
+plt.show()
+
+# %%
 # Vectors and rectangles
 # ----------------------
 #

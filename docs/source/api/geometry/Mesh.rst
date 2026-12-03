@@ -57,6 +57,7 @@ Attributes
    Mesh.coordinates
    Mesh.element_type
    Mesh.elements
+   Mesh.is_surface
    Mesh.n_dimensions
    Mesh.n_elements
    Mesh.n_topological_dimensions
@@ -183,7 +184,9 @@ Geometry of the elements
    :signatures: long
 
    Mesh.compute_elements_centers
+   Mesh.compute_elements_lengths
    Mesh.compute_elements_areas
+   Mesh.compute_elements_volumes
    Mesh.compute_elements_normals
    Mesh.compute_vertices_normals
    Mesh.compute_integration_points_normals

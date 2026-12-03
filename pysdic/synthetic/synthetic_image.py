@@ -83,7 +83,7 @@ def _check_textured_mesh(mesh: Mesh, feature: str) -> str:
     # Surface mesh (K = 2) with an element type and a UV map. Returns the element type.
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
-    element_type = mesh._check_surface_mesh(feature)
+    element_type = mesh._check_scope(feature, K=(2,))
     if mesh.uvmap is None:
         raise ValueError(f"'{feature}' requires a mesh with a UV map ('mesh.uvmap').")
     return element_type
@@ -192,7 +192,7 @@ def interpolate_texture(
         values = interpolate_texture(mesh, integration_points, texture)  # (N_p, 1)
 
     """
-    element_type = _check_textured_mesh(mesh, "interpolate_texture")
+    element_type = _check_textured_mesh(mesh, "pysdic.interpolate_texture")
     if not isinstance(integration_points, IntegrationPoints):
         raise TypeError(
             f"Input 'integration_points' must be an IntegrationPoints. Got type {type(integration_points)}."
@@ -362,7 +362,7 @@ def generate_synthetic_image(
     """
     if not isinstance(camera, Camera):
         raise TypeError(f"Input 'camera' must be a Camera. Got type {type(camera)}.")
-    element_type = _check_textured_mesh(mesh, "generate_synthetic_image")
+    element_type = _check_textured_mesh(mesh, "pysdic.generate_synthetic_image")
     E = mesh.n_dimensions
     if E not in (2, 3):
         raise ValueError(f"The mesh must be a 2D or 3D surface mesh. Got E={E}.")
@@ -413,7 +413,7 @@ def generate_synthetic_image(
         if method == "raster":
             # Element and natural coordinates of each sample by rasterization
             sample_elements, sample_xi, _, _ = _rasterize_samples(
-                deformed_mesh, camera, "generate_synthetic_image", image_points,
+                deformed_mesh, camera, "pysdic.generate_synthetic_image", image_points,
                 occlusions=True, natural_coordinates=True,
             )
             seen = sample_elements >= 0

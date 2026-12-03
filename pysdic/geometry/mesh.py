@@ -53,8 +53,7 @@ from .._validation import (
 )
 from .._optionals import import_optional
 from .. import fem
-from ..fem._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
-from ..fem._validation import _validate_element_type
+from ..fem._validation import _check_scope, _validate_element_type
 
 if TYPE_CHECKING:
     import matplotlib.colors
@@ -216,38 +215,19 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
     # =======================
     # Internals
     # =======================
-    def _get_expected_N_vpe(self) -> int:
-        # Number of vertices of the element type
-        return self._connectivity._expected_N_vpe
-
-    def _get_expected_K(self) -> int:
-        # Topological dimension of the element type
-        return self._connectivity._expected_K
-
-    def _get_meshio_cell_type(self) -> str:
-        # meshio cell type of the elements
-        return self._connectivity._meshio_cell_type
-
-    def _get_vtk_cell_type(self) -> int:
-        # VTK cell type of the elements
-        return self._connectivity._vtk_cell_type
-
-    def _check_surface_mesh(self, feature: str, *, require_3d: bool = False) -> str:
-        # Check that the mesh is a surface mesh (K = 2), in 3D if required, and return its
-        # element type.
-        element_type = self.element_type
-        expected_K = self._get_expected_K()
-        if expected_K != 2:
-            raise ValueError(
-                f"'{feature}' is only available for surface meshes (K = 2). Got element "
-                f"type '{element_type}' with K={expected_K}."
-            )
-        if require_3d and self.n_dimensions != 3:
-            raise ValueError(
-                f"'{feature}' is only available for surface meshes in 3D space (E = 3). "
-                f"Got E={self.n_dimensions}."
-            )
-        return element_type
+    def _check_scope(
+        self,
+        feature: str,
+        *,
+        K: Optional[Tuple[int, ...]] = None,
+        E: Optional[Tuple[int, ...]] = None,
+        same_dimension: bool = False,
+    ) -> str:
+        # Raise if 'feature' is not defined for the element type and the dimension of the mesh
+        # (see pysdic.fem._validation._check_scope). Returns the element type.
+        return _check_scope(
+            feature, self.element_type, self.n_dimensions, K=K, E=E, same_dimension=same_dimension
+        )
 
     def _check_indices(self, elements: numpy.ndarray, n_vertices: int) -> None:
         # All the vertex indices must refer to existing vertices
@@ -266,6 +246,8 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         - The vertices are a :class:`pysdic.PointCloud` and the connectivity a
           :class:`pysdic.Connectivity`.
         - All the vertex indices of the elements are lower than :math:`N_v`.
+        - The dimension of the space is at least the topological dimension of the
+          elements (:math:`E \geq K`).
         - The UV map is ``None``, or a finite ``numpy.float64`` array of shape
           :math:`(N_e, 2 N_{vpe})` for a surface mesh.
 
@@ -300,6 +282,12 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         self._check_indices(self._connectivity._elements, self._vertices.n_points)
 
+        if self.n_dimensions < self.n_topological_dimensions:
+            raise ValueError(
+                f"[Mesh validate] The elements '{self.element_type}' (K={self.n_topological_dimensions}) "
+                f"need a space of dimension E >= {self.n_topological_dimensions}. Got E={self.n_dimensions}."
+            )
+
         if self._uvmap is not None:
             expected_shape = (self.n_elements, 2 * self.n_vertices_per_element)
             if (
@@ -311,7 +299,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
                     f"[Mesh validate] uvmap should be a float64 array of shape "
                     f"{expected_shape}."
                 )
-            if self._get_expected_K() != 2:
+            if self.n_topological_dimensions != 2:
                 raise ValueError("[Mesh validate] uvmap is only allowed for surface meshes (K = 2).")
             if not numpy.all(numpy.isfinite(self._uvmap)):
                 raise ValueError("[Mesh validate] uvmap should contain finite values.")
@@ -365,7 +353,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
                 f"Input 'integration_points' must be an IntegrationPoints. "
                 f"Got type {type(integration_points)}."
             )
-        expected_K = self._get_expected_K()
+        expected_K = self.n_topological_dimensions
         if integration_points.n_topological_dimensions != expected_K:
             raise ValueError(
                 f"The integration points have K={integration_points.n_topological_dimensions} "
@@ -534,7 +522,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         save_properties = _validate_bool(save_properties, "save_properties")
         if self.n_vertices == 0 or self.n_elements == 0:
             raise ValueError("Cannot convert an empty mesh to a meshio.Mesh.")
-        meshio_cell_type = self._get_meshio_cell_type()
+        meshio_cell_type = fem.get_element_type_properties(self.element_type)["meshio_cell_type"]
 
         point_data = self._vertices.properties.to_dict() if save_properties else {}
         cell_data = {key: [value] for key, value in self._export_cell_data(save_properties).items()}
@@ -698,18 +686,18 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             raise ValueError("VTK format only supports meshes with E = 3.")
         if self.n_vertices == 0 or self.n_elements == 0:
             raise ValueError("Cannot convert an empty mesh to VTK.")
-        return self._get_vtk_cell_type()
+        return fem.get_element_type_properties(self.element_type)["vtk_cell_type"]
 
     @staticmethod
     def _infer_element_type(field: str, cell_type: Any) -> str:
         # Implemented element type whose 'field' ("meshio_cell_type" or "vtk_cell_type") is
         # 'cell_type', or a ValueError
-        for name, properties in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES.items():
-            if properties[field] == cell_type:
+        for name in fem.list_element_types():
+            if fem.get_element_type_properties(name)[field] == cell_type:
                 return name
         raise ValueError(
             f"The cell type {cell_type!r} does not match an implemented element type. "
-            f"Supported types are: {list(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys())}."
+            f"Supported types are: {list(fem.list_element_types())}."
         )
 
     @classmethod
@@ -1362,6 +1350,37 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         [Get] The topological dimension :math:`K` of the elements.
         """
         return self._connectivity.n_topological_dimensions
+
+    @property
+    def is_surface(self) -> bool:
+        r"""
+        [Get] Whether the mesh is a surface mesh: its elements have the topological
+        dimension :math:`K = 2` (triangles and quadrangles), in a space of any dimension
+        :math:`E`.
+
+        The features that require a surface mesh (UV map, normals, areas, projection on a
+        camera, ...) raise a ``ValueError`` for another mesh.
+
+        Returns
+        -------
+        bool
+            True for a surface mesh.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import Mesh
+
+            mesh = Mesh([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]], element_type="triangle_3")
+            print(mesh.is_surface)  # True
+
+            if mesh.is_surface and mesh.n_dimensions == 3:
+                normals = mesh.compute_elements_normals()
+
+        """
+        return self.n_topological_dimensions == 2
 
     @property
     def element_type(self) -> str:
@@ -2101,7 +2120,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             If :math:`K \neq 2`, or if the shape or the values of the input are invalid.
 
         """
-        self._check_surface_mesh("Mesh.uvmap")
+        self._check_scope("pysdic.Mesh.uvmap", K=(2,))
         if self._uvmap is None:
             return None
         view = self._uvmap.view()
@@ -2110,7 +2129,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
     @uvmap.setter
     def uvmap(self, value: Optional[ArrayLike]) -> None:
-        self._check_surface_mesh("Mesh.uvmap")
+        self._check_scope("pysdic.Mesh.uvmap", K=(2,))
         if value is None:
             self._uvmap = None
             return
@@ -2678,6 +2697,35 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             self._vertices._coordinates, self._connectivity._elements, self.element_type
         )
 
+    def compute_elements_lengths(self) -> numpy.ndarray:
+        r"""
+        Compute the length of each element of a line mesh (:math:`K = 1`).
+
+        Shortcut for :func:`pysdic.fem.compute_elements_lengths` with the coordinates,
+        connectivity and element type of the mesh (see this function for the
+        quadrature).
+
+        Returns
+        -------
+        numpy.ndarray
+            An array of shape :math:`(N_e,)` with the length of each element.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import Mesh
+
+            mesh = Mesh([[0, 0], [3, 4]], [[0, 1]], element_type="segment_2")
+            print(mesh.compute_elements_lengths())  # [5.]
+
+        """
+        element_type = self._check_scope("pysdic.Mesh.compute_elements_lengths", K=(1,))
+        return fem.compute_elements_lengths(
+            self._vertices._coordinates, self._connectivity._elements, element_type
+        )
+
     def compute_elements_areas(self) -> numpy.ndarray:
         r"""
         Compute the area of each element of a surface mesh (:math:`K = 2`).
@@ -2702,8 +2750,37 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             print(mesh.compute_elements_areas())  # [6.]
 
         """
-        element_type = self._check_surface_mesh("Mesh.compute_elements_areas")
+        element_type = self._check_scope("pysdic.Mesh.compute_elements_areas", K=(2,))
         return fem.compute_elements_areas(
+            self._vertices._coordinates, self._connectivity._elements, element_type
+        )
+
+    def compute_elements_volumes(self) -> numpy.ndarray:
+        r"""
+        Compute the volume of each element of a volume mesh (:math:`K = 3`).
+
+        Shortcut for :func:`pysdic.fem.compute_elements_volumes` with the coordinates,
+        connectivity and element type of the mesh (see this function for the
+        quadrature).
+
+        Returns
+        -------
+        numpy.ndarray
+            An array of shape :math:`(N_e,)` with the volume of each element.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import Mesh
+
+            mesh = Mesh([[0, 0, 0], [2, 0, 0], [0, 3, 0], [0, 0, 4]], [[0, 1, 2, 3]], element_type="tetrahedron_4")
+            print(mesh.compute_elements_volumes())  # [4.]
+
+        """
+        element_type = self._check_scope("pysdic.Mesh.compute_elements_volumes", K=(3,))
+        return fem.compute_elements_volumes(
             self._vertices._coordinates, self._connectivity._elements, element_type
         )
 
@@ -2722,7 +2799,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             for the degenerate elements).
 
         """
-        element_type = self._check_surface_mesh("Mesh.compute_elements_normals", require_3d=True)
+        element_type = self._check_scope("pysdic.Mesh.compute_elements_normals", K=(2,), E=(3,))
         return fem.compute_elements_normals(
             self._vertices._coordinates, self._connectivity._elements, element_type
         )
@@ -2743,7 +2820,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             for the vertices used by no valid element).
 
         """
-        element_type = self._check_surface_mesh("Mesh.compute_vertices_normals", require_3d=True)
+        element_type = self._check_scope("pysdic.Mesh.compute_vertices_normals", K=(2,), E=(3,))
         return fem.compute_vertices_normals(
             self._vertices._coordinates, self._connectivity._elements, element_type
         )
@@ -2781,7 +2858,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             An array of shape :math:`(N_p, 3)` with the unit normals.
 
         """
-        self._check_surface_mesh("Mesh.compute_integration_points_normals", require_3d=True)
+        self._check_scope("pysdic.Mesh.compute_integration_points_normals", K=(2,), E=(3,))
         element_type, natural_coordinates, element_indices = self._fem_inputs(integration_points)
         return fem.compute_integration_points_normals(
             self._vertices._coordinates,
@@ -2917,7 +2994,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             print(integration_points.natural_coordinates, integration_points.element_indices)  # [[0.2 0.3]] [0]
 
         """
-        element_type = self._check_surface_mesh("Mesh.cast_rays", require_3d=True)
+        element_type = self._check_scope("pysdic.Mesh.cast_rays", K=(2,), E=(3,))
         if not isinstance(rays, Rays):
             raise TypeError(f"Input 'rays' must be a Rays. Got type {type(rays)}.")
         flat_rays = rays.rays.reshape((-1, 6))  # (N_r, 6)
@@ -2986,7 +3063,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         Raises
         ------
         ValueError
-            If the mesh is not a 2D surface mesh with an element type, or ``points`` does
+            If the mesh is not a 2D surface mesh (:math:`K = E = 2`), or ``points`` does
             not have a last dimension of size 2.
 
         Examples
@@ -3003,12 +3080,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             # [[0.2 0.3] [nan nan]] [ 0 -1]
 
         """
-        element_type = self._check_surface_mesh("Mesh.locate_points")
-        if self.n_dimensions != 2:
-            raise ValueError(
-                f"'Mesh.locate_points' is only available for surface meshes in 2D space (E = 2). "
-                f"Got E={self.n_dimensions}. Use 'Mesh.cast_rays' for a 3D surface mesh."
-            )
+        element_type = self._check_scope("pysdic.Mesh.locate_points", K=(2,), E=(2,))
         points = numpy.asarray(points, dtype=numpy.float64)
         if points.ndim == 0 or points.shape[-1] != 2:
             raise ValueError(f"Input 'points' must have shape (..., 2). Got shape {points.shape}.")

@@ -86,13 +86,14 @@ print(analysis)
 # :func:`pysdic.workflows.compute_grid_size` gives the number :math:`n` of subdivisions of the
 # elements such that the :math:`n^2` points of each element reach the target density in all the
 # views (here 0.25 point per pixel, from the largest projected element).
-# :func:`pysdic.workflows.create_grid_integration_points` places the points at the centers of the
-# :math:`n^2` cells of each element, weighted by the area of their cell.
+# :meth:`pysdic.IntegrationPoints.from_grid` places the points at the centers of the :math:`n^2`
+# cells of each element, weighted by the area of their cell.
 
-from pysdic.workflows import compute_grid_size, create_grid_integration_points
+from pysdic import IntegrationPoints
+from pysdic.workflows import compute_grid_size
 
 n = compute_grid_size(analysis, density=0.25)
-grid = create_grid_integration_points(analysis.mesh, n)
+grid = IntegrationPoints.from_grid(analysis.mesh.element_type, analysis.mesh.n_elements, n)
 print(f"n = {n}: {n**2} points per element, {grid.n_points} points")
 
 # %%

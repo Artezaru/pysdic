@@ -85,8 +85,7 @@ analysis.set_zero_displacement(0)
 # the stereo pairing of the frame 1, without gray level correction (same lighting).
 
 import pysolvegn
-from pysdic import Pairing, SDICCorrelationTerm, SDICUnknowns
-from pysdic.workflows import create_grid_integration_points
+from pysdic import IntegrationPoints, Pairing, SDICCorrelationTerm, SDICUnknowns
 
 pairings = [Pairing.temporal(0, 0, 1), Pairing.temporal(1, 0, 1), Pairing.stereo(1, 0, 1)]
 analysis.set_displacement(1, 0.7 * truth)
@@ -101,7 +100,8 @@ def measure(correlation: SDICCorrelationTerm) -> SDICCorrelationTerm:
     return correlation
 
 
-correlation = measure(SDICCorrelationTerm(analysis, unknowns, create_grid_integration_points(mesh, 6), pairings))
+grid = IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6)
+correlation = measure(SDICCorrelationTerm(analysis, unknowns, grid, pairings))
 
 # %%
 # Badly correlated elements
@@ -135,8 +135,8 @@ plt.show()
 # The integration points of the bad elements are removed and the frame is measured again,
 # with a new term on the same unknowns (:meth:`pysdic.SDICCorrelationTerm.with_integration_points`).
 
-good_elements = numpy.setdiff1d(numpy.arange(mesh.n_elements), quality.bad_elements)
-correlation = measure(correlation.with_integration_points(create_grid_integration_points(mesh, 6, elements=good_elements)))
+good_grid = grid.remove_elements(quality.bad_elements, renumber=False)
+correlation = measure(correlation.with_integration_points(good_grid))
 
 # %%
 # Uncertainty of the displacements

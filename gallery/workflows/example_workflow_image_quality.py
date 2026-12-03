@@ -186,10 +186,10 @@ plt.show()
 #
 # The arrays of the elements give a mask of the elements to keep, e.g. the elements entirely
 # seen (``coverage``, the ratio of the number of pixels to the projected area), not saturated,
-# and keeping at least 70 % of the gradient of the reference frame. The integration points are
-# then created in these elements only.
+# and keeping at least 70 % of the gradient of the reference frame. The integration points of the
+# other elements are removed.
 
-from pysdic.workflows import create_grid_integration_points
+from pysdic import IntegrationPoints
 
 keep = (
     (quality.elements.coverage > 0.9)
@@ -198,7 +198,9 @@ keep = (
 )
 print(f"{int(keep.sum())} / {mesh.n_elements} elements kept, removed: {numpy.flatnonzero(~keep)}")
 
-integration_points = create_grid_integration_points(mesh, 6, elements=numpy.flatnonzero(keep))
+grid = IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6)
+integration_points = grid.filter_elements(keep, renumber=False)
+print(f"{integration_points.n_points} / {grid.n_points} integration points kept")
 
 fig, ax = plt.subplots(figsize=(6, 4.5))
 plotter = ImagePlotter(analysis.get_view(1, 0), ax=ax)
