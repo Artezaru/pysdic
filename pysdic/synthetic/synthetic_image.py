@@ -34,11 +34,11 @@ from ..imaging.camera import Camera
 from ..imaging.image import Image, _as_flat_pixel_mask
 from ..imaging.mesh_projection import (
     _deformed_mesh,
+    _METHODS,
     _rasterize_samples,
-    _validate_method,
     compute_projected_bounding_box,
 )
-from .._validation import _validate_integer, _validate_real
+from .._validation import _validate_choice, _validate_integer, _validate_real
 
 
 # Maximum number of samples (pixels x samples per pixel) processed at once
@@ -215,6 +215,7 @@ def generate_synthetic_image(
     mask: Optional[ArrayLike] = None,
     margin: Optional[Real] = _DEFAULT_MARGIN,
     method: str = "raycast",
+    n_subdivisions: Optional[Integral] = None,
 ) -> numpy.ndarray:
     r"""
     Generate the synthetic image of a textured surface mesh seen by a camera.
@@ -319,6 +320,13 @@ def generate_synthetic_image(
     method : str, optional (default: ``"raycast"``)
         ``"raycast"`` for the exact material points, ``"raster"`` for the fast approximation.
 
+    n_subdivisions : Optional[Integral], optional
+        The number of segments per edge of the subdivision of the elements (:math:`\geq 1`),
+        used by the rasterization (``method="raster"``), by the first approximation of
+        :meth:`pysdic.Mesh.cast_rays` and :meth:`pysdic.Mesh.locate_points`
+        (``method="raycast"``) and by the bounding box of ``margin``. By default, the order
+        of the element.
+
     Returns
     -------
     numpy.ndarray
@@ -371,7 +379,7 @@ def generate_synthetic_image(
             f"The dimension of the world points of the camera must be the dimension of the mesh. "
             f"Got {camera.input_dim} for the camera and {E} for the mesh."
         )
-    method = _validate_method(method)
+    method = _validate_choice(method, "method", _METHODS)
     if method == "raycast" and E == 2 and not camera.extrinsic.has_invert:
         raise ValueError(
             f"The extrinsic of the camera ({type(camera.extrinsic).__name__}) must implement 'invert' "
@@ -388,7 +396,7 @@ def generate_synthetic_image(
     pixel_mask = numpy.ones(H * W, dtype=bool) if mask is None else _as_flat_pixel_mask(mask, H, W)
     if margin is not None:
         # Only the pixels around the projected vertices (one projection of the vertices)
-        box = compute_projected_bounding_box(deformed_mesh, camera, margin=margin)
+        box = compute_projected_bounding_box(deformed_mesh, camera, margin=margin, n_subdivisions=n_subdivisions)
         box_mask = _bounding_box_pixel_mask(box, H, W)
         if box_mask is not None:
             pixel_mask = pixel_mask & box_mask  # Not in place: may be the array of the user
@@ -414,7 +422,7 @@ def generate_synthetic_image(
             # Element and natural coordinates of each sample by rasterization
             sample_elements, sample_xi, _, _ = _rasterize_samples(
                 deformed_mesh, camera, "pysdic.generate_synthetic_image", image_points,
-                occlusions=True, natural_coordinates=True,
+                occlusions=True, natural_coordinates=True, n_subdivisions=n_subdivisions,
             )
             seen = sample_elements >= 0
             if numpy.any(seen):
@@ -429,14 +437,18 @@ def generate_synthetic_image(
                 # Material points seen by the samples
                 if E == 2:
                     world_points = camera.extrinsic.invert(normalized_points[finite]).x
-                    integration_points = deformed_mesh.locate_points(world_points)
-                else:
+                    integration_points = deformed_mesh.locate_points(world_points, n_subdivisions=n_subdivisions)
+                elif E == 3:
                     rays = compute_rays(normalized_points[finite], None, None, camera.extrinsic)
-                    integration_points = deformed_mesh.cast_rays(rays)
+                    integration_points = deformed_mesh.cast_rays(rays, n_subdivisions=n_subdivisions)
+                else:
+                    raise RuntimeError(f"[INTERNAL] No ray casting method in dimension E={E}.")
                 seen = integration_points.is_located()
                 texture_values = _texture_values(mesh, element_type, integration_points, texture)
                 values[finite[seen]] = texture_values[seen]
 
+        else:
+            raise RuntimeError(f"[INTERNAL] Unknown method {method!r}.")
         image[chunk] = values.reshape((chunk.size, S, C)).mean(axis=1)
 
     return image.reshape((H, W, C))

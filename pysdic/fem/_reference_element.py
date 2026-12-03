@@ -26,6 +26,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #   flat triangles.
 # - _barycentric_to_natural: natural coordinates of a point given by its barycentric
 #   coordinates in a sub-triangle.
+# - _sample_reference_edges: points along the edges of the reference element.
+# - _sample_reference_element: points covering the reference element (subdivision of a
+#   surface element, edges of the other ones).
+# - _map_reference_points: global coordinates (or values of a property) of the same points
+#   of the reference element in every element.
 #
 # The reference domain is read from get_element_type_properties: "hypercube" ([-1, 1]^K) or
 # "simplex" (xi_k >= 0, sum_k xi_k <= 1).
@@ -112,3 +117,40 @@ def _barycentric_to_natural(corners: numpy.ndarray, uv: numpy.ndarray) -> numpy.
     # xi = (1 - u - v) c_0 + u c_1 + v c_2
     u, v = uv[:, 0:1], uv[:, 1:2]
     return (1.0 - u - v) * corners[:, 0] + u * corners[:, 1] + v * corners[:, 2]
+
+
+def _sample_reference_edges(element_type: str, n_subdivisions: int) -> numpy.ndarray:
+    # Natural coordinates (N_edges, n + 1, K) of n + 1 equally spaced points along each edge of the
+    # reference element (straight from its first node to its last node, see the "edges" of
+    # get_element_type_properties)
+    properties = get_element_type_properties(element_type)
+    nodes = numpy.asarray(properties["nodes_natural_coordinates"], dtype=numpy.float64)  # (N_vpe, K)
+    first = nodes[[edge[0] for edge in properties["edges"]]]  # (N_edges, K)
+    last = nodes[[edge[-1] for edge in properties["edges"]]]
+    t = numpy.linspace(0.0, 1.0, n_subdivisions + 1)[numpy.newaxis, :, numpy.newaxis]
+    return first[:, numpy.newaxis] + t * (last - first)[:, numpy.newaxis]
+
+
+def _sample_reference_element(element_type: str, n_subdivisions: int) -> numpy.ndarray:
+    # Natural coordinates (S, K) of points covering the reference element: the vertices of its
+    # regular subdivision for a surface element (K = 2), the points along its edges otherwise
+    K = get_element_type_properties(element_type)["expected_K"]
+    if K == 2:
+        natural_coordinates, _ = _subdivide_reference_element(element_type, n_subdivisions)
+    elif K in (1, 3):
+        natural_coordinates = _sample_reference_edges(element_type, n_subdivisions).reshape((-1, K))
+    else:
+        raise RuntimeError(f"[INTERNAL] No sampling of the reference element of '{element_type}' (K={K}).")
+    return natural_coordinates
+
+
+def _map_reference_points(
+    natural_coordinates: numpy.ndarray, element_type: str, element_values: numpy.ndarray
+) -> numpy.ndarray:
+    # Values (M, S, P) at the points (S, K) of the reference element in each element, interpolated with
+    # the shape functions from the values (M, N_vpe, P) at the nodes of the elements (e.g. the
+    # coordinates of their vertices: global coordinates of the points)
+    from .shape_functions import compute_shape_functions  # shape_functions imports this module
+
+    shape_functions = compute_shape_functions(natural_coordinates, element_type, default=None)  # (S, N_vpe)
+    return numpy.einsum("sv,mvp->msp", shape_functions, element_values)

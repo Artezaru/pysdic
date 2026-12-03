@@ -35,6 +35,7 @@ from ._reference_element import (
     _barycentric_to_natural,
     _clamp_to_reference_element,
     _inside_reference_element,
+    _map_reference_points,
     _subdivide_reference_element,
 )
 from .shape_functions import compute_shape_functions
@@ -356,8 +357,7 @@ def locate_points(
     # 1. First approximation with the subdivided elements
     sub_natural, sub_triangles = _subdivide_reference_element(element_type, n_subdivisions)
     S_v, S_t = sub_natural.shape[0], sub_triangles.shape[0]
-    sub_shape_functions = compute_shape_functions(sub_natural, element_type)  # (S_v, N_vpe)
-    sub_vertices = numpy.einsum("sv,evc->esc", sub_shape_functions, element_vertices)  # (N_e, S_v, 2)
+    sub_vertices = _map_reference_points(sub_natural, element_type, element_vertices)  # (N_e, S_v, 2)
     sub_elements = sub_vertices[:, sub_triangles].reshape((-1, 3, 2))  # (N_e S_t, 3, 2)
     sub_xi, sub_indices = _locate_in_triangles(sub_elements, points, tolerance, scale)
 
@@ -374,7 +374,6 @@ def locate_points(
     # 3. Remaining points (curved boundaries, points near an edge between two elements):
     # Newton iterations in all the candidate elements, from the center of the reference element
     remaining = numpy.flatnonzero((element_indices < 0) & numpy.all(numpy.isfinite(points), axis=1))
-
     if remaining.size == 0:
         return natural_coordinates, element_indices
     if properties["order"] == 1:
@@ -383,7 +382,6 @@ def locate_points(
         relative_margin = _QUADRATIC_BOX_MARGIN
     else:
         raise RuntimeError(f"[INTERNAL] No bounding box margin for the elements of order {properties['order']}.")
-        
     box_min, box_max = element_vertices.min(axis=1), element_vertices.max(axis=1)
     size = numpy.max(box_max - box_min, axis=1, keepdims=True)
     margin = relative_margin * size + 1e-9 * scale

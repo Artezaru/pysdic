@@ -28,11 +28,17 @@ import matplotlib.pyplot as plt
 
 from .. import fem
 from ..computer_vision.compute_rays import compute_rays
+from ..fem._reference_element import (
+    _barycentric_to_natural,
+    _map_reference_points,
+    _sample_reference_element,
+    _subdivide_reference_element,
+)
 from ..geometry.integration_points import IntegrationPoints
 from ..geometry.mesh import Mesh
 from ..geometry.plotter3d import Plotter3D, _warped_coordinates
 from ..geometry.point_cloud import PointCloud
-from .._validation import _validate_bool, _validate_integer, _validate_real
+from .._validation import _validate_bool, _validate_choice, _validate_integer, _validate_real
 from .camera import Camera
 from .image import _as_flat_pixel_mask
 from .image_plotter import ImagePlotter
@@ -83,50 +89,33 @@ def _finish(plotter: ImagePlotter, title: Optional[str], show: bool) -> plt.Figu
     return plotter.figure
 
 
-# Splitting of the surface elements into triangles for the rasterization: the local node
-# indices of the sub-triangles (they tile the polygon of the corner and edge nodes, see
-# _CONTOUR_NODES) and the natural coordinates of the nodes of the reference element.
-_SUB_TRIANGLES = {
-    "triangle_3": ((0, 1, 2),),
-    "triangle_6": ((0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5)),
-    "quadrangle_4": ((0, 1, 2), (0, 2, 3)),
-    "quadrangle_8": ((0, 4, 7), (4, 1, 5), (5, 2, 6), (6, 3, 7), (4, 5, 6), (4, 6, 7)),
-    "quadrangle_9": ((0, 4, 8), (4, 1, 8), (1, 5, 8), (5, 2, 8), (2, 6, 8), (6, 3, 8), (3, 7, 8), (7, 0, 8)),
-}
-_NODE_NATURAL_COORDINATES = {
-    "triangle_3": ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)),
-    "triangle_6": ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (0.5, 0.0), (0.5, 0.5), (0.0, 0.5)),
-    "quadrangle_4": ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)),
-    "quadrangle_8": (
-        (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0),
-    ),
-    "quadrangle_9": (
-        (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0),
-        (0.0, 0.0),
-    ),
-}
-
 # Maximum number of (pixel, triangle) candidates processed at once by the rasterization
 _RASTER_CHUNK = 1_000_000
 
+# Methods of the computations on the pixels: exact or approximate
+_METHODS = ("raycast", "raster")
 
-def _validate_method(method: str) -> str:
-    # "raycast" (exact) or "raster" (approximate)
-    if not isinstance(method, str):
-        raise TypeError(f"Input 'method' must be a string. Got type {type(method)}.")
-    if method not in ("raycast", "raster"):
-        raise ValueError(f"Input 'method' must be 'raycast' or 'raster'. Got '{method}'.")
-    return method
+
+def _check_camera_dimension(mesh: Mesh, camera: Camera) -> None:
+    # The vertices of the mesh must be world points of the camera
+    if mesh.n_dimensions != camera.input_dim:
+        raise ValueError(
+            f"The mesh must have the input dimension of the camera ({camera.input_dim}). Got E={mesh.n_dimensions}."
+        )
+
+
+def _n_subdivisions(n_subdivisions: Optional[Integral], element_type: str) -> int:
+    # Number of segments per edge of the reference elements: by default, the order of the element
+    n_subdivisions = _validate_integer(n_subdivisions, "n_subdivisions", min_value=1, allow_none=True)
+    if n_subdivisions is None:
+        n_subdivisions = fem.get_element_type_properties(element_type)["order"]
+    return n_subdivisions
 
 
 def _check_projection(deformed_mesh: Mesh, camera: Camera, feature: str) -> str:
     # Check the (deformed) surface mesh against the camera and return its element type
-    E = camera.input_dim
-    element_type = deformed_mesh._check_scope(feature, K=(2,), E=(3,) if E == 3 else None)
-    if deformed_mesh.n_dimensions != E:
-        raise ValueError(
-            f"The mesh must have the input dimension of the camera ({E}). Got E={deformed_mesh.n_dimensions}."
-        )
+    element_type = deformed_mesh._check_scope(feature, K=(2,))
+    _check_camera_dimension(deformed_mesh, camera)
     return element_type
 
 
@@ -139,13 +128,16 @@ def _rasterize_samples(
     occlusions: bool,
     natural_coordinates: bool,
     own_elements: Optional[numpy.ndarray] = None,
+    n_subdivisions: Optional[Integral] = None,
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray], numpy.ndarray, Optional[numpy.ndarray]]:
     # Rasterization of the projected (deformed) surface mesh at sample points of the image,
     # without ray casting nor Newton iterations:
     #
-    # 1. the vertices are projected once (and, in 3D, their distance along the ray of the camera
-    #    is computed);
-    # 2. each element is split into the triangles of its projected nodes (_SUB_TRIANGLES);
+    # 1. each element is split into the triangles of the regular subdivision of its reference
+    #    element (n_subdivisions segments per edge, by default the order of the element), whose
+    #    vertices are mapped with the shape functions, projected once (and, in 3D, their distance
+    #    along the ray of the camera is computed);
+    # 2. the triangles are the projected triangles of the subdivision;
     # 3. a sample is covered by a triangle if it is inside the triangle (barycentric coordinates
     #    >= 0, the edges included so that no sample is lost between two adjacent elements);
     # 4. among the triangles covering a sample, the closest one is kept if occlusions (depth
@@ -159,14 +151,14 @@ def _rasterize_samples(
     # Returns, for each sample:
     # - the element covering it (-1 if none);
     # - if natural_coordinates, its natural coordinates in this element (NaN if none),
-    #   interpolated linearly in the triangle from those of the nodes;
+    #   interpolated linearly in the triangle from those of its vertices;
     # - the depth along the ray of the covering triangle, interpolated linearly (NaN if none,
     #   0 for a 2D mesh);
     # - if own_elements (N_s,) is given, the smallest depth of the triangles of the element
     #   own_elements[s] covering the sample s (NaN if none).
     element_type = _check_projection(deformed_mesh, camera, feature)
+    n_subdivisions = _n_subdivisions(n_subdivisions, element_type)
     H, W = camera.sensor_height, camera.sensor_width
-    coordinates = deformed_mesh.coordinates  # (N_v, E)
     elements = deformed_mesh.elements  # (N_e, N_vpe)
     grid = sample_points is None
     n_samples = H * W if grid else sample_points.shape[0]
@@ -184,7 +176,11 @@ def _rasterize_samples(
     if elements.shape[0] == 0 or n_samples == 0:
         return results()
 
-    # 1. Projection of the vertices (and depth along the rays in 3D)
+    # 1. Vertices of the subdivision of the elements (N_e S_v, E), projected (and depth along the rays in 3D)
+    sub_xi, local = _subdivide_reference_element(element_type, n_subdivisions)  # (S_v, 2), (T, 3)
+    S_v = sub_xi.shape[0]
+    coordinates = _map_reference_points(sub_xi, element_type, deformed_mesh.coordinates[elements])
+    coordinates = coordinates.reshape((-1, deformed_mesh.n_dimensions))  # (N_e S_v, E)
     image_points = numpy.full((coordinates.shape[0], 2), numpy.nan)
     depths = numpy.zeros(coordinates.shape[0])
     indices = numpy.flatnonzero(numpy.isfinite(coordinates).all(axis=1))
@@ -213,13 +209,13 @@ def _rasterize_samples(
         pixel_starts = numpy.cumsum(pixel_counts) - pixel_counts
         samples_per_pixel = max(int(pixel_counts.max()) if pixel_counts.size else 0, 1)
 
-    # 2. Sub-triangles of the elements: (N_t, 3) nodes, element and local triangle of each one
-    local = numpy.asarray(_SUB_TRIANGLES[element_type], dtype=numpy.int64)  # (T, 3)
+    # 2. Triangles of the subdivision: (N_t, 3) vertices, element and local triangle of each one
     T = local.shape[0]
-    nodes = elements[:, local].reshape(-1, 3)  # (N_t, 3), element-major order
+    offsets = S_v * numpy.arange(elements.shape[0], dtype=numpy.int64)
+    nodes = (local[numpy.newaxis] + offsets[:, numpy.newaxis, numpy.newaxis]).reshape(-1, 3)  # (N_t, 3), element-major
     triangle_elements = numpy.repeat(numpy.arange(elements.shape[0], dtype=numpy.int64), T)
     triangle_locals = numpy.tile(numpy.arange(T), elements.shape[0])
-    reference = numpy.asarray(_NODE_NATURAL_COORDINATES[element_type])[local]  # (T, 3, 2)
+    reference = sub_xi[local]  # (T, 3, 2)
     points = image_points[nodes]  # (N_t, 3, 2)
     x0, y0 = points[:, 0, 0], points[:, 0, 1]
     dx1, dy1 = points[:, 1, 0] - x0, points[:, 1, 1] - y0
@@ -302,22 +298,25 @@ def _rasterize_samples(
         sample_elements[selected] = triangle_elements[t[update]]
         if natural_coordinates:
             corners = reference[triangle_locals[t[update]]]  # (N, 3, 2)
-            sample_xi[selected] = (
-                l0[update, numpy.newaxis] * corners[:, 0]
-                + l1[update, numpy.newaxis] * corners[:, 1]
-                + l2[update, numpy.newaxis] * corners[:, 2]
-            )
+            sample_xi[selected] = _barycentric_to_natural(corners, numpy.stack((l1[update], l2[update]), axis=1))
     return results()
 
 
 def _rasterize(
-    deformed_mesh: Mesh, camera: Camera, feature: str, *, occlusions: bool, natural_coordinates: bool
+    deformed_mesh: Mesh,
+    camera: Camera,
+    feature: str,
+    *,
+    occlusions: bool,
+    natural_coordinates: bool,
+    n_subdivisions: Optional[Integral] = None,
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     # Rasterization at the centers of the pixels (see _rasterize_samples): the element index of
     # each pixel (H * W,) (-1 outside the mesh) and, if natural_coordinates, the natural
     # coordinates (H * W, 2) of the centers of the pixels in their element (NaN outside).
     element_map, xi_map, _, _ = _rasterize_samples(
-        deformed_mesh, camera, feature, occlusions=occlusions, natural_coordinates=natural_coordinates
+        deformed_mesh, camera, feature, occlusions=occlusions, natural_coordinates=natural_coordinates,
+        n_subdivisions=n_subdivisions,
     )
     return element_map, xi_map
 
@@ -331,12 +330,15 @@ def compute_projected_bounding_box(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     margin: Real = 0.0,
+    n_subdivisions: Optional[Integral] = None,
 ) -> Optional[Tuple[float, float, float, float]]:
     r"""
-    Compute the bounding box of the vertices of a mesh projected on the sensor of a camera.
+    Compute the bounding box of a mesh projected on the sensor of a camera.
 
-    The vertices of the (deformed) mesh are projected on the sensor (see
-    :meth:`pysdic.Camera.project`), and the bounding box of their finite image points
+    Points of the elements of the (deformed) mesh are projected on the sensor (see
+    :meth:`pysdic.Camera.project`): the vertices of the regular subdivision of the surface
+    elements, the points along the edges of the other elements (``n_subdivisions`` segments
+    per edge, mapped with the shape functions). The bounding box of their finite image points
     is extended by ``margin`` pixels on each side:
 
     .. math::
@@ -344,17 +346,16 @@ def compute_projected_bounding_box(
         x_{\min} = \min_k x_k - m, \quad y_{\min} = \min_k y_k - m, \quad
         x_{\max} = \max_k x_k + m, \quad y_{\max} = \max_k y_k + m
 
-    with :math:`x` along the columns and :math:`y` along the rows of the image. Exact for
-    the projected vertices (no rasterization), only one projection of the vertices is needed: it is a fast way to restrict a computation on
-    the pixels (e.g. :func:`pysdic.generate_synthetic_image`) to the region of the mesh.
+    with :math:`x` along the columns and :math:`y` along the rows of the image. Only one
+    projection of these points is needed: it is a fast way to restrict a computation on the
+    pixels (e.g. :func:`pysdic.generate_synthetic_image`) to the region of the mesh.
 
     .. note::
 
-        The box contains the projection of the vertices, not always the projection of the
-        whole surface: the distortion and the curved (e.g. quadratic) elements can move a
-        point of an element out of the box of its vertices. Use ``margin`` to cover these
-        cases. The box is not clipped to the sensor. The projection of the vertices behind
-        the camera is not meaningful.
+        The box contains the projection of the sampled points, which converges to the
+        projection of the whole mesh when ``n_subdivisions`` increases (curved elements,
+        distortion). Use ``margin`` for the remaining gap. The vertices used by no element
+        are ignored. The box is not clipped to the sensor.
 
     .. seealso::
 
@@ -364,8 +365,8 @@ def compute_projected_bounding_box(
     Parameters
     ----------
     mesh : :class:`pysdic.Mesh`
-        The mesh, of dimension :math:`E` equal to the input dimension of the camera (the
-        element type is not used).
+        The mesh (any element type), of dimension :math:`E` equal to the input dimension of
+        the camera.
 
     camera : Union[:class:`pysdic.Camera`, :class:`pysdic.View`]
         The camera (or a view, whose camera is used).
@@ -376,6 +377,10 @@ def compute_projected_bounding_box(
 
     margin : Real, optional (default: ``0.0``)
         The margin in pixels added on each side of the box (:math:`\geq 0`).
+
+    n_subdivisions : Optional[Integral], optional
+        The number of segments per edge of the sampled elements (:math:`\geq 1`). By default,
+        the order of the element (its nodes, for the linear and quadratic elements).
 
     Returns
     -------
@@ -405,14 +410,14 @@ def compute_projected_bounding_box(
     camera, _ = _as_camera(camera)
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
-    if mesh.n_dimensions != camera.input_dim:
-        raise ValueError(
-            f"The mesh must have the input dimension of the camera ({camera.input_dim}). "
-            f"Got E={mesh.n_dimensions}."
-        )
+    _check_camera_dimension(mesh, camera)
     margin = _validate_real(margin, "margin", non_negative=True, finite=True)
+    n_subdivisions = _n_subdivisions(n_subdivisions, mesh.element_type)
     coordinates = _warped_coordinates(mesh.vertices, warp_by, "mesh vertices")  # (N_v, E)
-    image_points = camera.project(coordinates).image_points  # (N_v, 2)
+    points = _map_reference_points(
+        _sample_reference_element(mesh.element_type, n_subdivisions), mesh.element_type, coordinates[mesh.elements]
+    ).reshape((-1, mesh.n_dimensions))  # (N_e S, E)
+    image_points = camera.project(points).image_points  # (N_e S, 2)
     image_points = image_points[numpy.isfinite(image_points).all(axis=1)]
     if image_points.shape[0] == 0:
         return None
@@ -429,6 +434,7 @@ def compute_projected_roi(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     margin: Real = 0.0,
+    n_subdivisions: Optional[Integral] = None,
 ) -> Optional[Tuple[int, int, int, int]]:
     r"""
     Compute the region of interest (ROI) of the pixels covering the projected bounding box
@@ -442,7 +448,7 @@ def compute_projected_roi(
         x = \max(\lfloor x_{\min} \rfloor, 0), \quad
         x + width - 1 = \min(\lceil x_{\max} \rceil, W - 1)
 
-    (and the same along :math:`y` with :math:`H`). All the projected vertices inside the
+    (and the same along :math:`y` with :math:`H`). All the projected points inside the
     sensor are then in :math:`[x, x + width - 1] \times [y, y + height - 1]`, the domain where
     an :class:`pysdic.Image` with this ROI can be interpolated.
 
@@ -459,8 +465,8 @@ def compute_projected_roi(
     Parameters
     ----------
     mesh : :class:`pysdic.Mesh`
-        The mesh, of dimension :math:`E` equal to the input dimension of the camera (the
-        element type is not used).
+        The mesh (any element type), of dimension :math:`E` equal to the input dimension of
+        the camera.
 
     camera : Union[:class:`pysdic.Camera`, :class:`pysdic.View`]
         The camera (or a view, whose camera is used).
@@ -471,6 +477,9 @@ def compute_projected_roi(
 
     margin : Real, optional (default: ``0.0``)
         The margin in pixels added on each side of the box before rounding (:math:`\geq 0`).
+
+    n_subdivisions : Optional[Integral], optional
+        See :func:`compute_projected_bounding_box`.
 
     Returns
     -------
@@ -499,7 +508,7 @@ def compute_projected_roi(
 
     """
     camera, _ = _as_camera(camera)
-    box = compute_projected_bounding_box(mesh, camera, warp_by=warp_by, margin=margin)
+    box = compute_projected_bounding_box(mesh, camera, warp_by=warp_by, margin=margin, n_subdivisions=n_subdivisions)
     if box is None:
         return None
     x_min = max(int(numpy.floor(box[0])), 0)
@@ -611,12 +620,8 @@ def compute_projected_uvmap(
     camera, _ = _as_camera(camera)
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
-    mesh._check_scope("compute_projected_uvmap", K=(2,))  # A UV map is only defined for a surface mesh
-    if mesh.n_dimensions != camera.input_dim:
-        raise ValueError(
-            f"The mesh must have the input dimension of the camera ({camera.input_dim}). "
-            f"Got E={mesh.n_dimensions}."
-        )
+    mesh._check_scope("pysdic.compute_projected_uvmap", K=(2,))  # A UV map is only defined for a surface mesh
+    _check_camera_dimension(mesh, camera)
     coordinates = _warped_coordinates(mesh.vertices, warp_by, "mesh vertices")  # (N_v, E)
     image_points = camera.project(coordinates).image_points  # (N_v, 2) as (x, y)
     H, W = camera.sensor_height, camera.sensor_width
@@ -639,15 +644,17 @@ def compute_projected_mesh_mask(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     flatten: bool = False,
+    n_subdivisions: Optional[Integral] = None,
 ) -> numpy.ndarray:
     r"""
     Compute the boolean mask of the pixels of a camera covered by the projection of a
     surface mesh.
 
-    The (deformed) mesh is rasterized on the sensor: the vertices are projected (see
-    :meth:`pysdic.Camera.project`), each element is split into the triangles of its projected
-    corner and edge nodes, and a pixel is selected if its center is inside (or on the edge
-    of) at least one of these triangles. The centers of the pixels are at the integer image
+    The (deformed) mesh is rasterized on the sensor: each element is split into the
+    triangles of the regular subdivision of its reference element (``n_subdivisions``
+    segments per edge), whose vertices are projected (see :meth:`pysdic.Camera.project`), and
+    a pixel is selected if its center is inside (or on the edge of) at least one of these
+    triangles. The centers of the pixels are at the integer image
     points: the pixel (row, column) has its center at :math:`x = \text{column}` and
     :math:`y = \text{row}`. This is ``compute_projected_elements_map(mesh, camera,
     occlusions=False) >= 0`` (see :func:`compute_projected_elements_map`).
@@ -655,10 +662,11 @@ def compute_projected_mesh_mask(
     .. note::
 
         **Raster approximation.** The edges of the projected elements are approximated by
-        the segments between their projected nodes: this is exact for straight-edged
-        elements (``"triangle_3"``, ``"quadrangle_4"`` with planar faces) seen by a camera
-        without distortion, approximate otherwise (curved elements, distortion, warped
-        quadrangles). Only the pixels at the boundary of the mesh can be affected.
+        the segments between their projected subdivision points: this is exact for
+        straight-edged elements (``"triangle_3"``, ``"quadrangle_4"`` with planar faces) seen
+        by a camera without distortion, approximate otherwise (curved elements, distortion,
+        warped quadrangles), with an error decreasing as :math:`1 / n^2` with
+        ``n_subdivisions``. Only the pixels at the boundary of the mesh can be affected.
 
     .. note::
 
@@ -684,6 +692,12 @@ def compute_projected_mesh_mask(
         If True, the mask is returned with shape :math:`(H \times W,)` (row-major order of the
         pixels), as expected by :meth:`pysdic.Camera.get_camera_rays`. Otherwise, with shape
         :math:`(H, W)`.
+
+    n_subdivisions : Optional[Integral], optional
+        The number of segments per edge of the regular subdivision of the elements used by the
+        rasterization (:math:`\geq 1`). By default, the order of the element (the triangles of
+        its nodes). Increase it to follow more closely the curved elements, the distortion and
+        the perspective inside the elements.
 
     Returns
     -------
@@ -718,7 +732,8 @@ def compute_projected_mesh_mask(
     flatten = _validate_bool(flatten, "flatten")
     deformed_mesh = _deformed_mesh(mesh, warp_by)
     element_map, _ = _rasterize(
-        deformed_mesh, camera, "compute_projected_mesh_mask", occlusions=False, natural_coordinates=False
+        deformed_mesh, camera, "pysdic.compute_projected_mesh_mask", occlusions=False, natural_coordinates=False,
+        n_subdivisions=n_subdivisions,
     )
     pixel_mask = element_map >= 0
     if flatten:
@@ -735,17 +750,19 @@ def compute_projected_elements_map(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     occlusions: bool = True,
+    n_subdivisions: Optional[Integral] = None,
 ) -> numpy.ndarray:
     r"""
     Compute the index of the element of a surface mesh seen by each pixel of a camera.
 
     The (deformed) mesh is rasterized on the sensor, without ray casting:
 
-    1. the vertices are projected on the sensor (see :meth:`pysdic.Camera.project`);
-    2. each element is split into the triangles of its projected corner and edge nodes;
-    3. a pixel belongs to an element if its center (:math:`x = \text{column}`,
+    1. each element is split into the triangles of the regular subdivision of its reference
+       element (``n_subdivisions`` segments per edge), whose vertices are projected on the
+       sensor (see :meth:`pysdic.Camera.project`);
+    2. a pixel belongs to an element if its center (:math:`x = \text{column}`,
        :math:`y = \text{row}`) is inside (or on the edge of) one of these triangles;
-    4. if several elements cover a pixel, the closest one to the camera is kept
+    3. if several elements cover a pixel, the closest one to the camera is kept
        (``occlusions=True``, with the distance along the rays interpolated linearly in the
        triangles, a z-buffer), or the element of smallest index (``occlusions=False``).
 
@@ -755,9 +772,10 @@ def compute_projected_elements_map(
     .. note::
 
         **Raster approximation.** The edges of the projected elements are approximated by
-        the segments between their projected nodes (exact for straight-edged elements seen
-        by a camera without distortion), and the depth used to resolve the occlusions is
-        interpolated linearly in the image. Only the pixels at the boundary of the mesh or
+        the segments between their projected subdivision points (exact for straight-edged
+        elements seen by a camera without distortion), and the depth used to resolve the
+        occlusions is interpolated linearly in the image. The error decreases as
+        :math:`1 / n^2` with ``n_subdivisions``. Only the pixels at the boundary of the mesh or
         between two overlapping elements can be affected. For the exact material points
         seen by the pixels, see :func:`compute_pixel_integration_points` with
         ``method="raycast"``.
@@ -783,6 +801,12 @@ def compute_projected_elements_map(
         If True, a pixel covered by several elements gets the closest one to the camera.
         Otherwise, the element of smallest index (faster, for a mesh without overlap in
         the image).
+
+    n_subdivisions : Optional[Integral], optional
+        The number of segments per edge of the regular subdivision of the elements used by the
+        rasterization (:math:`\geq 1`). By default, the order of the element (the triangles of
+        its nodes). Increase it to follow more closely the curved elements, the distortion and
+        the perspective inside the elements.
 
     Returns
     -------
@@ -821,7 +845,8 @@ def compute_projected_elements_map(
     occlusions = _validate_bool(occlusions, "occlusions")
     deformed_mesh = _deformed_mesh(mesh, warp_by)
     element_map, _ = _rasterize(
-        deformed_mesh, camera, "compute_projected_elements_map", occlusions=occlusions, natural_coordinates=False
+        deformed_mesh, camera, "pysdic.compute_projected_elements_map", occlusions=occlusions, natural_coordinates=False,
+        n_subdivisions=n_subdivisions,
     )
     return element_map.reshape(camera.sensor_height, camera.sensor_width)
 
@@ -896,12 +921,8 @@ def compute_projected_elements_areas(
     camera, _ = _as_camera(camera)
     if not isinstance(mesh, Mesh):
         raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
-    element_type = mesh._check_scope("compute_projected_elements_areas", K=(2,))
-    if mesh.n_dimensions != camera.input_dim:
-        raise ValueError(
-            f"The mesh must have the input dimension of the camera ({camera.input_dim}). "
-            f"Got E={mesh.n_dimensions}."
-        )
+    element_type = mesh._check_scope("pysdic.compute_projected_elements_areas", K=(2,))
+    _check_camera_dimension(mesh, camera)
     signed = _validate_bool(signed, "signed")
     coordinates = _warped_coordinates(mesh.vertices, warp_by, "mesh vertices")  # (N_v, E)
 
@@ -932,6 +953,7 @@ def compute_visibility(
     warp_by: Optional[Union[str, ArrayLike]] = None,
     tolerance: Optional[Real] = None,
     method: str = "raycast",
+    n_subdivisions: Optional[Integral] = None,
 ) -> numpy.ndarray:
     r"""
     Check which integration points of a 3D surface mesh are visible by a camera.
@@ -998,6 +1020,12 @@ def compute_visibility(
     method : str, optional (default: ``"raycast"``)
         ``"raycast"`` for the exact test, ``"raster"`` for the fast approximation.
 
+    n_subdivisions : Optional[Integral], optional
+        The number of segments per edge of the subdivision of the elements (:math:`\geq 1`),
+        used by the rasterization (``method="raster"``) or by the first approximation of the
+        ray casting (``method="raycast"``, see :func:`pysdic.fem.cast_rays`). By default, the
+        order of the element.
+
     Returns
     -------
     numpy.ndarray
@@ -1014,11 +1042,11 @@ def compute_visibility(
 
     """
     camera, view = _as_camera(camera)
-    method = _validate_method(method)
+    method = _validate_choice(method, "method", _METHODS)
     if camera.input_dim != 3:
         raise ValueError(f"The camera must use 3D world points. Got an input dimension {camera.input_dim}.")
     deformed_mesh = _deformed_mesh(mesh, warp_by)
-    deformed_mesh._check_scope("compute_visibility", K=(2,), E=(3,))
+    deformed_mesh._check_scope("pysdic.compute_visibility", K=(2,), E=(3,))
     deformed_mesh.validate_integration_points(integration_points)
     coordinates = deformed_mesh.coordinates  # (N_v, 3)
     if tolerance is None:
@@ -1051,8 +1079,8 @@ def compute_visibility(
         # No other element closer at the projection of the point (z-buffer)
         own_elements = integration_points.element_indices[indices]
         front_elements, _, front_depths, own_depths = _rasterize_samples(
-            deformed_mesh, camera, "compute_visibility", image_points[indices],
-            occlusions=True, natural_coordinates=False, own_elements=own_elements,
+            deformed_mesh, camera, "pysdic.compute_visibility", image_points[indices],
+            occlusions=True, natural_coordinates=False, own_elements=own_elements, n_subdivisions=n_subdivisions,
         )
         point_depths = numpy.where(numpy.isnan(own_depths), along, own_depths)
         with numpy.errstate(invalid="ignore"):
@@ -1061,7 +1089,7 @@ def compute_visibility(
 
     elif method == "raycast":
         # The first intersection of the ray through the point must not be before it
-        hits = deformed_mesh.cast_rays(rays)
+        hits = deformed_mesh.cast_rays(rays, n_subdivisions=n_subdivisions)
         hit_points = deformed_mesh.compute_property_interpolation(coordinates, hits, allow_unlocated_points=True)
         on_ray = (along > 0) & (numpy.linalg.norm(offsets - along[:, numpy.newaxis] * directions, axis=1) <= tolerance)
         hit_distances = numpy.einsum("ij,ij->i", hit_points - origins, directions)
@@ -1069,6 +1097,8 @@ def compute_visibility(
             hidden = hits.is_located() & (hit_distances < along - tolerance)
         visible[indices] = on_ray & ~hidden
 
+    else:
+        raise RuntimeError(f"[INTERNAL] Unknown method {method!r}.")
     return visible
 
 
@@ -1082,6 +1112,7 @@ def compute_pixel_integration_points(
     warp_by: Optional[Union[str, ArrayLike]] = None,
     mask: Optional[ArrayLike] = None,
     method: str = "raycast",
+    n_subdivisions: Optional[Integral] = None,
 ) -> Tuple[IntegrationPoints, numpy.ndarray]:
     r"""
     Compute the material points of a surface mesh seen by the pixels of a camera, as
@@ -1112,21 +1143,22 @@ def compute_pixel_integration_points(
        The pixels that see no point of the mesh are discarded.
 
     With ``method="raster"`` (**approximate**, fast): the mesh is rasterized as in
-    :func:`compute_projected_elements_map` (with the occlusions), for :math:`E = 2` or
-    :math:`3` alike: each pixel gets the element seen by its center, and its natural
-    coordinates are interpolated linearly, in the projected triangles of the element, from
-    the natural coordinates of the nodes. No ray casting, no inversion of the camera and no
-    Newton iterations.
+    :func:`compute_projected_elements_map` (with the occlusions in 3D), for any dimension
+    :math:`E` of the camera: each pixel gets the element seen by its center, and its natural
+    coordinates are interpolated linearly, in the projected triangles of the subdivision of
+    the element, from the natural coordinates of their vertices. No ray casting, no inversion
+    of the camera and no Newton iterations.
 
     .. important::
 
         ``method="raster"`` replaces the projection of the element by a piecewise-linear
-        map between its projected nodes: it neglects the perspective inside the triangles,
-        the distortion and the curvature of the elements. The error on the position of the
-        material points is about the size of the element in pixels times its relative
-        variation of depth (typically a small fraction of a pixel), and the pixels at the
-        boundary of the mesh or of an occlusion can get a different element than with
-        ``method="raycast"``. It is exact for ``"triangle_3"`` elements of a 2D mesh seen by
+        map between the projected vertices of its subdivision: it neglects the perspective
+        inside the triangles, the distortion and the curvature of the elements, with an error
+        decreasing as :math:`1 / n^2` with ``n_subdivisions``. With the default subdivision
+        (the nodes of the element), the error on the position of the material points is
+        about the size of the element in pixels times its relative variation of depth
+        (typically a small fraction of a pixel), and the pixels at the boundary of the mesh
+        or of an occlusion can get a different element than with ``method="raycast"``. It is exact for ``"triangle_3"`` elements of a 2D mesh seen by
         an affine camera without distortion (e.g. :class:`pysdic.PlanarRigidExtrinsic`).
 
     The natural coordinates of the points are valid for any displacement of the mesh (same
@@ -1140,8 +1172,8 @@ def compute_pixel_integration_points(
     Parameters
     ----------
     mesh : :class:`pysdic.Mesh`
-        The surface mesh (with an element type), of dimension :math:`E = 2` or :math:`3`
-        equal to the input dimension of the camera.
+        The surface mesh, of dimension :math:`E` equal to the input dimension of the camera
+        (:math:`E = 2` or :math:`3` with ``method="raycast"``).
 
     camera : Union[:class:`pysdic.Camera`, :class:`pysdic.View`]
         The camera (or a view, whose camera is used).
@@ -1158,6 +1190,13 @@ def compute_pixel_integration_points(
     method : str, optional (default: ``"raycast"``)
         ``"raycast"`` for the exact material points, ``"raster"`` for the fast approximation.
 
+    n_subdivisions : Optional[Integral], optional
+        The number of segments per edge of the subdivision of the elements (:math:`\geq 1`),
+        used by the rasterization (the material points with ``method="raster"``, the pixels
+        inside the projected mesh with ``method="raycast"``) and by the first approximation
+        of :meth:`pysdic.Mesh.cast_rays` and :meth:`pysdic.Mesh.locate_points`. By default,
+        the order of the element.
+
     Returns
     -------
     integration_points : :class:`pysdic.IntegrationPoints`
@@ -1173,16 +1212,19 @@ def compute_pixel_integration_points(
         If an input has a wrong type.
 
     ValueError
-        If ``method`` is unknown, the mesh is not a surface mesh of dimension 2 or 3, its
-        dimension is not the input dimension of the camera, or the extrinsic of the camera
-        cannot be inverted (``method="raycast"`` with :math:`E = 2`).
+        If ``method`` is unknown, the mesh is not a surface mesh, its dimension is not the
+        input dimension of the camera, or (``method="raycast"``) the dimension is not 2 or 3 or
+        the extrinsic of the camera cannot be inverted (:math:`E = 2`).
 
     """
     camera, _ = _as_camera(camera)
-    method = _validate_method(method)
+    method = _validate_choice(method, "method", _METHODS)
     E = camera.input_dim
-    if E not in (2, 3):
-        raise ValueError(f"The camera must use 2D or 3D world points. Got an input dimension {E}.")
+    if method == "raycast" and E not in (2, 3):
+        raise ValueError(
+            f"'method=\"raycast\"' needs 2D or 3D world points (point location or ray casting). Got an input "
+            f"dimension {E}: use method='raster'."
+        )
     deformed_mesh = _deformed_mesh(mesh, warp_by)
     if method == "raycast" and E == 2 and not camera.extrinsic.has_invert:
         raise ValueError(
@@ -1190,11 +1232,13 @@ def compute_pixel_integration_points(
             f"for a 2D mesh (or use method='raster')."
         )
     H, W = camera.sensor_height, camera.sensor_width
-    feature = "compute_pixel_integration_points"
+    feature = "pysdic.compute_pixel_integration_points"
 
     if method == "raster":
         # Element and natural coordinates of the centers of the pixels by rasterization
-        element_map, xi_map = _rasterize(deformed_mesh, camera, feature, occlusions=True, natural_coordinates=True)
+        element_map, xi_map = _rasterize(
+            deformed_mesh, camera, feature, occlusions=True, natural_coordinates=True, n_subdivisions=n_subdivisions
+        )
         pixel_mask = element_map >= 0
         if mask is not None:
             pixel_mask &= _as_flat_pixel_mask(mask, H, W)
@@ -1205,7 +1249,9 @@ def compute_pixel_integration_points(
 
     elif method == "raycast":
         # 1. Pixels inside the projected elements
-        element_map, _ = _rasterize(deformed_mesh, camera, feature, occlusions=False, natural_coordinates=False)
+        element_map, _ = _rasterize(
+            deformed_mesh, camera, feature, occlusions=False, natural_coordinates=False, n_subdivisions=n_subdivisions
+        )
         pixel_mask = element_map >= 0
         if mask is not None:
             pixel_mask &= _as_flat_pixel_mask(mask, H, W)
@@ -1213,18 +1259,22 @@ def compute_pixel_integration_points(
 
         # 2. Material points seen by the selected pixels
         if E == 3:
-            integration_points = deformed_mesh.cast_rays(camera.get_camera_rays(pixel_mask))
-        else:
+            integration_points = deformed_mesh.cast_rays(camera.get_camera_rays(pixel_mask), n_subdivisions=n_subdivisions)
+        elif E == 2:
             normalized_points = camera.get_camera_normalized_points(pixel_mask)  # (N, 2), NaN if not invertible
             world_points = numpy.full_like(normalized_points, numpy.nan)
             finite = numpy.all(numpy.isfinite(normalized_points), axis=1)
             if numpy.any(finite):
                 world_points[finite] = camera.extrinsic.invert(normalized_points[finite]).x
-            integration_points = deformed_mesh.locate_points(world_points)
+            integration_points = deformed_mesh.locate_points(world_points, n_subdivisions=n_subdivisions)
+        else:
+            raise RuntimeError(f"[INTERNAL] No ray casting method in dimension E={E}.")
         located = integration_points.is_located()
         integration_points = integration_points.remove_unlocated()
         pixel_indices = pixel_indices[located]
 
+    else:
+        raise RuntimeError(f"[INTERNAL] Unknown method {method!r}.")
     rows, columns = numpy.divmod(pixel_indices, W)
     return integration_points, numpy.stack((rows, columns), axis=1)
 
@@ -1238,6 +1288,7 @@ def display_projected_bounding_box(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     margin: Real = 0.0,
+    n_subdivisions: Optional[Integral] = None,
     box_color: str = "red",
     figsize: Optional[Tuple[Real, Real]] = None,
     title: Optional[str] = None,
@@ -1263,6 +1314,9 @@ def display_projected_bounding_box(
     margin : Real, optional (default: ``0.0``)
         The margin in pixels of the box (see :func:`compute_projected_bounding_box`).
 
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements (see :func:`compute_projected_bounding_box`), also used to draw the mesh.
+
     box_color : str, optional (default: ``"red"``)
         The color of the box.
 
@@ -1286,12 +1340,12 @@ def display_projected_bounding_box(
         If no vertex has a finite projection, or see :func:`compute_projected_bounding_box`.
 
     """
-    box = compute_projected_bounding_box(mesh, camera, warp_by=warp_by, margin=margin)
+    box = compute_projected_bounding_box(mesh, camera, warp_by=warp_by, margin=margin, n_subdivisions=n_subdivisions)
     if box is None:
         raise ValueError("No vertex of the mesh has a finite projection: no bounding box to display.")
     x_min, y_min, x_max, y_max = box
     plotter = _image_plotter(camera, figsize)
-    plotter.add_mesh(mesh, warp_by=warp_by, face_opacity=0.3, show_vertices=False)
+    plotter.add_mesh(mesh, warp_by=warp_by, face_opacity=0.3, show_vertices=False, n_subdivisions=n_subdivisions)
     plotter.add_rectangle(
         ((x_min + x_max) / 2, (y_min + y_max) / 2), x_max - x_min, y_max - y_min,
         show_face=False, edge_color=box_color, edge_width=2.0,
@@ -1309,6 +1363,7 @@ def display_projected_roi(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     margin: Real = 0.0,
+    n_subdivisions: Optional[Integral] = None,
     roi_color: str = "orange",
     figsize: Optional[Tuple[Real, Real]] = None,
     title: Optional[str] = None,
@@ -1337,6 +1392,9 @@ def display_projected_roi(
     margin : Real, optional (default: ``0.0``)
         The margin in pixels of the ROI (see :func:`compute_projected_roi`).
 
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements (see :func:`compute_projected_bounding_box`), also used to draw the mesh.
+
     roi_color : str, optional (default: ``"orange"``)
         The color of the ROI.
 
@@ -1361,13 +1419,13 @@ def display_projected_roi(
         :func:`compute_projected_roi`.
 
     """
-    roi = compute_projected_roi(mesh, camera, warp_by=warp_by, margin=margin)
+    roi = compute_projected_roi(mesh, camera, warp_by=warp_by, margin=margin, n_subdivisions=n_subdivisions)
     if roi is None:
         raise ValueError(
             "No vertex of the mesh has a finite projection inside the sensor: no ROI to display."
         )
     plotter = _image_plotter(camera, figsize)
-    plotter.add_mesh(mesh, warp_by=warp_by, face_opacity=0.3, show_vertices=False)
+    plotter.add_mesh(mesh, warp_by=warp_by, face_opacity=0.3, show_vertices=False, n_subdivisions=n_subdivisions)
     plotter.add_roi(roi, edge_color=roi_color)
     if title is None:
         title = f"Projected ROI: (x, y, width, height) = {roi}"
@@ -1382,6 +1440,7 @@ def display_projected_mesh_mask(
     *,
     warp_by: Optional[Union[str, ArrayLike]] = None,
     channel: Integral = 0,
+    n_subdivisions: Optional[Integral] = None,
     show_mesh: bool = True,
     edge_color: str = "cyan",
     figsize: Optional[Tuple[Real, Real]] = None,
@@ -1412,6 +1471,9 @@ def display_projected_mesh_mask(
     channel : Integral, optional (default: ``0``)
         The channel of the image drawn for an image with several channels.
 
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements (see :func:`compute_projected_mesh_mask`), also used to draw the mesh.
+
     show_mesh : bool, optional (default: ``True``)
         Whether to draw the edges of the projected mesh.
 
@@ -1434,7 +1496,7 @@ def display_projected_mesh_mask(
 
     """
     show_mesh = _validate_bool(show_mesh, "show_mesh")
-    mask = compute_projected_mesh_mask(mesh, camera, warp_by=warp_by)  # (H, W)
+    mask = compute_projected_mesh_mask(mesh, camera, warp_by=warp_by, n_subdivisions=n_subdivisions)  # (H, W)
     plotter = _image_plotter(camera, figsize, background=False)
     if isinstance(camera, View):
         data = numpy.asarray(camera.image.image, dtype=numpy.float64)
@@ -1450,7 +1512,10 @@ def display_projected_mesh_mask(
     else:
         plotter.add_image(mask.astype(numpy.float64), cmap="gray", clim=(0.0, 1.0))
     if show_mesh:
-        plotter.add_mesh(mesh, warp_by=warp_by, show_faces=False, show_vertices=False, edge_color=edge_color, edge_opacity=0.6)
+        plotter.add_mesh(
+            mesh, warp_by=warp_by, show_faces=False, show_vertices=False, edge_color=edge_color, edge_opacity=0.6,
+            n_subdivisions=n_subdivisions,
+        )
     if title is None:
         title = f"Projected mesh mask: {int(mask.sum())} pixels ({100.0 * mask.mean():.1f} % of the sensor)"
     return _finish(plotter, title, show)
@@ -1572,6 +1637,7 @@ def display_visibility(
     warp_by: Optional[Union[str, ArrayLike]] = None,
     tolerance: Optional[Real] = None,
     method: str = "raycast",
+    n_subdivisions: Optional[Integral] = None,
     visible_color: str = "blue",
     hidden_color: str = "red",
     point_size: Real = 5.0,
@@ -1610,6 +1676,9 @@ def display_visibility(
     method : str, optional (default: ``"raycast"``)
         ``"raycast"`` (exact) or ``"raster"`` (approximate), see :func:`compute_visibility`.
 
+    n_subdivisions : Optional[Integral], optional
+        See :func:`compute_visibility`.
+
     visible_color, hidden_color : str, optional (default: ``"blue"``, ``"red"``)
         The colors of the visible and of the hidden points.
 
@@ -1636,7 +1705,8 @@ def display_visibility(
     show_camera = _validate_bool(show_camera, "show_camera")
     show = _validate_bool(show, "show")
     visible = compute_visibility(
-        mesh, integration_points, camera, warp_by=warp_by, tolerance=tolerance, method=method
+        mesh, integration_points, camera, warp_by=warp_by, tolerance=tolerance, method=method,
+        n_subdivisions=n_subdivisions,
     )
     camera_, _ = _as_camera(camera)
 
@@ -1671,6 +1741,7 @@ def display_pixel_integration_points(
     warp_by: Optional[Union[str, ArrayLike]] = None,
     mask: Optional[ArrayLike] = None,
     method: str = "raycast",
+    n_subdivisions: Optional[Integral] = None,
     stride: Integral = 1,
     color: str = "blue",
     point_size: Real = 2.0,
@@ -1712,6 +1783,9 @@ def display_pixel_integration_points(
         ``"raycast"`` (exact) or ``"raster"`` (approximate), see
         :func:`compute_pixel_integration_points`.
 
+    n_subdivisions : Optional[Integral], optional
+        See :func:`compute_pixel_integration_points`.
+
     stride : Integral, optional (default: ``1``)
         Only one point out of ``stride`` is displayed (in the order of the pixels), to
         lighten the display of large images.
@@ -1740,7 +1814,7 @@ def display_pixel_integration_points(
     stride = _validate_integer(stride, "stride", min_value=1)
     show = _validate_bool(show, "show")
     integration_points, pixel_points = compute_pixel_integration_points(
-        mesh, camera, warp_by=warp_by, mask=mask, method=method
+        mesh, camera, warp_by=warp_by, mask=mask, method=method, n_subdivisions=n_subdivisions
     )
     display = numpy.zeros(integration_points.n_points, dtype=bool)
     display[::stride] = True

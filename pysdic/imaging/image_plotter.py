@@ -32,7 +32,7 @@ from matplotlib.collections import LineCollection, PolyCollection
 from matplotlib.patches import Rectangle
 
 from .. import fem
-from ..fem._reference_element import _subdivide_reference_element
+from ..fem._reference_element import _map_reference_points, _sample_reference_edges, _subdivide_reference_element
 from ..geometry.mesh import Mesh
 from ..geometry.point_cloud import PointCloud
 from ..geometry.integration_points import IntegrationPoints
@@ -88,23 +88,6 @@ def _validate_clim(clim: Optional[Tuple[Real, Real]], data: numpy.ndarray, name:
     if not vmax > vmin:
         raise ValueError(f"Input '{name}' must satisfy min < max. Got ({vmin}, {vmax}).")
     return float(vmin), float(vmax)
-
-
-def _edge_natural_coordinates(element_type: str, n_subdivisions: int) -> numpy.ndarray:
-    # Natural coordinates (N_edges, n + 1, K) of n + 1 points along each edge of the reference element
-    # (straight from its first node to its last node), see pysdic.fem.get_element_type_properties
-    properties = fem.get_element_type_properties(element_type)
-    nodes = numpy.asarray(properties["nodes_natural_coordinates"], dtype=numpy.float64)  # (N_vpe, K)
-    first = nodes[[edge[0] for edge in properties["edges"]]]  # (N_edges, K)
-    last = nodes[[edge[-1] for edge in properties["edges"]]]
-    t = numpy.linspace(0.0, 1.0, n_subdivisions + 1)[numpy.newaxis, :, numpy.newaxis]
-    return first[:, numpy.newaxis] + t * (last - first)[:, numpy.newaxis]
-
-
-def _map_points(natural_coordinates: numpy.ndarray, element_type: str, element_coordinates: numpy.ndarray) -> numpy.ndarray:
-    # Global coordinates (M, S, E) of the points (S, K) of the reference element in the elements (M, N_vpe, E)
-    shape_functions = fem.compute_shape_functions(natural_coordinates, element_type, default=None)  # (S, N_vpe)
-    return numpy.einsum("sv,mvc->msc", shape_functions, element_coordinates)
 
 
 def _color_kwargs(
@@ -1184,9 +1167,9 @@ class ImagePlotter(object):
         element_coordinates = coordinates[mesh.elements]  # (N_e, N_vpe, E)
 
         # Points along the edges of each element (N_e, N_edges, n + 1, 2)
-        edge_xi = _edge_natural_coordinates(element_type, n_subdivisions)  # (N_edges, n + 1, K)
+        edge_xi = _sample_reference_edges(element_type, n_subdivisions)  # (N_edges, n + 1, K)
         N_edges, n_points = edge_xi.shape[:2]
-        edge_points = _map_points(edge_xi.reshape((-1, edge_xi.shape[2])), element_type, element_coordinates)
+        edge_points = _map_reference_points(edge_xi.reshape((-1, edge_xi.shape[2])), element_type, element_coordinates)
         edge_points = self._to_image_points(
             edge_points.reshape((-1, coordinates.shape[1])), projected, camera
         ).reshape((N_e, N_edges, n_points, 2))
@@ -1214,7 +1197,7 @@ class ImagePlotter(object):
                 sub_xi, sub_triangles = _subdivide_reference_element(element_type, n_subdivisions)
                 faces = numpy.flatnonzero(face_display)
                 sub_points = self._to_image_points(
-                    _map_points(sub_xi, element_type, element_coordinates[faces]).reshape((-1, coordinates.shape[1])),
+                    _map_reference_points(sub_xi, element_type, element_coordinates[faces]).reshape((-1, coordinates.shape[1])),
                     projected, camera,
                 ).reshape((faces.size, sub_xi.shape[0], 2))
                 sub_values = fem.compute_shape_functions(sub_xi, element_type, default=None) @ vertex_values[mesh.elements[faces]].T

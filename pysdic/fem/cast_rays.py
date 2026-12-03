@@ -35,6 +35,13 @@ import numpy
 from .._optionals import import_optional
 from .._validation import _as_array, _validate_bool, _validate_integer, _validate_real
 from .element_types import get_element_type_properties
+from ._reference_element import (
+    _barycentric_to_natural,
+    _clamp_to_reference_element,
+    _inside_reference_element,
+    _map_reference_points,
+    _subdivide_reference_element,
+)
 from ._validation import _check_scope, _validate_connectivity
 from .adjacency import assemble_elements_adjacency_graph
 from .shape_functions import compute_shape_functions
@@ -99,54 +106,6 @@ def _triangle_intersections(
     return numpy.stack((u, v), axis=1), t
 
 
-def _subdivide_reference_element(element_type: str, n_subdivisions: int) -> Tuple[numpy.ndarray, numpy.ndarray]:
-    # Regular subdivision of the reference element into triangles, with n_subdivisions
-    # segments per edge. Returns the natural coordinates of the sub-vertices (S_v, 2) and
-    # the sub-triangles (S_t, 3).
-    n = n_subdivisions
-    reference_domain = get_element_type_properties(element_type)["reference_domain"]
-    if reference_domain == "hypercube":
-        # Reference square [-1, 1]^2: (n + 1)^2 vertices, 2 n^2 triangles
-        coordinates = numpy.linspace(-1.0, 1.0, n + 1)
-        xi, eta = numpy.meshgrid(coordinates, coordinates, indexing="xy")
-        vertices = numpy.stack((xi.ravel(), eta.ravel()), axis=1)  # index = j (n + 1) + i
-        i, j = numpy.meshgrid(numpy.arange(n), numpy.arange(n), indexing="xy")
-        a = (j * (n + 1) + i).ravel()  # (xi_i, eta_j)
-        b, c, d = a + 1, a + n + 2, a + n + 1  # (i+1, j), (i+1, j+1), (i, j+1)
-        triangles = numpy.concatenate((numpy.stack((a, b, c), axis=1), numpy.stack((a, c, d), axis=1)))
-    elif reference_domain == "simplex":
-        # Reference triangle {xi, eta >= 0, xi + eta <= 1}: (n + 1)(n + 2) / 2 vertices, n^2 triangles
-        i, j = numpy.meshgrid(numpy.arange(n + 1), numpy.arange(n + 1), indexing="xy")
-        keep = (i + j) <= n
-        i, j = i[keep], j[keep]
-        vertices = numpy.stack((i / n, j / n), axis=1).astype(numpy.float64)
-        index = -numpy.ones((n + 1, n + 1), dtype=numpy.int64)
-        index[i, j] = numpy.arange(i.size)
-        upward = [(index[a, b], index[a + 1, b], index[a, b + 1]) for a in range(n) for b in range(n - a)]
-        downward = [(index[a + 1, b], index[a + 1, b + 1], index[a, b + 1]) for a in range(n) for b in range(n - a - 1)]
-        triangles = numpy.array(upward + downward, dtype=numpy.int64).reshape((-1, 3))
-    else:
-        raise RuntimeError(f"[INTERNAL] Unknown reference domain '{reference_domain}' of '{element_type}'.")
-    return vertices, triangles
-
-
-def _clamp_to_reference_element(xi: numpy.ndarray, element_type: str) -> numpy.ndarray:
-    # Move natural coordinates (N, K) just outside the reference element (rounding errors)
-    # onto its boundary: [-1, 1]^K for a hypercube, the unit simplex for a simplex
-    reference_domain = get_element_type_properties(element_type)["reference_domain"]
-    if reference_domain == "hypercube":
-        xi = numpy.clip(xi, -1.0, 1.0)
-    elif reference_domain == "simplex":
-        xi = numpy.clip(xi, 0.0, None)
-        excess = xi.sum(axis=1) - 1.0
-        outside = excess > 0
-        xi[outside] -= excess[outside, numpy.newaxis] / xi.shape[1]
-        xi = numpy.clip(xi, 0.0, 1.0)
-    else:
-        raise RuntimeError(f"[INTERNAL] Unknown reference domain '{reference_domain}' of '{element_type}'.")
-    return xi
-
-
 def _newton_intersections(
     X_e: numpy.ndarray,
     O: numpy.ndarray,
@@ -183,10 +142,7 @@ def _newton_intersections(
         converged[regular[done]] = True
         active[regular[done]] = False
 
-    inside = numpy.all(
-        numpy.isfinite(compute_shape_functions(xi, element_type, default=numpy.nan, tolerance=tolerance)),
-        axis=1,
-    )
+    inside = _inside_reference_element(xi, element_type, tolerance)
     return converged & inside & (t >= 0)
 
 def _open3d_first_hits(
@@ -227,8 +183,7 @@ def _first_approximation(
     sub_natural, sub_triangles = _subdivide_reference_element(element_type, n_subdivisions)
     S_v, S_t = sub_natural.shape[0], sub_triangles.shape[0]
     N_e = element_vertices.shape[0]
-    sub_shape_functions = compute_shape_functions(sub_natural, element_type)  # (S_v, N_vpe)
-    sub_vertices = numpy.einsum("sv,evc->esc", sub_shape_functions, element_vertices)  # (N_e, S_v, 3)
+    sub_vertices = _map_reference_points(sub_natural, element_type, element_vertices)  # (N_e, S_v, 3)
     sub_connectivity = sub_triangles[numpy.newaxis] + (S_v * numpy.arange(N_e))[:, numpy.newaxis, numpy.newaxis]
     sub_uv, sub_indices = triangle_3_cast_rays(
         sub_vertices.reshape((-1, 3)), sub_connectivity.reshape((-1, 3)), ray_origins, ray_directions
@@ -239,9 +194,8 @@ def _first_approximation(
     elements = numpy.full(ray_origins.shape[0], -1, dtype=numpy.int64)
     elements[hit] = sub_indices[hit] // S_t
     corners = sub_natural[sub_triangles[sub_indices[hit] % S_t]]  # (M, 3, 2)
-    u, v = sub_uv[hit, 0:1], sub_uv[hit, 1:2]
     xi = numpy.full((ray_origins.shape[0], 2), numpy.nan, dtype=numpy.float64)
-    xi[hit] = (1.0 - u - v) * corners[:, 0] + u * corners[:, 1] + v * corners[:, 2]
+    xi[hit] = _barycentric_to_natural(corners, sub_uv[hit])
     return elements, xi
 
 
@@ -450,7 +404,6 @@ def triangle_3_cast_rays(
     natural_coordinates = numpy.full((N_r, 2), numpy.nan, dtype=numpy.float64)
     natural_coordinates[hit] = _clamp_to_reference_element(uv, "triangle_3")
     return natural_coordinates, hit_triangles
-
 
 
 # =============================================================================
