@@ -51,7 +51,7 @@ from .integration_points import (
     create_grid_integration_points,
     select_visible_integration_points,
 )
-from .initialisation import (
+from .initialization import (
     OpticalFlowDisplacementResult,
     compute_optical_flow_displacement,
 )
@@ -62,6 +62,12 @@ from .reference_shape import (
 from .displacement_tools import (
     compute_interpolated_displacements,
     compute_median_filtered_displacements,
+)
+from .image_quality import (
+    ImageQualityMetrics,
+    ImageQualityResult,
+    compute_analysis_image_quality,
+    compute_image_quality,
 )
 from .quality import (
     ElementsResidualRMSResult,
@@ -85,6 +91,11 @@ __all__ = [
     # Tools on the displacements
     "compute_interpolated_displacements",
     "compute_median_filtered_displacements",
+    # Quality of the images
+    "ImageQualityMetrics",
+    "ImageQualityResult",
+    "compute_analysis_image_quality",
+    "compute_image_quality",
     # Quality control
     "ElementsResidualRMSResult",
     "UncertaintyResult",

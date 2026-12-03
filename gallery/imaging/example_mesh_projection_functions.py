@@ -233,15 +233,19 @@ display_pixel_integration_points(mesh, view, stride=4)
 # Visibility of integration points
 # --------------------------------
 #
-# :func:`pysdic.compute_visibility` checks exactly (ray casting) whether given integration points
-# are seen by the camera: here, the Gauss points of the elements. The points of the cylinder behind
-# the plate and near its silhouette are hidden.
+# :func:`pysdic.compute_visibility` checks whether given integration points are seen by the
+# camera: here, the Gauss points of the elements. The points of the cylinder behind the plate and
+# near its silhouette are hidden. The test is exact with ``method="raycast"`` (default), and fast
+# with ``method="raster"`` (z-buffer of the rasterized mesh, without ``open3d``).
 
 from pysdic import IntegrationPoints, compute_visibility, display_visibility
 
 gauss_points = IntegrationPoints.from_gauss_points(mesh.element_type, mesh.n_elements)
 visible = compute_visibility(mesh, gauss_points, view)
 print(f"{int(visible.sum())} / {gauss_points.n_points} Gauss points visible")
+
+visible_raster = compute_visibility(mesh, gauss_points, view, method="raster")
+print(f"raster: {int(visible_raster.sum())} visible, {int((visible_raster != visible).sum())} differences")
 
 display_visibility(mesh, gauss_points, view)
 
@@ -255,7 +259,7 @@ display_visibility(mesh, gauss_points, view)
 # ``compute_projected_bounding_box``, ``_roi``          Exact for the projected vertices
 # ``compute_projected_uvmap``                           Exact at the vertices, linear inside the elements
 # ``compute_projected_elements_areas``                  Exact projection, Gauss quadrature
-# ``compute_visibility``                                Exact (ray casting)
+# ``compute_visibility``                                Exact (``"raycast"``) or raster (``"raster"``)
 # ``compute_pixel_integration_points``                  Exact (``"raycast"``) or raster (``"raster"``)
 # ``compute_projected_mesh_mask``, ``_elements_map``    Raster
 # ===================================================== =================================================

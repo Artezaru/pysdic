@@ -33,12 +33,13 @@ Conventions of a workflow:
 Integration points
 ------------------
 
-Prepare the material points of a correlation: a regular grid of points in each element, sized from the number of
-pixels per element, and the selection of the points visible in all the views.
+Prepare the material points of a correlation: a regular grid of points in each element (weighted by the area of
+their cell or by 1), sized from the number of pixels per element, and the selection of the points visible in all the
+views.
 
 - :doc:`create_grid_integration_points <workflows/create_grid_integration_points>`: Regular grid of :math:`n \times n` integration points (midpoints of the cells) in each element (or in some elements), with the weights of the cells.
-- :doc:`compute_grid_size <workflows/compute_grid_size>`: The size :math:`n` of the grid giving a target density of points per pixel, from the projected areas of the elements.
-- :doc:`select_visible_integration_points <workflows/select_visible_integration_points>`: Keep the points visible in all the views of some frames (projection in the image, not hidden by the mesh).
+- :doc:`compute_grid_size <workflows/compute_grid_size>`: The size :math:`n` of the grid giving a target density of points per pixel, from the projected areas of the elements (or the area of their visible part).
+- :doc:`select_visible_integration_points <workflows/select_visible_integration_points>`: Keep the points visible in all the views of some frames (projection in the image, not hidden by the mesh, by ray casting or rasterization).
 - :doc:`VisibleIntegrationPointsResult <workflows/VisibleIntegrationPointsResult>`: Result of :func:`select_visible_integration_points` (selected points, mask and visibility per view).
 
 .. toctree::
@@ -107,6 +108,34 @@ the analysis is not modified.
 
    ./workflows/compute_interpolated_displacements.rst
    ./workflows/compute_median_filtered_displacements.rst
+
+
+Quality of the images
+---------------------
+
+Check the images seen through the mesh, before a measure (speckle, lighting, focus) or along a test (saturation,
+loss of sharpness): the same metrics on the whole projected mesh and per element, to filter the elements.
+
+- :doc:`compute_image_quality <workflows/compute_image_quality>`: Metrics of the image of a view seen through a mesh (gray levels, contrast, saturation, quantization, entropy, MIG, sharpness, size of the speckle), on the whole mesh and per element, from the map of the projected elements.
+- :doc:`compute_analysis_image_quality <workflows/compute_analysis_image_quality>`: The same for a view of a frame of an analysis, with the mesh deformed by the displacement of the frame.
+- :doc:`ImageQualityResult <workflows/ImageQualityResult>`: Result of :func:`compute_image_quality` (metrics of the mesh and of the elements, map of the elements).
+- :doc:`ImageQualityMetrics <workflows/ImageQualityMetrics>`: The metrics, as floats (whole mesh) or arrays :math:`(N_e,)` (per element).
+
+.. code-block:: python
+
+   from pysdic.workflows import compute_analysis_image_quality
+
+   quality = compute_analysis_image_quality(analysis, frame, 0)
+   keep = (quality.elements.coverage > 0.9) & (quality.elements.saturation_high < 0.01)
+
+.. toctree::
+   :maxdepth: 1
+   :hidden:
+
+   ./workflows/compute_image_quality.rst
+   ./workflows/compute_analysis_image_quality.rst
+   ./workflows/ImageQualityResult.rst
+   ./workflows/ImageQualityMetrics.rst
 
 
 Quality control

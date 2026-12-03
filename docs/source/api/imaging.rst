@@ -62,7 +62,7 @@ Compute quantities of a surface mesh (see :class:`pysdic.Mesh`) seen by a camera
 - :doc:`compute_projected_mesh_mask <imaging/compute_projected_mesh_mask>`: Boolean mask of the pixels whose center is inside the projection of the mesh (without the occlusions).
 - :doc:`compute_projected_elements_map <imaging/compute_projected_elements_map>`: Index of the element seen by each pixel (``-1`` outside the mesh), with or without the occlusions.
 - :doc:`compute_projected_elements_areas <imaging/compute_projected_elements_areas>`: Area in pixels² of the projection of each element on the sensor (optionally signed, to detect the elements seen from the back).
-- :doc:`compute_visibility <imaging/compute_visibility>`: Visibility of integration points: projected on the sensor (and in the ROI of the image for a view) and not hidden by the mesh.
+- :doc:`compute_visibility <imaging/compute_visibility>`: Visibility of integration points: projected on the sensor (and in the ROI of the image for a view) and not hidden by the mesh, exact (ray casting) or approximate (rasterization).
 - :doc:`compute_pixel_integration_points <imaging/compute_pixel_integration_points>`: Material points of the mesh seen by the pixels of the camera, as integration points (with the occlusions), exact (ray casting) or approximate (rasterization).
 
 Accuracy of the functions: **exact** or **raster** (the elements are split into the triangles of their projected
@@ -80,9 +80,7 @@ nodes, tested at the centers of the pixels, with a z-buffer for the occlusions: 
      - Exact at the vertices, linear inside the elements.
    * - ``compute_projected_elements_areas``
      - Exact projection, Gauss quadrature.
-   * - ``compute_visibility``
-     - Exact (ray casting).
-   * - ``compute_pixel_integration_points``
+   * - ``compute_visibility``, ``compute_pixel_integration_points``
      - Exact with ``method="raycast"`` (default), raster with ``method="raster"``.
    * - ``compute_projected_mesh_mask``, ``compute_projected_elements_map``
      - Raster.
@@ -95,8 +93,8 @@ nodes, tested at the centers of the pixels, with a z-buffer for the occlusions: 
 
 .. important::
 
-   :func:`pysdic.compute_visibility` and :func:`pysdic.compute_pixel_integration_points` (3D case, ``method="raycast"``)
-   use the ray casting of :meth:`pysdic.Mesh.cast_rays`, which requires the optional package ``open3d``
+   :func:`pysdic.compute_visibility` and :func:`pysdic.compute_pixel_integration_points` (3D case) with
+   ``method="raycast"`` use the ray casting of :meth:`pysdic.Mesh.cast_rays`, which requires the optional package ``open3d``
    (``pip install open3d``), a 3D surface mesh and a camera with 3D world points. The other functions have no optional
    dependency.
 

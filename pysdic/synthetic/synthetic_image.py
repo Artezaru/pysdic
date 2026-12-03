@@ -32,7 +32,12 @@ from ..geometry.integration_points import IntegrationPoints
 from ..geometry.mesh import Mesh
 from ..imaging.camera import Camera
 from ..imaging.image import Image, _as_flat_pixel_mask
-from ..imaging.mesh_projection import _deformed_mesh, compute_projected_bounding_box
+from ..imaging.mesh_projection import (
+    _deformed_mesh,
+    _rasterize_samples,
+    _validate_method,
+    compute_projected_bounding_box,
+)
 from .._validation import _validate_integer, _validate_real
 
 
@@ -209,6 +214,7 @@ def generate_synthetic_image(
     background: Real = 0.0,
     mask: Optional[ArrayLike] = None,
     margin: Optional[Real] = _DEFAULT_MARGIN,
+    method: str = "raycast",
 ) -> numpy.ndarray:
     r"""
     Generate the synthetic image of a textured surface mesh seen by a camera.
@@ -219,8 +225,8 @@ def generate_synthetic_image(
     samples that see no point of the mesh get the ``background`` value. The value of a
     pixel is the mean of its samples, which smooths the edges of the mesh (anti-aliasing).
 
-    The case is chosen from the dimension :math:`E` of the world points of the camera,
-    which must be the dimension of the mesh:
+    With ``method="raycast"`` (default, **exact**), the case is chosen from the dimension
+    :math:`E` of the world points of the camera, which must be the dimension of the mesh:
 
     - :math:`E = 2` (**2D surface mesh**): the camera is inverted to get the world point of
       each sample, :math:`\vec{x}_w = \text{Extrinsic}^{-1}(\text{Distortion}^{-1}(\text{Intrinsic}^{-1}(\vec{x}_i)))`
@@ -237,6 +243,16 @@ def generate_synthetic_image(
       so the occlusions are taken into account. The surfaces seen from the back are rendered
       as the others (the orientation of the surfaces is a convention of the user). Requires
       the optional package ``open3d``.
+
+    With ``method="raster"`` (**approximate**, fast, for :math:`E = 2` or :math:`3` alike,
+    without ``open3d``), the mesh is rasterized at the samples as in
+    :func:`pysdic.compute_projected_elements_map` (with the occlusions): each sample gets the
+    element covering it and its natural coordinates, interpolated linearly in the projected
+    triangles of the element from those of the nodes. No ray casting, no inversion of the camera
+    and no Newton iterations. The error on the material points is the one of
+    :func:`pysdic.compute_pixel_integration_points` with ``method="raster"`` (a fraction of a
+    pixel, from the perspective inside the triangles, the distortion and the curvature of the
+    elements).
 
     The sample :math:`(i, j)` of the pixel :math:`(u, v)` (row, column) is the image point:
 
@@ -300,6 +316,9 @@ def generate_synthetic_image(
         behavior without restriction, e.g. if a part of the surface is projected far from
         its vertices). If no vertex has a finite projection, all the pixels are computed.
 
+    method : str, optional (default: ``"raycast"``)
+        ``"raycast"`` for the exact material points, ``"raster"`` for the fast approximation.
+
     Returns
     -------
     numpy.ndarray
@@ -313,8 +332,8 @@ def generate_synthetic_image(
 
     ValueError
         If the mesh is not a surface mesh with a UV map, the dimension of the camera is not
-        the dimension of the mesh, the extrinsic cannot be inverted (:math:`E = 2`), or an
-        input has a wrong shape or value.
+        the dimension of the mesh, the extrinsic cannot be inverted (:math:`E = 2` with
+        ``method="raycast"``), or an input has a wrong shape or value.
 
     Examples
     --------
@@ -352,7 +371,8 @@ def generate_synthetic_image(
             f"The dimension of the world points of the camera must be the dimension of the mesh. "
             f"Got {camera.input_dim} for the camera and {E} for the mesh."
         )
-    if E == 2 and not camera.extrinsic.has_invert:
+    method = _validate_method(method)
+    if method == "raycast" and E == 2 and not camera.extrinsic.has_invert:
         raise ValueError(
             f"The extrinsic of the camera ({type(camera.extrinsic).__name__}) must implement 'invert' "
             f"to generate the image of a 2D mesh."
@@ -388,25 +408,35 @@ def generate_synthetic_image(
         centers = numpy.stack((columns, rows), axis=1).astype(numpy.float64)  # (P, 2) as (x, y)
         image_points = (centers[:, numpy.newaxis, :] + offsets[numpy.newaxis]).reshape((-1, 2))  # (P S, 2)
 
-        # Normalized points of the samples (NaN if the inversion fails)
-        normalized_points = undistort_points(image_points, camera.intrinsic, camera.distortion).x
-        finite = numpy.flatnonzero(numpy.all(numpy.isfinite(normalized_points), axis=1))
-
-        if finite.size == 0:
-            continue  # All the pixels of the chunk see the background
-
-        # Material points seen by the samples
-        if E == 2:
-            world_points = camera.extrinsic.invert(normalized_points[finite]).x
-            integration_points = deformed_mesh.locate_points(world_points)
-        else:
-            rays = compute_rays(normalized_points[finite], None, None, camera.extrinsic)
-            integration_points = deformed_mesh.cast_rays(rays)
-
         values = numpy.full((image_points.shape[0], C), background, dtype=numpy.float64)
-        seen = integration_points.is_located()
-        texture_values = _texture_values(mesh, element_type, integration_points, texture)
-        values[finite[seen]] = texture_values[seen]
+
+        if method == "raster":
+            # Element and natural coordinates of each sample by rasterization
+            sample_elements, sample_xi, _, _ = _rasterize_samples(
+                deformed_mesh, camera, "generate_synthetic_image", image_points,
+                occlusions=True, natural_coordinates=True,
+            )
+            seen = sample_elements >= 0
+            if numpy.any(seen):
+                integration_points = IntegrationPoints(sample_xi[seen], sample_elements[seen], n_topological_dimensions=2)
+                values[seen] = _texture_values(mesh, element_type, integration_points, texture)
+
+        elif method == "raycast":
+            # Normalized points of the samples (NaN if the inversion fails)
+            normalized_points = undistort_points(image_points, camera.intrinsic, camera.distortion).x
+            finite = numpy.flatnonzero(numpy.all(numpy.isfinite(normalized_points), axis=1))
+            if finite.size > 0:
+                # Material points seen by the samples
+                if E == 2:
+                    world_points = camera.extrinsic.invert(normalized_points[finite]).x
+                    integration_points = deformed_mesh.locate_points(world_points)
+                else:
+                    rays = compute_rays(normalized_points[finite], None, None, camera.extrinsic)
+                    integration_points = deformed_mesh.cast_rays(rays)
+                seen = integration_points.is_located()
+                texture_values = _texture_values(mesh, element_type, integration_points, texture)
+                values[finite[seen]] = texture_values[seen]
+
         image[chunk] = values.reshape((chunk.size, S, C)).mean(axis=1)
 
     return image.reshape((H, W, C))

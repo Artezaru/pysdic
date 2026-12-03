@@ -32,8 +32,12 @@ from numpy.typing import ArrayLike
 
 from ..geometry.integration_points import IntegrationPoints
 from ..geometry.mesh import Mesh
-from ..imaging.mesh_projection import compute_projected_elements_areas, compute_visibility
-from .._validation import _as_array, _validate_choice, _validate_integer, _validate_real
+from ..imaging.mesh_projection import (
+    compute_projected_elements_areas,
+    compute_projected_elements_map,
+    compute_visibility,
+)
+from .._validation import _as_array, _validate_bool, _validate_choice, _validate_integer, _validate_real
 from ..sdic.sdic_analysis import SDICAnalysis
 
 
@@ -108,13 +112,18 @@ def create_grid_integration_points(
     n: Integral,
     *,
     elements: Optional[ArrayLike] = None,
+    weights: str = "area",
 ) -> IntegrationPoints:
     r"""
     Create a regular grid of :math:`n^2` integration points in each element of a surface mesh.
 
     The reference element is divided into :math:`n^2` cells of the same area and a point is
-    placed at the center of each cell, with the area of the cell as weight (midpoint rule): the
-    weights of an element sum to the area of the reference element, as the Gauss points.
+    placed at the center of each cell. The weight of each point is:
+
+    - ``weights="area"`` (default): the area of its cell (midpoint rule), so that the weights of
+      an element sum to the area of the reference element, as the Gauss points;
+    - ``weights="unit"``: :math:`1.0`, each point counts the same in the sums over the points
+      (e.g. a correlation over the pixels).
 
     - **quadrangles** (``quadrangle_4``, ``quadrangle_8``): :math:`n \times n` squares;
     - **triangles** (``triangle_3``, ``triangle_6``): the :math:`n^2` sub-triangles of the
@@ -133,6 +142,9 @@ def create_grid_integration_points(
 
     elements : Optional[ArrayLike], optional
         The indices of the elements receiving points. By default, all the elements.
+
+    weights : str, optional (default: ``"area"``)
+        ``"area"`` for the area of the cell of each point, ``"unit"`` for :math:`1.0`.
 
     Returns
     -------
@@ -163,6 +175,7 @@ def create_grid_integration_points(
             f"The element type must be one of {_QUADRANGLES + _TRIANGLES}. Got {mesh.element_type!r}."
         )
     n = _validate_integer(n, "n", min_value=1)
+    weights = _validate_choice(weights, "weights", ("area", "unit"))
     if elements is None:
         elements = numpy.arange(mesh.n_elements)
     else:
@@ -171,6 +184,8 @@ def create_grid_integration_points(
             raise ValueError(f"Input 'elements' must be in [0, {mesh.n_elements - 1}].")
 
     points, weight = _reference_grid(mesh.element_type, n)
+    if weights == "unit":
+        weight = 1.0
     return IntegrationPoints(
         numpy.tile(points, (elements.size, 1)),
         numpy.repeat(elements, points.shape[0]),
@@ -184,14 +199,22 @@ def compute_grid_size(
     *,
     frame: Integral = 0,
     statistic: str = "max",
+    occlusions: bool = False,
 ) -> int:
     r"""
     Compute the grid size :math:`n` of :func:`create_grid_integration_points` giving a target
     density of points per pixel in the views of a frame.
 
-    The projected area :math:`A_e` (pixels²) of each element is computed in each view of the
-    frame (see :func:`pysdic.compute_projected_elements_areas`, with the displacement of the
-    frame), and the largest one over the views is kept. The grid size is
+    The area :math:`A_e` (pixels²) of each element is computed in each view of the frame, with
+    the displacement of the frame, and the largest one over the views is kept:
+
+    - ``occlusions=False`` (default): the projected area of the element (see
+      :func:`pysdic.compute_projected_elements_areas`, exact), visible or not;
+    - ``occlusions=True``: the number of pixels seeing the element (see
+      :func:`pysdic.compute_projected_elements_map`, raster with the occlusions), i.e. the
+      area of its visible part. The elements seen by no pixel in any view are ignored.
+
+    The grid size is
 
     .. math::
 
@@ -202,8 +225,10 @@ def compute_grid_size(
 
     .. note::
 
-        The occlusions are not taken into account: hidden elements also have an area (see
-        :func:`select_visible_integration_points`).
+        With ``occlusions=False``, a hidden element also has an area: a large hidden element
+        can increase :math:`n` for nothing with ``"max"``. Use ``occlusions=True`` for a scene
+        with occlusions (and :func:`select_visible_integration_points` to remove the hidden
+        points).
 
     Parameters
     ----------
@@ -219,6 +244,9 @@ def compute_grid_size(
 
     statistic : str, optional (default: ``"max"``)
         ``"max"``, ``"median"`` or ``"mean"`` of the areas over the elements.
+
+    occlusions : bool, optional (default: ``False``)
+        If True, the area of an element is the number of pixels seeing it (its visible part).
 
     Returns
     -------
@@ -236,16 +264,22 @@ def compute_grid_size(
     density = _validate_real(density, "density", positive=True, finite=True)
     frame = _validate_integer(frame, "frame", min_value=0)
     statistic = _validate_choice(statistic, "statistic", ("max", "median", "mean"))
+    occlusions = _validate_bool(occlusions, "occlusions")
     if analysis.n_views(frame) == 0:
         raise ValueError(f"The frame {frame} has no view.")
     displacement = _frame_displacement(analysis, frame)
 
-    areas = numpy.stack(
-        [
-            compute_projected_elements_areas(analysis.mesh, view, warp_by=displacement)
-            for view in analysis.get_views(frame)
-        ]
-    )  # (n_views, N_e)
+    mesh = analysis.mesh
+
+    def element_areas(view) -> numpy.ndarray:
+        # Projected areas, or number of pixels seeing each element (NaN if none)
+        if not occlusions:
+            return compute_projected_elements_areas(mesh, view, warp_by=displacement)
+        element_map = compute_projected_elements_map(mesh, view, warp_by=displacement)
+        n_pixels = numpy.bincount(element_map[element_map >= 0], minlength=mesh.n_elements).astype(numpy.float64)
+        return numpy.where(n_pixels > 0, n_pixels, numpy.nan)
+
+    areas = numpy.stack([element_areas(view) for view in analysis.get_views(frame)])  # (n_views, N_e)
     with numpy.errstate(invalid="ignore"):
         areas = numpy.nanmax(numpy.where(numpy.isfinite(areas), areas, numpy.nan), axis=0)  # (N_e,)
     areas = areas[numpy.isfinite(areas)]
@@ -294,6 +328,7 @@ def select_visible_integration_points(
     *,
     frames: Optional[Sequence[Integral]] = None,
     tolerance: Optional[Real] = None,
+    method: str = "raycast",
 ) -> VisibleIntegrationPointsResult:
     r"""
     Select the integration points visible in all the views of some frames of an analysis.
@@ -302,7 +337,9 @@ def select_visible_integration_points(
     with the mesh deformed by the displacement of the frame :math:`f`:
 
     - **3D mesh**: it is visible (see :func:`pysdic.compute_visibility`): projected in the
-      domain of the pixel centers and in the ROI of the image, and not hidden by the mesh;
+      domain of the pixel centers and in the ROI of the image, and not hidden by the mesh,
+      exactly (``method="raycast"``) or with the rasterization of the mesh
+      (``method="raster"``, fast, approximate close to the silhouettes of the occlusions);
     - **2D mesh**: its gray level is finite (projected in the ROI of the image), the plane
       cannot hide itself.
 
@@ -311,7 +348,8 @@ def select_visible_integration_points(
 
     .. important::
 
-        A 3D mesh requires the optional package ``open3d`` (``pip install open3d``).
+        A 3D mesh with ``method="raycast"`` requires the optional package ``open3d``
+        (``pip install open3d``).
 
     Parameters
     ----------
@@ -327,6 +365,10 @@ def select_visible_integration_points(
     tolerance : Optional[Real], optional
         The tolerance of the occlusions (3D mesh), see :func:`pysdic.compute_visibility`.
 
+    method : str, optional (default: ``"raycast"``)
+        ``"raycast"`` (exact) or ``"raster"`` (approximate) test of the occlusions (3D mesh),
+        see :func:`pysdic.compute_visibility`.
+
     Returns
     -------
     :class:`VisibleIntegrationPointsResult`
@@ -335,8 +377,8 @@ def select_visible_integration_points(
     Raises
     ------
     ValueError
-        If a frame has no view or no displacement set, or the integration points are not
-        consistent with the mesh.
+        If a frame has no view or no displacement set, ``method`` is unknown, or the
+        integration points are not consistent with the mesh.
 
     Examples
     --------
@@ -354,6 +396,7 @@ def select_visible_integration_points(
         raise TypeError(f"Input 'analysis' must be a SDICAnalysis. Got type {type(analysis)}.")
     mesh = analysis.mesh
     mesh.validate_integration_points(integration_points)
+    method = _validate_choice(method, "method", ("raycast", "raster"))
     if frames is None:
         frames = [frame for frame in range(analysis.n_frames) if analysis.n_views(frame) > 0]
     else:
@@ -369,7 +412,7 @@ def select_visible_integration_points(
         if mesh.n_dimensions == 3:
             for index, view in enumerate(analysis.get_views(frame)):
                 visibility[(frame, index)] = compute_visibility(
-                    mesh, integration_points, view, warp_by=displacement, tolerance=tolerance
+                    mesh, integration_points, view, warp_by=displacement, tolerance=tolerance, method=method
                 )
         else:
             points = mesh.compute_property_interpolation(

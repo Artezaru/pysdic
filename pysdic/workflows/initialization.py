@@ -64,7 +64,7 @@ def _project_in_front(camera: Camera, points: numpy.ndarray) -> numpy.ndarray:
     projected = camera.project(points[indices]).image_points
     # A point behind a perspective camera projects as a mirrored point: compare its position
     # along the ray of the extrinsic through its own normalized point
-    rays = camera.extrinsic.compute_rays(camera.extrinsic.apply(points[indices]).x)
+    rays = compute_rays(camera.extrinsic.apply(points[indices]).x, None, None, camera.extrinsic)
     along = numpy.einsum("ij,ij->i", points[indices] - rays.origins.reshape(-1, 3), rays.directions.reshape(-1, 3))
     x, y = projected[:, 0], projected[:, 1]
     with numpy.errstate(invalid="ignore"):
