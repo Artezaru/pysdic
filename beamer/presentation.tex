@@ -389,9 +389,11 @@ new_mesh = mesh.copy()  # déverrouillé
         \toprule
         \code{element\_type} & $N_{vpe}$ & $K$ \\
         \midrule
-        \code{segment\_2/3}    & 2 / 3 & 1 \\
-        \code{triangle\_3/6}   & 3 / 6 & 2 \\
-        \code{quadrangle\_4/8} & 4 / 8 & 2 \\
+        \code{segment\_2/3}      & 2 / 3     & 1 \\
+        \code{triangle\_3/6}     & 3 / 6     & 2 \\
+        \code{quadrangle\_4/8/9} & 4 / 8 / 9 & 2 \\
+        \code{tetrahedron\_4/10} & 4 / 10    & 3 \\
+        \code{hexahedron\_8/20}  & 8 / 20    & 3 \\
         \bottomrule
       \end{tabular}
     \end{column}
@@ -423,7 +425,7 @@ mesh.vertices.coordinates   # (N_v, 3)
 mesh.connectivity.elements  # (N_e, 4)
  
 # Des propriétés sur les sommets et les éléments
-mesh.vertices["temperature"] = T   # (N_v,)
+mesh.vertices["temperature"] = T   # (N_v,) -> (N_v, 1)
 mesh.connectivity["material"] = [0, 1]
 \end{lstlisting}
     \end{column}
@@ -952,8 +954,8 @@ ip_px, pixels = compute_pixel_integration_points(mesh, view)
     \begin{column}{0.42\textwidth}
       Basé sur \texttt{matplotlib}, dans le \alert{repère image} :
       \begin{itemize}\small
-        \item source : une \cls{Camera}, une \cls{View} (avec son image) ou
-              une taille $(H, W)$ ;
+        \item source : une \cls{Camera}, une \cls{View} (avec son image), une
+              \cls{Image} ou une taille $(H, W)$ ;
         \item \code{add\_image}, \code{add\_sensor} ;
         \item \code{add\_mesh}, \code{add\_point\_cloud},
               \code{add\_integration\_points} : objets 3D \alert{projetés} par
@@ -1605,7 +1607,7 @@ correlation = SDICCorrelationTerm(
     use_cache=True)
  
 result = pysolvegn.solve(terms=[correlation.term],
-                         p0=correlation.pack())
+                         p0=analysis.pack_unknowns(unknowns))
 analysis.apply_unknowns(unknowns, result.parameters)
  
 # Frame suivante : nouvelles inconnues -> nouveau terme
@@ -1619,9 +1621,8 @@ heavier = correlation.with_options(weight=10.0)
       \begin{itemize}\setlength{\itemsep}{1pt}
         \item \texttt{.term} : le \texttt{pysolvegn.Term} ($\vec{r}, \mathbf{J}$ ou
               $\vec{g}, \mathbf{H}, c$) ;
-        \item construit sur \alert{une analyse et des inconnues données} ;
-              \texttt{pack}, \texttt{unpack}, \texttt{apply} $\to$
-              \texttt{analysis.*\_unknowns(unknowns, ...)} ;
+        \item construit sur \alert{une analyse et des inconnues données} ; le
+              vecteur : \texttt{analysis.pack/unpack/apply\_unknowns(unknowns, ...)} ;
         \item + points d'intégration + appariements (\cls{Pairing}) ;
         \item lit l'analyse \alert{à chaque évaluation} : déplacements des frames de
               référence, paramètres des transformations ;
@@ -1999,7 +2000,8 @@ residuals = correlation.compute_residuals(p)  # un par appariement
 # Contrôle qualité : RMS par élément, éléments suspects
 from pysdic.workflows import compute_elements_residual_rms
 quality = compute_elements_residual_rms(analysis, ip, residuals)
-quality.bad_elements
+quality.outliers       # (n_pairings, N_e) booléens
+quality.bad_elements   # indices des éléments suspects
 \end{lstlisting}
     \end{column}
     \begin{column}{0.40\textwidth}\footnotesize
@@ -2028,7 +2030,7 @@ from pysdic import (compute_wave_speckle,
     quantize_image)
 
 texture = compute_wave_speckle(uv_points, wavelength=0.15)
-image = generate_synthetic_image(camera, mesh, texture,
+image = generate_synthetic_image(mesh, camera, texture,
     displacement=U, n_samples=3)        # (H, W, 1)
 image = quantize_image(add_gaussian_noise(image, std=1.0),
                        bit_depth=8)
@@ -2061,6 +2063,236 @@ intensity = experiment.render("left", n_samples=128)
         \item caméra OpenCV sténopé \alert{vérifiée}, maillage \code{triangle\_3} ;
         \item package \alert{séparé} : \texttt{bpy} impose la version de Python de Blender (3.13).
       \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Workflows}
+% =====================================================================
+
+% ---------------------------------------------------------------------
+\begin{frame}[fragile]{\texttt{pysdic.workflows} : des procédures sur l'API}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}\footnotesize
+      Une \alert{banque de procédures} qui enchaînent les objets de base pour une
+      tâche récurrente d'une analyse SDIC.
+      \begin{itemize}\setlength{\itemsep}{1pt}
+        \item hors de l'API de base : appelées depuis \texttt{pysdic.workflows} ;
+        \item n'utilisent que l'\alert{API publique} : se lisent comme des exemples ;
+        \item \alert{ne modifient pas} leurs entrées : les déplacements calculés sont
+              rendus, l'utilisateur les écrit (\texttt{set\_displacement}) ;
+        \item plusieurs sorties : une dataclass figée \texttt{<Nom>Result}.
+      \end{itemize}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+from pysdic.workflows import (compute_grid_size,
+    calibrate_camera_from_correspondences)
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.48\textwidth}\tiny
+      \renewcommand{\arraystretch}{1.15}
+      \begin{tabular}{@{}p{1.7cm}p{4.3cm}@{}}
+        \toprule
+        famille & workflows \\
+        \midrule
+        points d'intégration & \texttt{compute\_grid\_size}, \texttt{select\_visible\_}\allowbreak\texttt{integration\_points} \\
+        initialisation & \texttt{compute\_optical\_flow\_}\allowbreak\texttt{displacement} \\
+        forme de référence & \texttt{measure\_reference\_shape} \\
+        déplacements & \texttt{compute\_interpolated\_}\allowbreak\texttt{displacements}, \texttt{compute\_median\_}\allowbreak\texttt{filtered\_displacements} \\
+        \alert{qualité des images} & \texttt{compute\_image\_quality}, \texttt{compute\_analysis\_}\allowbreak\texttt{image\_quality} \\
+        \alert{contrôle qualité} & \texttt{compute\_elements\_}\allowbreak\texttt{residual\_rms}, \texttt{compute\_uncertainty} \\
+        \alert{étalonnage} & \texttt{calibrate\_camera\_from\_}\allowbreak\texttt{correspondences} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Étalonner une caméra : sans initialisation}
+  \small Un seul jeu de correspondances 3D $\leftrightarrow$ 2D \alert{non coplanaires}
+  ($N \geq 6$) $\to$ \cls{PinholeIntrinsic}, distorsion, \cls{PerspectiveExtrinsic}.
+
+  \medskip
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[st/.style={box, minimum width=2.5cm, minimum height=1.25cm},
+                      lm/.style={box, fill=pyblue!12, draw=pyblue, minimum width=2.1cm, minimum height=1.25cm}]
+    \node[st, fill=pygreen!12] (dlt) at (0,0) {\textbf{DLT}\\normalisée (Hartley)\\SVD $2N \times 12$\\$\to P$};
+    \node[st, fill=pygreen!12] (rq) at (3.1,0) {\textbf{RQ}\\$P = K [R | t]$\\points devant\\distorsion nulle};
+    \node[lm] (s1) at (6.0,0) {\textbf{1.} pose};
+    \node[lm] (s2) at (8.4,0) {\textbf{2.} pose\\+ intrinsèque};
+    \node[lm] (s3) at (10.8,0) {\textbf{3.} + distorsion\\par groupes\\$k_1$, $k_1 k_2$, tout};
+    \node[lm, fill=pyorange!15, draw=pyorange] (s4) at (13.2,0) {\textbf{4.} perte\\robuste\\(optionnel)};
+    \draw[->, thick] (dlt) -- (rq); \draw[->, thick] (rq) -- (s1);
+    \draw[->, thick] (s1) -- (s2); \draw[->, thick] (s2) -- (s3); \draw[->, thick] (s3) -- (s4);
+    \node[font=\scriptsize, text=pygreen!60!black] at (1.55,1.0) {initialisation linéaire};
+    \node[font=\scriptsize, text=pyblue] at (9.6,1.0) {Levenberg--Marquardt, chaque étape part de la précédente};
+  \end{tikzpicture}}
+
+  \medskip
+  \raggedright\footnotesize
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item erreur de reprojection en pixels, chaîne extrinsèque $\to$ distorsion $\to$
+          intrinsèque (\texttt{optimize\_chains\_transformation\_parameters}) ;
+    \item ouvrir la distorsion \alert{progressivement} : les termes d'ordre élevé
+          divergent si l'intrinsèque est encore loin ;
+    \item une cible plane ne fixe pas $K$ avec une seule vue : \alert{erreur} explicite ;
+    \item la distorsion n'est déterminée que là où il y a des points : couvrir l'image
+          jusqu'aux bords.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}[fragile]{Étalonner une caméra : dans le code}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+from pysdic import BrownDistortion, Camera
+from pysdic.workflows import calibrate_camera_from_correspondences
+
+calibration = calibrate_camera_from_correspondences(
+    world_points, image_points,          # (N, 3), (N, 2)
+    BrownDistortion(n_parameters=5),     # modèle, non modifié
+    distortion_stages=[[0], [0, 1], [0, 1, 2, 3, 4]],
+    loss="soft_l1", loss_scale=0.5,      # étape robuste
+)
+calibration.initial_rms, calibration.rms   # pixels
+calibration.residuals                      # (N, 2)
+camera = Camera(1024, 1280,
+    intrinsic=calibration.intrinsic,
+    distortion=calibration.distortion,   # une copie
+    extrinsic=calibration.extrinsic)
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.42\textwidth}\scriptsize
+      Cible en coin de boîte (336 points), bruit 0.1~px :
+      \begin{center}
+      \begin{tabular}{@{}lrr@{}}
+        \toprule
+        & calibré & vrai \\
+        \midrule
+        RMS (px) & 0.098 & bruit 0.1 \\
+        $f_x$ & 999.2 & 1000 \\
+        $(c_x, c_y)$ & (639.7, 512.2) & (640, 512) \\
+        $k_1$ & $-0.1204$ & $-0.12$ \\
+        \bottomrule
+      \end{tabular}
+      \end{center}
+      Avec 10 points aberrants (30 px), erreur sur l'intrinsèque :
+      \begin{itemize}\setlength{\itemsep}{0pt}
+        \item moindres carrés : 28 px ;
+        \item \texttt{"soft\_l1"} : 0.5 px.
+      \end{itemize}
+      \textcolor{pyred}{Attention :} comparer les \alert{champs} de distorsion,
+      pas les paramètres ($k_2$ et $k_3$ sont corrélés).
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}[fragile]{Qualité des images vues à travers le maillage}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}\scriptsize
+      Avant une mesure (mouchetis, éclairage, mise au point) ou le long d'un essai
+      (saturation, flou) : les pixels de la \alert{carte des éléments projetés}
+      (occultations comprises), sur \alert{tout le maillage} et \alert{par élément}.
+      \begin{center}
+      \renewcommand{\arraystretch}{1.05}
+      \begin{tabular}{@{}ll@{}}
+        \toprule
+        métrique & définition \\
+        \midrule
+        \code{coverage} & pixels / aire projetée \\
+        \code{contrast} & $(P_{99} - P_1) / (2^b - 1)$ \\
+        \code{saturation\_low/high} & part de $g \leq 0$, $g \geq 2^b - 1$ \\
+        \code{effective\_bits} & $\log_2$ (niveaux distincts) \\
+        \code{entropy} & $-\sum_k p_k \log_2 p_k$ \\
+        \code{mig} & moyenne de $\|\nabla g\|$ \\
+        \code{sharpness} & variance de $\Delta g$ \\
+        \code{speckle\_size\_x/y} & largeur à mi-hauteur \\
+                                  & de l'autocorrélation \\
+        \bottomrule
+      \end{tabular}
+      \end{center}
+    \end{column}
+    \begin{column}{0.50\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+from pysdic.workflows import (compute_image_quality,
+    compute_analysis_image_quality)
+
+# Une vue et un maillage (déformé ou non)
+quality = compute_image_quality(mesh, view,
+    warp_by=displacement, bit_depth=8)
+
+# Une vue d'une frame d'une analyse
+quality = compute_analysis_image_quality(
+    analysis, frame, 0, element_speckle_size=True)
+
+quality.mesh.contrast            # float
+quality.elements.saturation_high # (N_e,), NaN : non vu
+quality.element_map              # (H, W), -1 : rien
+
+keep = ((quality.elements.coverage > 0.9)
+        & (quality.elements.saturation_high < 0.01))
+\end{lstlisting}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{0pt}
+        \item $\nabla g$ et $\Delta g$ : interpolation de l'\cls{Image},
+              \alert{comme la corrélation} ;
+        \item \texttt{n\_subdivisions} : bords des éléments plus précis.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}[fragile]{Contrôle qualité d'une mesure}
+  \begin{columns}[T]
+    \begin{column}{0.49\textwidth}\scriptsize
+      \textbf{Résidus par élément}
+      \[
+        \text{RMS}_e = \sqrt{\frac{\sum_{p \in e} w_p \sum_c r_{p,c}^2}{C \sum_{p \in e} w_p}}
+      \]
+      élément \alert{suspect} (reflet, occultation\dots) si
+      $\text{RMS}_e > \text{med} + k \cdot 1.4826\,\text{MAD}$.
+
+      \medskip
+
+      \textbf{Incertitude}
+      \[
+        \text{Cov}(\vec{p}) \approx s^2\, H^{-1} (J^T W J) H^{-1},
+        \qquad H = J^T J
+      \]
+      \begin{itemize}\setlength{\itemsep}{0pt}
+        \item $s^2$ : estimée sur les résidus, ou $2\sigma^2$ si le bruit des
+              images est connu ;
+        \item direction \alert{non observable} (tangentielle en stéréo seule) :
+              variance énorme.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+\begin{lstlisting}[basicstyle=\ttfamily\tiny]
+from pysdic.workflows import (
+    compute_elements_residual_rms, compute_uncertainty)
+
+# Après convergence
+residuals = correlation.compute_residuals()  # par appariement
+quality = compute_elements_residual_rms(
+    analysis, ip, residuals, threshold=3.0)
+quality.rms           # (n_pairings, N_e)
+quality.pairing_rms   # (n_pairings,)
+quality.outliers      # (n_pairings, N_e) booléens
+
+uncertainty = compute_uncertainty(correlation,
+    result.parameters, terms=[regularization])
+uncertainty.standard_deviations[1]   # (N_v, E), frame 1
+uncertainty.transformation_covariances[("distortion", 1)]
+uncertainty.residual_variance        # s^2
+\end{lstlisting}
+      \scriptsize Seule la corrélation est \alert{bruitée} ; les autres termes
+      (\texttt{terms=}) contraignent les inconnues et réduisent l'incertitude
+      (\texttt{pysolvegn.compute\_covariance}). Grand maillage : \texttt{vertices=...}.
     \end{column}
   \end{columns}
 \end{frame}
@@ -2113,17 +2345,53 @@ intensity = experiment.render("left", n_samples=128)
 \end{frame}
 
 % ---------------------------------------------------------------------
-\begin{frame}{Références}
-  \small
-  \begin{itemize}
-    \item H.~Matar. \emph{Développement d'un outil de corrélation d'images stéréo :
-          formulation d'un potentiel unique.} Thèse de doctorat, Matériaux,
-          Université Clermont Auvergne, 2025. NNT : 2025UCFA0186.
-          HAL : tel-05612939. \hfill (\alert{uCheckmate})
-    \item Modèles de caméra et de distorsion : documentation OpenCV
-          \texttt{calib3d}.
-    \item \texttt{pysolvegn} : solveur de moindres carrés de Gauss--Newton (termes
-          \code{rJ} / \code{gH}).
+\begin{frame}{Références : corrélation d'images et stéréo-corrélation}
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item G.~Besnard, F.~Hild, S.~Roux. \emph{``Finite-element'' displacement fields analysis from
+          digital images: application to Portevin-Le Châtelier bands.} Experimental Mechanics,
+          46:789--803, 2006. \hfill (\alert{corrélation globale éléments finis})
+    \item J.-E.~Pierré, J.-C.~Passieux, J.-N.~Périé. \emph{Finite element stereo digital image
+          correlation: framework and mechanical regularization.} Experimental Mechanics, 2017.
+          \hfill (\alert{SDIC éléments finis})
+    \item H.~Matar. \emph{Développement d'un outil de corrélation d'images stéréo : formulation
+          d'un potentiel unique.} Thèse de doctorat, Université Clermont Auvergne, 2025.
+          NNT : 2025UCFA0186, HAL : tel-05612939. \hfill (\alert{uCheckmate})
+    \item B.~Pan, H.~Xie, Z.~Wang. \emph{Equivalence of digital image correlation criteria for
+          pattern matching.} Applied Optics, 49(28):5501--5509, 2010.
+          \hfill (\alert{ZNSSD, matching})
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Références : modèles de caméra et étalonnage}
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item Y.~I.~Abdel-Aziz, H.~M.~Karara. \emph{Direct linear transformation into object space
+          coordinates in close-range photogrammetry.} University of Illinois, 1971.
+          \hfill (\alert{DLT})
+    \item D.~C.~Brown. \emph{Decentering distortion of lenses.} Photogrammetric Engineering,
+          32(3):444--462, 1966. \hfill (\alert{distorsion de décentrement})
+    \item Z.~Zhang. \emph{A flexible new technique for camera calibration.} IEEE Transactions on
+          Pattern Analysis and Machine Intelligence, 22(11):1330--1334, 2000.
+          \hfill (\alert{étalonnage par plans})
+    \item Documentation OpenCV \texttt{calib3d} : modèles de caméra et de distorsion,
+          \texttt{solvePnP}, \texttt{calibrateCamera}.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Références : qualité des images et contrôle qualité}
+  \scriptsize
+  \begin{itemize}\setlength{\itemsep}{3pt}
+    \item B.~Pan, Z.~Lu, H.~Xie. \emph{Mean intensity gradient: an effective global parameter for
+          quality assessment of the speckle patterns used in digital image correlation.} Optics and
+          Lasers in Engineering, 48(4):469--477, 2010. \hfill (\alert{MIG})
+    \item C.~Leys, C.~Ley, O.~Klein, P.~Bernard, L.~Licata. \emph{Detecting outliers: do not use
+          standard deviation around the mean, use absolute deviation around the median.} Journal of
+          Experimental Social Psychology, 49(4):764--766, 2013. \hfill (\alert{seuil médiane + MAD})
+    \item \texttt{pysolvegn} : solveur de moindres carrés de Gauss--Newton / Levenberg--Marquardt
+          (termes \code{rJ} / \code{gH}, pertes robustes, covariance de la solution).
   \end{itemize}
 \end{frame}
  

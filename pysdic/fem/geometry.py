@@ -467,11 +467,16 @@ def compute_integration_points_normals(
         An array of shape :math:`(N_p,)` with the element index of each point.
 
     allow_unlocated_points: bool, optional (default: ``False``)
-        If True, the points with element index ``-1`` get NaN normals. Otherwise, they
-        raise an error.
+        If False (default), any negative element index raises an ``IndexError``.
+        If True, the element index ``-1`` marks a point not located in any element
+        of the mesh, and such a point gets a NaN normal. Other negative indices always
+        raise an ``IndexError``.
 
     tolerance: Real, optional (default: ``0.0``)
-        The tolerance to decide if a point is inside the reference element.
+        Non-negative tolerance enlarging the reference element when checking whether
+        the natural coordinates of a point are inside its element (see
+        :func:`pysdic.fem.compute_shape_functions`). A located point outside its
+        element (enlarged by ``tolerance``) raises a ``ValueError``.
 
     Returns
     -------
@@ -479,6 +484,15 @@ def compute_integration_points_normals(
         An array of shape :math:`(N_p, 3)` with the unit normals. The normal is NaN for
         the unlocated points and where the element is degenerated
         (:math:`\frac{\partial X}{\partial \xi} \times \frac{\partial X}{\partial \eta} = 0`).
+
+    Raises
+    ------
+    IndexError
+        If an element index is negative (other than ``-1`` with
+        ``allow_unlocated_points=True``) or not lower than the number of elements.
+    ValueError
+        If a located point is outside its element (enlarged by ``tolerance``), or an
+        input has a wrong shape or value.
 
     Examples
     --------
@@ -734,11 +748,16 @@ def compute_strains(
         An array of shape :math:`(N_p,)` with the element index of each point.
 
     allow_unlocated_points: bool, optional (default: ``False``)
-        If True, the points with element index ``-1`` get the value ``default``.
-        Otherwise, they raise an error.
+        If False (default), any negative element index raises an ``IndexError``.
+        If True, the element index ``-1`` marks a point not located in any element
+        of the mesh, and such a point gets the value ``default``. Other negative indices always
+        raise an ``IndexError``.
 
     tolerance: Real, optional (default: ``0.0``)
-        The tolerance to decide if a point is inside the reference element.
+        Non-negative tolerance enlarging the reference element when checking whether
+        the natural coordinates of a point are inside its element (see
+        :func:`pysdic.fem.compute_shape_functions`). A located point outside its
+        element (enlarged by ``tolerance``) raises a ``ValueError``.
 
     default: Real, optional (default: ``numpy.nan``)
         The value of the unlocated points.
@@ -747,6 +766,15 @@ def compute_strains(
     -------
     strains: numpy.ndarray
         An array of shape :math:`(N_p, E, E)` with the strain tensor at each point.
+
+    Raises
+    ------
+    IndexError
+        If an element index is negative (other than ``-1`` with
+        ``allow_unlocated_points=True``) or not lower than the number of elements.
+    ValueError
+        If a located point is outside its element (enlarged by ``tolerance``), or an
+        input has a wrong shape or value.
 
     Examples
     --------

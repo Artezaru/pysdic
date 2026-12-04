@@ -24,18 +24,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from numbers import Integral, Real
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy
+import pysolvegn
 import scipy.sparse
-import scipy.sparse.linalg
 from numpy.typing import ArrayLike
 
 from ..geometry.integration_points import IntegrationPoints
 from .._validation import _as_array, _validate_integer, _validate_real
 from ..sdic.pairing import Pairing
+from ..sdic.problem import check_same_problem
 from ..sdic.residuals import PairingResiduals
 from ..sdic.sdic_analysis import SDICAnalysis
+from ..sdic.sdic_parametrization import SDICFixedParametrization
 from ..sdic.sdic_term import SDICCorrelationTerm
 
 
@@ -136,6 +138,10 @@ def compute_elements_residual_rms(
     ValueError
         If the residuals do not match the integration points.
 
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
+
     Examples
     --------
     .. code-block:: python
@@ -202,14 +208,14 @@ def compute_elements_residual_rms(
 @dataclass(frozen=True)
 class UncertaintyResult:
     r"""
-    The approximate covariance of the unknowns of a correlation term, returned by
+    The approximate covariance of the unknowns of a measure, returned by
     :func:`compute_uncertainty`.
 
     Attributes
     ----------
     covariances : Dict[int, numpy.ndarray]
         For each optimized frame, the covariance :math:`(N_v, E, E)` of the displacement of each
-        vertex (NaN for the vertices not computed or not constrained by the term).
+        vertex (NaN for the vertices not computed or not constrained by the terms).
 
     standard_deviations : Dict[int, numpy.ndarray]
         For each optimized frame, the standard deviation :math:`(N_v, E)` of each component
@@ -225,8 +231,8 @@ class UncertaintyResult:
         The number of finite residuals :math:`m`.
 
     n_unknowns : int
-        The number of unknowns constrained by the term :math:`n` (non-zero column of the
-        Jacobian).
+        The number of parameters of the solver constrained by the terms (non-zero diagonal of
+        the Hessian).
 
     """
 
@@ -245,51 +251,47 @@ def _row_weights(residuals: List[PairingResiduals], weights: numpy.ndarray) -> T
     return row_weights, raw
 
 
-def _solve_columns(factor, matrix: scipy.sparse.csc_matrix, columns: numpy.ndarray, n: int) -> numpy.ndarray:
-    # Columns of H^-1 M H^-1 (n, len(columns)) for the selected columns
-    unit = numpy.zeros((n, columns.size))
-    unit[columns, numpy.arange(columns.size)] = 1.0
-    first = factor.solve(unit)  # H^-1 e
-    return factor.solve(matrix @ first)  # H^-1 M H^-1 e
-
-
 def compute_uncertainty(
     correlation: SDICCorrelationTerm,
     parameters: Optional[ArrayLike] = None,
     *,
+    terms: Optional[Sequence[Any]] = None,
+    parametrization: Optional[SDICFixedParametrization] = None,
     image_noise_std: Optional[Real] = None,
     vertices: Optional[ArrayLike] = None,
     batch_size: Integral = 256,
 ) -> UncertaintyResult:
     r"""
-    Estimate the covariance of the unknowns of a correlation term (displacements and
-    parameters of transformations) from its Jacobian at convergence and from the noise of the
-    gray levels.
+    Estimate the covariance of the unknowns of a measure (displacements and parameters of
+    transformations) from the noise of the gray levels of its correlation term, propagated
+    through all the terms of the problem (see :func:`pysolvegn.compute_covariance`).
 
-    Near the solution, the Gauss-Newton step is linear in the residuals,
-    :math:`\delta\vec{p} = -H^{-1} J^T \vec{r}` with :math:`H = J^T J`. The term weights the
-    residuals by :math:`\sqrt{w_p}`: with a noise of variance :math:`s^2` on the raw residuals
-    :math:`g_2 - g_1`, the covariance of the weighted residuals is :math:`s^2 W` with
-    :math:`W = \text{diag}(w_p)`, and
+    Near the solution, the update of the solver is linear in the residuals. The correlation
+    term weights the residuals by :math:`\sqrt{w_p}`: with a noise of variance :math:`s^2` on
+    the raw residuals :math:`g_2 - g_1`, the noise of the weighted residuals has the covariance
+    :math:`s^2 W` with :math:`W = \text{diag}(w_p)`, and
 
     .. math::
 
         \text{Cov}(\vec{p}) \approx s^2 \, H^{-1} (J^T W J) H^{-1}
 
-    (equal to :math:`s^2 w H^{-1}` for equal weights :math:`w`). The variance :math:`s^2` is:
+    with :math:`J` the Jacobian of the correlation term and :math:`H` the Hessian of the whole
+    problem: the correlation term and the other ``terms`` (e.g. a
+    :class:`pysdic.SDICTemporalRegularizationTerm`), which are not noisy but constrain the
+    unknowns and reduce the covariance. The variance :math:`s^2` is:
 
-    - by default, estimated a posteriori from the raw residuals at ``parameters``,
-      :math:`s^2 = \sum r^2 / (m - n)`: it includes the noise of the images and the errors of
-      the model (interpolation, gray level changes, ...);
+    - by default, estimated a posteriori from the finite raw residuals at the solution,
+      :math:`s^2 = \sum r^2 / (m - n)` with :math:`n` the number of unknowns constrained by the
+      correlation term: it includes the noise of the images and the errors of the model
+      (interpolation, gray level changes, ...);
     - with ``image_noise_std`` :math:`\sigma`, the noise of the two images of a pairing,
       :math:`s^2 = 2 \sigma^2`: only valid for the raw gray levels (term without gray level
       correction, the correction rescales the noise).
 
-    Only the unknowns constrained by the term are kept (non-zero column of the Jacobian, e.g.
-    not the vertices without integration points); a direction not observable by the term
-    (e.g. the tangential displacement with stereo pairings only) gives a huge or infinite
-    variance. The covariance does not include the other terms of a problem (e.g. a temporal
-    regularization), which reduce the uncertainty.
+    The unknowns not constrained by any term (e.g. the vertices without integration points and
+    without regularization) have a NaN covariance. A combination of unknowns not observable
+    (e.g. the tangential displacement with stereo pairings only) makes the Hessian singular:
+    fix it with a ``parametrization`` (e.g. normal displacement only) or a regularization.
 
     .. note::
 
@@ -299,12 +301,22 @@ def compute_uncertainty(
     Parameters
     ----------
     correlation : :class:`pysdic.SDICCorrelationTerm`
-        The term, in mode ``"rJ"``.
+        The correlation term (the measure, the only noisy term), in mode ``"rJ"``.
 
     parameters : Optional[ArrayLike], optional
-        The complete vector of unknowns at convergence (with a parametrization,
-        ``parametrization.p_func(result.parameters)``). By default, the current state of the
-        analysis (:meth:`pysdic.SDICAnalysis.pack_unknowns`).
+        The parameters of the solver at convergence (``result.parameters``): the complete
+        vector of unknowns, or the reduced vector :math:`\vec{q}` with a ``parametrization``.
+        By default, the current state of the analysis (:meth:`pysdic.SDICAnalysis.pack_unknowns`,
+        or :meth:`pysdic.SDICFixedParametrization.reparametrized_pack`).
+
+    terms : Optional[Sequence], optional
+        The other terms of the problem (objects with a ``term`` property, e.g. a
+        :class:`pysdic.SDICTemporalRegularizationTerm`), built on the same analysis and unknowns
+        (see :func:`pysdic.check_same_problem`). By default, the correlation term only.
+
+    parametrization : Optional[:class:`pysdic.SDICFixedParametrization`], optional
+        The parametrization of the solver, if any. The covariances are given for the complete
+        vector of unknowns (the fixed unknowns have a zero variance).
 
     image_noise_std : Optional[Real], optional
         The standard deviation of the noise of the images (gray levels). By default, the
@@ -323,9 +335,13 @@ def compute_uncertainty(
 
     Raises
     ------
+    TypeError
+        If an input has a wrong type.
+
     ValueError
         If the term is not in mode ``"rJ"``, ``image_noise_std`` is used with a gray level
-        correction, there are not more residuals than unknowns, or the Hessian is singular.
+        correction, the objects are not built on the same problem, there are not more finite
+        residuals than constrained unknowns, or the Hessian is singular.
 
     Examples
     --------
@@ -333,8 +349,8 @@ def compute_uncertainty(
 
         from pysdic.workflows import compute_uncertainty
 
-        analysis.apply_unknowns(unknowns, result.parameters)  # Measure done
-        uncertainty = compute_uncertainty(correlation)  # At the current state of the analysis
+        result = pysolvegn.solve([correlation.term, regularization.term], p0, max_iteration=20)
+        uncertainty = compute_uncertainty(correlation, result.parameters, terms=[regularization])
         std = uncertainty.standard_deviations[1]  # (N_v, 3), frame 1
         print(f"Median uncertainty: {numpy.nanmedian(std, axis=0)} mm")
 
@@ -343,6 +359,15 @@ def compute_uncertainty(
         raise TypeError(f"Input 'correlation' must be a SDICCorrelationTerm. Got type {type(correlation)}.")
     if correlation.mode != "rJ":
         raise ValueError(f"The term must be in mode 'rJ' (Jacobian of the residuals). Got {correlation.mode!r}.")
+    if terms is None:
+        terms = []
+    if not isinstance(terms, (list, tuple)):
+        raise TypeError(f"Input 'terms' must be a list or a tuple. Got type {type(terms)}.")
+    if parametrization is not None and not isinstance(parametrization, SDICFixedParametrization):
+        raise TypeError(
+            f"Input 'parametrization' must be a SDICFixedParametrization or None. Got type {type(parametrization)}."
+        )
+    check_same_problem([correlation, *terms] + ([parametrization] if parametrization is not None else []))
     if image_noise_std is not None:
         image_noise_std = _validate_real(image_noise_std, "image_noise_std", non_negative=True, finite=True)
         if correlation.gl_correction is not None:
@@ -354,7 +379,7 @@ def compute_uncertainty(
     unknowns = correlation.unknowns
     analysis = correlation.analysis
     n_unknowns = analysis.n_unknowns(unknowns)
-    mesh = correlation.analysis.mesh
+    mesh = analysis.mesh
     N_v, E = mesh.n_vertices, mesh.n_dimensions
     if vertices is None:
         vertices = numpy.arange(N_v)
@@ -362,41 +387,44 @@ def compute_uncertainty(
         vertices = numpy.unique(_as_array(numpy.atleast_1d(vertices), "vertices", numpy.int64, shape=(None,), finite=True))
         if numpy.any((vertices < 0) | (vertices >= N_v)):
             raise ValueError(f"Input 'vertices' must be in [0, {N_v - 1}].")
-    if parameters is None:
-        parameters = analysis.pack_unknowns(unknowns)
-    parameters = _as_array(parameters, "parameters", numpy.float64, shape=(n_unknowns,), finite=True)
 
-    # Jacobian of the finite residuals and weights of the rows
-    residuals = correlation.compute_residuals(parameters)
+    # Parameters of the solver (q with a parametrization) and complete vector of unknowns p
+    if parametrization is None:
+        solver_parametrization = None
+        if parameters is None:
+            parameters = analysis.pack_unknowns(unknowns)
+        parameters = _as_array(parameters, "parameters", numpy.float64, shape=(n_unknowns,), finite=True)
+        complete = parameters
+    elif parametrization is not None:
+        solver_parametrization = parametrization.parametrization
+        if parameters is None:
+            parameters = parametrization.reparametrized_pack()
+        parameters = _as_array(parameters, "parameters", numpy.float64, shape=(None,), finite=True)
+        complete = numpy.asarray(solver_parametrization.p_func(parameters), dtype=numpy.float64)
+    else:
+        raise RuntimeError("[INTERNAL] pysdic.workflows.compute_uncertainty: unreachable parametrization branch.")
+
+    # Noise of the rows of the correlation term: s^2 w_p (0 for the non-finite rows, set to zero by the term)
+    residuals = correlation.compute_residuals(complete)
     row_weights, raw = _row_weights(residuals, numpy.asarray(correlation.integration_points.weights, dtype=numpy.float64))
-    jacobian = scipy.sparse.csr_matrix(correlation.term.jacobian_func(parameters))
-    if jacobian.shape[0] != raw.size:
-        raise ValueError(f"The Jacobian has {jacobian.shape[0]} rows, the residuals of the pairings {raw.size}.")
     rows = numpy.isfinite(raw)
-    jacobian = jacobian[rows]
-    active = numpy.flatnonzero(numpy.diff(jacobian.tocsc().indptr) > 0)  # Constrained unknowns
-    jacobian = jacobian[:, active]
-    m, n = jacobian.shape
-    if m <= n:
-        raise ValueError(f"The term must have more finite residuals than unknowns. Got m={m}, n={n}.")
+    m = int(numpy.count_nonzero(rows))
     if image_noise_std is None:
+        jacobian = scipy.sparse.csr_matrix(correlation.term.jacobian_func(complete))
+        if jacobian.shape[0] != raw.size:
+            raise ValueError(f"The Jacobian has {jacobian.shape[0]} rows, the residuals of the pairings {raw.size}.")
+        jacobian = jacobian[rows]
+        if parametrization is not None:
+            jacobian = jacobian @ scipy.sparse.csr_matrix(solver_parametrization.J_func(parameters))
+        n = int(numpy.count_nonzero(numpy.diff(jacobian.tocsc().indptr) > 0))  # Unknowns constrained by the term
+        if m <= n:
+            raise ValueError(f"The term must have more finite residuals than constrained unknowns. Got m={m}, n={n}.")
         variance = float(numpy.sum(numpy.square(raw[rows])) / (m - n))
     else:
         variance = 2.0 * image_noise_std**2
+    row_variances = numpy.where(rows, variance * row_weights, 0.0)
 
-    hessian = (jacobian.T @ jacobian).tocsc()
-    middle = (jacobian.T @ scipy.sparse.diags(row_weights[rows]) @ jacobian).tocsc()
-    try:
-        factor = scipy.sparse.linalg.splu(hessian)
-    except RuntimeError as error:
-        raise ValueError(
-            "The Hessian of the term is singular: some unknowns are not observable (e.g. the tangential displacement "
-            "with stereo pairings only). Reduce the unknowns (normal displacement, fixed parametrization)."
-        ) from error
-    position = numpy.full(n_unknowns, -1)
-    position[active] = numpy.arange(n)
-
-    # Groups of unknowns whose covariance block is computed: E components of a vertex, parameters of a transformation
+    # Blocks of the covariance: E components of a vertex, parameters of a transformation
     groups = []
     for frame in unknowns.optimized_frames:
         start = analysis.get_unknowns_frame_slice(unknowns, frame).start
@@ -405,39 +433,33 @@ def compute_uncertainty(
     for entry in unknowns.optimized_transformations:
         groups.append((entry, None, numpy.arange(n_unknowns)[analysis.get_unknowns_transformation_slice(unknowns, *entry)]))
 
+    try:
+        covariance = pysolvegn.compute_covariance(
+            [correlation.term] + [term.term for term in terms],
+            parameters,
+            noisy_terms=[0],
+            noise_variances=[row_variances],
+            parametrization=solver_parametrization,
+            space="out",
+            blocks=[indices for _, _, indices in groups],
+            batch_size=batch_size,
+        )
+    except ValueError as error:
+        raise ValueError(
+            f"'pysdic.workflows.compute_uncertainty': {error} Some unknowns are not observable (e.g. the tangential "
+            f"displacement with stereo pairings only): reduce the unknowns (normal displacement, fixed "
+            f"parametrization) or add a regularization."
+        ) from error
+
     covariances = {frame: numpy.full((N_v, E, E), numpy.nan) for frame in unknowns.optimized_frames}
     transformation_covariances = {}
-    batch: list = []
-
-    def flush() -> None:
-        columns = numpy.concatenate([position[indices][position[indices] >= 0] for _, _, indices in batch])
-        solved = _solve_columns(factor, middle, columns, n) if columns.size else numpy.empty((n, 0))
-        offset = 0
-        for key, vertex, indices in batch:
-            local = position[indices]
-            kept = local >= 0
-            block = numpy.full((indices.size, indices.size), numpy.nan)
-            count = int(numpy.count_nonzero(kept))
-            block[numpy.ix_(kept, kept)] = variance * solved[local[kept], offset : offset + count]
-            offset += count
-            if vertex is None:
-                transformation_covariances[key] = block
-            else:
-                covariances[key][vertex] = block
-        batch.clear()
-
-    size = 0
-    for group in groups:
-        batch.append(group)
-        size += group[2].size
-        if size >= batch_size:
-            flush()
-            size = 0
-    if batch:
-        flush()
-
+    for (key, vertex, _), block in zip(groups, covariance.blocks):
+        if vertex is None:
+            transformation_covariances[key] = block
+        else:
+            covariances[key][vertex] = block
     standard_deviations = {
-        frame: numpy.sqrt(numpy.diagonal(covariance, axis1=1, axis2=2)) for frame, covariance in covariances.items()
+        frame: numpy.sqrt(numpy.diagonal(values, axis1=1, axis2=2)) for frame, values in covariances.items()
     }
     return UncertaintyResult(
         covariances=covariances,
@@ -445,5 +467,5 @@ def compute_uncertainty(
         transformation_covariances=transformation_covariances,
         residual_variance=variance,
         n_residuals=m,
-        n_unknowns=n,
+        n_unknowns=covariance.n_observable,
     )

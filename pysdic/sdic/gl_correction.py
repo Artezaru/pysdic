@@ -348,6 +348,10 @@ def compute_gray_level_groups(
     ValueError
         If the points are not consistent with the mesh or not all located.
 
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
+
     """
     mesh.validate_integration_points(integration_points)
     if not numpy.all(integration_points.is_located()):

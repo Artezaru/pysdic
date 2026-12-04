@@ -69,7 +69,7 @@ def stereo_camera(alpha: float) -> Camera:
 
 
 def acquire(camera: Camera, seed: int) -> Image:
-    rendered = generate_synthetic_image(camera, mesh, texture, n_samples=2)[..., 0]
+    rendered = generate_synthetic_image(mesh, camera, texture, n_samples=2)[..., 0]
     data = quantize_image(add_gaussian_noise(rendered, std=1.0, seed=seed), bit_depth=8)
     return Image.from_array(data, roi=compute_projected_roi(mesh, camera, margin=5))
 
@@ -111,6 +111,17 @@ selection = select_visible_integration_points(analysis, grid)
 for (frame, view), visible in selection.visibility.items():
     print(f"Frame {frame}, view {view}: {visible.sum()} / {visible.size} visible points")
 print(f"Kept: {selection.integration_points.n_points} points ({selection.n_removed} removed)")
+
+# %%
+# The test of the occlusions can also use the rasterization of the mesh (``method="raster"``,
+# see :func:`pysdic.compute_visibility`): fast and without ``open3d``, but approximate close to
+# the silhouettes of the occlusions. ``n_subdivisions`` splits the elements into smaller
+# triangles for the rasterization (by default, the order of the element), to follow more
+# closely the perspective and the distortion.
+
+raster = select_visible_integration_points(analysis, grid, method="raster", n_subdivisions=4)
+differences = int(numpy.count_nonzero(raster.mask != selection.mask))
+print(f"Raster: {raster.integration_points.n_points} points kept, {differences} different from the ray casting")
 
 # %%
 # The points removed (red) are those of the edge hidden from each camera: each view also sees

@@ -17,35 +17,9 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
-from .shape_functions import (
-    compute_segment_2_shape_functions,
-    compute_segment_3_shape_functions,
-    compute_triangle_3_shape_functions,
-    compute_triangle_6_shape_functions,
-    compute_quadrangle_4_shape_functions,
-    compute_quadrangle_8_shape_functions,
-    compute_quadrangle_9_shape_functions,
-    compute_tetrahedron_4_shape_functions,
-    compute_tetrahedron_10_shape_functions,
-    compute_hexahedron_8_shape_functions,
-    compute_hexahedron_20_shape_functions,
-    compute_shape_functions,
-)
+from .shape_functions import compute_shape_functions
 
-from .gauss_points import (
-    get_segment_2_gauss_points,
-    get_segment_3_gauss_points,
-    get_triangle_3_gauss_points,
-    get_triangle_6_gauss_points,
-    get_quadrangle_4_gauss_points,
-    get_quadrangle_8_gauss_points,
-    get_quadrangle_9_gauss_points,
-    get_tetrahedron_4_gauss_points,
-    get_tetrahedron_10_gauss_points,
-    get_hexahedron_8_gauss_points,
-    get_hexahedron_20_gauss_points,
-    get_gauss_points,
-)
+from .gauss_points import get_gauss_points
 from .grid_points import get_grid_points
 from .element_types import get_element_type_properties, list_element_types
 

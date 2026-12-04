@@ -1040,6 +1040,10 @@ def compute_visibility(
         If ``method`` is unknown, the mesh is not a 3D surface mesh, the points are not
         consistent with the mesh, or the camera does not use 3D world points.
 
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
+
     """
     camera, view = _as_camera(camera)
     method = _validate_choice(method, "method", _METHODS)

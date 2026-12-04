@@ -266,6 +266,7 @@ def compute_image_quality(
     channel: Integral = 0,
     bit_depth: Optional[Integral] = None,
     element_speckle_size: bool = False,
+    n_subdivisions: Optional[Integral] = None,
 ) -> ImageQualityResult:
     r"""
     Compute the quality of the image of a view seen through a surface mesh, on the whole projected
@@ -314,14 +315,15 @@ def compute_image_quality(
     .. note::
 
         The elements map is a rasterization: the elements are approximated at their boundaries
-        (see :func:`pysdic.compute_projected_elements_map`). The metrics of an element are NaN
+        (see :func:`pysdic.compute_projected_elements_map`, more accurate with a larger
+        ``n_subdivisions``). The metrics of an element are NaN
         (``n_pixels`` and ``n_levels`` are 0) if no pixel sees it.
 
     Parameters
     ----------
     mesh : :class:`pysdic.Mesh`
-        The surface mesh (with an element type), of dimension :math:`E` equal to the input
-        dimension of the camera of the view.
+        The surface mesh (:math:`K = 2`, see :attr:`pysdic.Mesh.is_surface`), of dimension
+        :math:`E` equal to the input dimension of the camera of the view.
 
     view : :class:`pysdic.View`
         The view: its camera and its image (with a constructed interpolation function).
@@ -340,6 +342,10 @@ def compute_image_quality(
     element_speckle_size : bool, optional (default: ``False``)
         If True, the size of the speckle is also computed per element (one FFT per element).
 
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements used by the rasterization of the elements map (see
+        :func:`pysdic.compute_projected_elements_map`). By default, the order of the element.
+
     Returns
     -------
     :class:`ImageQualityResult`
@@ -351,7 +357,8 @@ def compute_image_quality(
         If an input has a wrong type.
 
     ValueError
-        If the mesh is not consistent with the camera of the view, ``channel`` is out of range,
+        If the mesh is not a surface mesh or not consistent with the camera of the view,
+        ``channel`` is out of range,
         or ``bit_depth`` is missing for an image which is not of unsigned integer dtype.
 
     Examples
@@ -373,6 +380,13 @@ def compute_image_quality(
         filtered_mesh = mesh.filter_elements(keep)
 
     """
+    if not isinstance(mesh, Mesh):
+        raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
+    if not mesh.is_surface:
+        raise ValueError(
+            f"'pysdic.workflows.compute_image_quality' is only defined for a surface mesh (K = 2). Got "
+            f"element type '{mesh.element_type}' with K={mesh.n_topological_dimensions}."
+        )
     if not isinstance(view, View):
         raise TypeError(f"Input 'view' must be a View. Got type {type(view)}.")
     element_speckle_size = _validate_bool(element_speckle_size, "element_speckle_size")
@@ -384,7 +398,7 @@ def compute_image_quality(
     maximum = 2.0**bit_depth - 1.0
 
     # Pixels used: in the elements map (with the occlusions) and in the ROI of the image
-    element_map = compute_projected_elements_map(mesh, view, warp_by=warp_by)  # (H, W)
+    element_map = compute_projected_elements_map(mesh, view, warp_by=warp_by, n_subdivisions=n_subdivisions)  # (H, W)
     x_roi, y_roi, width_roi, height_roi = image.roi if image.roi is not None else (0, 0, image.width, image.height)
     in_roi = numpy.zeros(element_map.shape, dtype=bool)
     in_roi[y_roi : y_roi + height_roi, x_roi : x_roi + width_roi] = True
@@ -480,6 +494,7 @@ def compute_analysis_image_quality(
     channel: Integral = 0,
     bit_depth: Optional[Integral] = None,
     element_speckle_size: bool = False,
+    n_subdivisions: Optional[Integral] = None,
 ) -> ImageQualityResult:
     r"""
     Compute the quality of the image of a view of an analysis, seen through its mesh deformed by
@@ -504,6 +519,9 @@ def compute_analysis_image_quality(
 
     element_speckle_size : bool, optional (default: ``False``)
         If True, the size of the speckle is also computed per element.
+
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements, see :func:`compute_image_quality`.
 
     Returns
     -------
@@ -542,4 +560,5 @@ def compute_analysis_image_quality(
         channel=channel,
         bit_depth=bit_depth,
         element_speckle_size=element_speckle_size,
+        n_subdivisions=n_subdivisions,
     )

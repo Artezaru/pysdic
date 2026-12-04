@@ -177,6 +177,10 @@ def interpolate_texture(
         If the mesh is not a surface mesh with a UV map, the points are not consistent
         with the mesh, or the texture has a wrong shape.
 
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
+
     Examples
     --------
     Gray levels of a speckle texture at the Gauss points of a mesh:
@@ -205,8 +209,8 @@ def interpolate_texture(
 # Synthetic images
 # =============================================================================
 def generate_synthetic_image(
-    camera: Camera,
     mesh: Mesh,
+    camera: Camera,
     texture: Union[Image, ArrayLike],
     *,
     displacement: Optional[Union[str, ArrayLike]] = None,
@@ -282,13 +286,13 @@ def generate_synthetic_image(
 
     Parameters
     ----------
-    camera : :class:`pysdic.Camera`
-        The camera, with world points of dimension :math:`E = 2` or :math:`3` (the dimension
-        of the mesh). The size of the image is the size of its sensor.
-
     mesh : :class:`pysdic.Mesh`
         The surface mesh (:math:`K = 2`) in the reference configuration, with an element type
         and a UV map (see :attr:`pysdic.Mesh.uvmap`).
+
+    camera : :class:`pysdic.Camera`
+        The camera, with world points of dimension :math:`E = 2` or :math:`3` (the dimension
+        of the mesh). The size of the image is the size of its sensor.
 
     texture : Union[:class:`pysdic.Image`, ArrayLike]
         The texture of the mesh, an :class:`pysdic.Image` or an array of shape
@@ -357,10 +361,10 @@ def generate_synthetic_image(
         texture = compute_wave_speckle(numpy.stack((u, v), axis=-1), wavelength=0.01)
 
         camera = Camera(1024, 1280, extrinsic=extrinsic, distortion=distortion, intrinsic=intrinsic)
-        reference = generate_synthetic_image(camera, mesh, texture, n_samples=3)
+        reference = generate_synthetic_image(mesh, camera, texture, n_samples=3)
 
         displacement = 0.01 * mesh.coordinates * [1.0, 0.0]  # 1 % along x
-        deformed = generate_synthetic_image(camera, mesh, texture, displacement=displacement, n_samples=3)
+        deformed = generate_synthetic_image(mesh, camera, texture, displacement=displacement, n_samples=3)
 
         images = [
             quantize_image(add_gaussian_noise(image[..., 0], std=1.0, seed=k), bit_depth=8)

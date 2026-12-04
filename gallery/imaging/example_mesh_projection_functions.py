@@ -17,6 +17,10 @@ are in millimeters.
 
 The functions are either **exact** or based on a **rasterization** of the projected mesh (fast,
 but approximate at the boundaries of the mesh and of the occlusions), see the summary at the end.
+The approximate functions take ``n_subdivisions``: each element is split into
+``n_subdivisions``:math:`^2` sub-triangles before its projection (by default, the order of the
+element), so that the projected boundaries follow the perspective, the distortion and the
+curved elements. The error decreases as :math:`1/n^2`.
 
 .. important::
 
@@ -80,7 +84,7 @@ camera = Camera(
     intrinsic=PinholeIntrinsic.from_matrix([[focal, 0.0, (size - 1) / 2], [0.0, focal, (size - 1) / 2], [0.0, 0.0, 1.0]]),
 )
 
-rendered = generate_synthetic_image(camera, mesh, texture, n_samples=2)[..., 0]
+rendered = generate_synthetic_image(mesh, camera, texture, n_samples=2)[..., 0]
 image = Image.from_array(quantize_image(rendered, bit_depth=8), roi=compute_projected_roi(mesh, camera, margin=5))
 view = View(camera, image)
 gray_levels = numpy.asarray(view.image.image, dtype=numpy.float64).reshape(size, size, -1)[..., 0]
@@ -91,8 +95,9 @@ gray_levels = numpy.asarray(view.image.image, dtype=numpy.float64).reshape(size,
 #
 # :func:`pysdic.compute_projected_bounding_box` gives the box of the projected vertices, and
 # :func:`pysdic.compute_projected_roi` the same box in integer pixels, clipped to the sensor, in the
-# ROI format of :class:`pysdic.Image`. Both only need one projection of the vertices: they are
-# exact for the vertices, and ``margin`` covers the curved elements and the distortion.
+# ROI format of :class:`pysdic.Image`. Both project points sampled on the elements (the vertices
+# of their subdivision): they are exact for these points, and a larger ``n_subdivisions`` or a
+# ``margin`` covers the curved edges between them.
 
 from pysdic import compute_projected_bounding_box, display_projected_bounding_box, display_projected_roi
 
@@ -129,7 +134,7 @@ painted.quick_visualize(texture=view.image.image)
 # --------------------------
 #
 # :func:`pysdic.compute_projected_mesh_mask` selects the pixels whose center is inside the
-# projected mesh (rasterization, without the occlusions).
+# projected mesh (rasterization of the subdivided elements, without the occlusions).
 
 from pysdic import compute_projected_mesh_mask, display_projected_mesh_mask
 
@@ -206,10 +211,10 @@ display_projected_elements_areas(mesh, view)
 #
 # - ``method="raycast"`` (default, exact): ray casting of the pixels on the mesh;
 # - ``method="raster"`` (fast, approximate): the elements map, with the natural coordinates
-#   interpolated linearly in the projected triangles of the elements.
+#   interpolated linearly in the projected sub-triangles of the subdivided elements.
 #
 # The material points of the raster are reprojected on the sensor: the distance to the center of
-# their pixel measures the error of the approximation.
+# their pixel measures the error of the approximation, which decreases with ``n_subdivisions``.
 
 import time
 from pysdic import compute_pixel_integration_points, display_pixel_integration_points
@@ -223,9 +228,11 @@ time_raster = time.perf_counter() - start
 print(f"raycast: {points_raycast.n_points} points in {time_raycast:.3f} s")
 print(f"raster:  {points_raster.n_points} points in {time_raster:.3f} s")
 
-world_points = mesh.compute_property_interpolation(mesh.coordinates, points_raster)
-errors = numpy.linalg.norm(camera.project(world_points).image_points - pixels_raster[:, ::-1], axis=1)
-print(f"Reprojection error of the raster: mean {errors.mean():.3f} px, max {errors.max():.3f} px")
+for n_subdivisions in (1, 2, 4):
+    points, pixels = compute_pixel_integration_points(mesh, view, method="raster", n_subdivisions=n_subdivisions)
+    world_points = mesh.compute_property_interpolation(mesh.coordinates, points)
+    errors = numpy.linalg.norm(camera.project(world_points).image_points - pixels[:, ::-1], axis=1)
+    print(f"Raster, n_subdivisions={n_subdivisions}: reprojection error mean {errors.mean():.4f} px, max {errors.max():.4f} px")
 
 display_pixel_integration_points(mesh, view, stride=4)
 
@@ -236,7 +243,8 @@ display_pixel_integration_points(mesh, view, stride=4)
 # :func:`pysdic.compute_visibility` checks whether given integration points are seen by the
 # camera: here, the Gauss points of the elements. The points of the cylinder behind the plate and
 # near its silhouette are hidden. The test is exact with ``method="raycast"`` (default), and fast
-# with ``method="raster"`` (z-buffer of the rasterized mesh, without ``open3d``).
+# with ``method="raster"`` (z-buffer of the rasterized mesh, without ``open3d``, refined with
+# ``n_subdivisions``).
 
 from pysdic import IntegrationPoints, compute_visibility, display_visibility
 
@@ -244,8 +252,12 @@ gauss_points = IntegrationPoints.from_gauss_points(mesh.element_type, mesh.n_ele
 visible = compute_visibility(mesh, gauss_points, view)
 print(f"{int(visible.sum())} / {gauss_points.n_points} Gauss points visible")
 
-visible_raster = compute_visibility(mesh, gauss_points, view, method="raster")
-print(f"raster: {int(visible_raster.sum())} visible, {int((visible_raster != visible).sum())} differences")
+for n_subdivisions in (1, 4):
+    visible_raster = compute_visibility(mesh, gauss_points, view, method="raster", n_subdivisions=n_subdivisions)
+    print(
+        f"raster, n_subdivisions={n_subdivisions}: {int(visible_raster.sum())} visible, "
+        f"{int((visible_raster != visible).sum())} differences"
+    )
 
 display_visibility(mesh, gauss_points, view)
 
@@ -253,16 +265,17 @@ display_visibility(mesh, gauss_points, view)
 # Summary
 # -------
 #
-# ===================================================== =================================================
+# ===================================================== ======================================================
 # Function                                              Accuracy
-# ===================================================== =================================================
-# ``compute_projected_bounding_box``, ``_roi``          Exact for the projected vertices
+# ===================================================== ======================================================
+# ``compute_projected_bounding_box``, ``_roi``          Exact for the sampled points (``n_subdivisions``)
 # ``compute_projected_uvmap``                           Exact at the vertices, linear inside the elements
 # ``compute_projected_elements_areas``                  Exact projection, Gauss quadrature
 # ``compute_visibility``                                Exact (``"raycast"``) or raster (``"raster"``)
 # ``compute_pixel_integration_points``                  Exact (``"raycast"``) or raster (``"raster"``)
 # ``compute_projected_mesh_mask``, ``_elements_map``    Raster
-# ===================================================== =================================================
+# ===================================================== ======================================================
 #
+# The raster functions, and the sampling of the bounding box, are refined with ``n_subdivisions``.
 # The mask, the UV map and the projected areas ignore the occlusions. The elements map (unless
 # ``occlusions=False``), the pixel integration points and the visibility take them into account.

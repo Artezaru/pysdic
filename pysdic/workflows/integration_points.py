@@ -52,6 +52,15 @@ def _frame_displacement(analysis: SDICAnalysis, frame: int) -> numpy.ndarray:
     return analysis.get_displacement(frame)
 
 
+def _check_surface(mesh, feature: str) -> None:
+    # The workflows on the images need a surface mesh (K = 2)
+    if not mesh.is_surface:
+        raise ValueError(
+            f"'{feature}' is only defined for a surface mesh (K = 2). Got element type '{mesh.element_type}' "
+            f"with K={mesh.n_topological_dimensions}."
+        )
+
+
 # =============================================================================
 # Size of the grid of integration points
 # =============================================================================
@@ -62,6 +71,7 @@ def compute_grid_size(
     frame: Integral = 0,
     statistic: str = "max",
     occlusions: bool = False,
+    n_subdivisions: Optional[Integral] = None,
 ) -> int:
     r"""
     Compute the grid size :math:`n` of :meth:`pysdic.IntegrationPoints.from_grid` giving a
@@ -110,6 +120,10 @@ def compute_grid_size(
     occlusions : bool, optional (default: ``False``)
         If True, the area of an element is the number of pixels seeing it (its visible part).
 
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements used by the rasterization with ``occlusions=True`` (see
+        :func:`pysdic.compute_projected_elements_map`). By default, the order of the element.
+
     Returns
     -------
     int
@@ -118,7 +132,8 @@ def compute_grid_size(
     Raises
     ------
     ValueError
-        If the frame has no view, its displacement is not set, or no element has a finite area.
+        If the mesh is not a surface mesh, the frame has no view, its displacement is not set, or
+        no element has a finite area.
 
     """
     if not isinstance(analysis, SDICAnalysis):
@@ -127,17 +142,17 @@ def compute_grid_size(
     frame = _validate_integer(frame, "frame", min_value=0)
     statistic = _validate_choice(statistic, "statistic", ("max", "median", "mean"))
     occlusions = _validate_bool(occlusions, "occlusions")
+    mesh = analysis.mesh
+    _check_surface(mesh, "pysdic.workflows.compute_grid_size")
     if analysis.n_views(frame) == 0:
         raise ValueError(f"The frame {frame} has no view.")
     displacement = _frame_displacement(analysis, frame)
-
-    mesh = analysis.mesh
 
     def element_areas(view) -> numpy.ndarray:
         # Projected areas, or number of pixels seeing each element (NaN if none)
         if not occlusions:
             return compute_projected_elements_areas(mesh, view, warp_by=displacement)
-        element_map = compute_projected_elements_map(mesh, view, warp_by=displacement)
+        element_map = compute_projected_elements_map(mesh, view, warp_by=displacement, n_subdivisions=n_subdivisions)
         n_pixels = numpy.bincount(element_map[element_map >= 0], minlength=mesh.n_elements).astype(numpy.float64)
         return numpy.where(n_pixels > 0, n_pixels, numpy.nan)
 
@@ -191,12 +206,14 @@ def select_visible_integration_points(
     frames: Optional[Sequence[Integral]] = None,
     tolerance: Optional[Real] = None,
     method: str = "raycast",
+    n_subdivisions: Optional[Integral] = None,
 ) -> VisibleIntegrationPointsResult:
     r"""
     Select the integration points visible in all the views of some frames of an analysis.
 
-    A point is kept if it is located in the mesh and, in every view ``(f, v)`` of the frames,
-    with the mesh deformed by the displacement of the frame :math:`f`:
+    A point of a surface mesh (:math:`K = 2`) of dimension :math:`E = 2` or :math:`3` is kept if
+    it is located in the mesh and, in every view ``(f, v)`` of the frames, with the mesh
+    deformed by the displacement of the frame :math:`f`:
 
     - **3D mesh**: it is visible (see :func:`pysdic.compute_visibility`): projected in the
       domain of the pixel centers and in the ROI of the image, and not hidden by the mesh,
@@ -231,6 +248,10 @@ def select_visible_integration_points(
         ``"raycast"`` (exact) or ``"raster"`` (approximate) test of the occlusions (3D mesh),
         see :func:`pysdic.compute_visibility`.
 
+    n_subdivisions : Optional[Integral], optional
+        The subdivision of the elements of the test of the occlusions (3D mesh), see
+        :func:`pysdic.compute_visibility`. By default, the order of the element.
+
     Returns
     -------
     :class:`VisibleIntegrationPointsResult`
@@ -239,8 +260,13 @@ def select_visible_integration_points(
     Raises
     ------
     ValueError
-        If a frame has no view or no displacement set, ``method`` is unknown, or the
-        integration points are not consistent with the mesh.
+        If the mesh is not a surface mesh of dimension 2 or 3, a frame has no view or no
+        displacement set, ``method`` is unknown, or the integration points are not consistent
+        with the mesh.
+
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
 
     Examples
     --------
@@ -258,6 +284,12 @@ def select_visible_integration_points(
     if not isinstance(analysis, SDICAnalysis):
         raise TypeError(f"Input 'analysis' must be a SDICAnalysis. Got type {type(analysis)}.")
     mesh = analysis.mesh
+    _check_surface(mesh, "pysdic.workflows.select_visible_integration_points")
+    if mesh.n_dimensions not in (2, 3):
+        raise ValueError(
+            f"'pysdic.workflows.select_visible_integration_points' is only defined for a mesh of dimension E = 2 "
+            f"or 3. Got E={mesh.n_dimensions}."
+        )
     mesh.validate_integration_points(integration_points)
     method = _validate_choice(method, "method", ("raycast", "raster"))
     if frames is None:
@@ -275,15 +307,18 @@ def select_visible_integration_points(
         if mesh.n_dimensions == 3:
             for index, view in enumerate(analysis.get_views(frame)):
                 visibility[(frame, index)] = compute_visibility(
-                    mesh, integration_points, view, warp_by=displacement, tolerance=tolerance, method=method
+                    mesh, integration_points, view, warp_by=displacement, tolerance=tolerance, method=method,
+                    n_subdivisions=n_subdivisions,
                 )
-        else:
+        elif mesh.n_dimensions == 2:
             points = mesh.compute_property_interpolation(
                 analysis.get_deformed_coordinates(frame), integration_points, allow_unlocated_points=True
             )
             for index, view in enumerate(analysis.get_views(frame)):
                 gray_levels = view.image_project(points).gray_levels
                 visibility[(frame, index)] = mask & numpy.isfinite(gray_levels).all(axis=1)
+        else:
+            raise RuntimeError(f"[INTERNAL] No visibility test in dimension E={mesh.n_dimensions}.")
         for index in range(analysis.n_views(frame)):
             mask &= visibility[(frame, index)]
 

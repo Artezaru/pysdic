@@ -205,6 +205,10 @@ def compute_residuals(
         If the pairing is not valid in the analysis, the integration points are not consistent with the mesh or
         not all located, a displacement of the pairing is not set, or the gray level options are not valid.
 
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
+
     """
     if not isinstance(analysis, SDICAnalysis):
         raise TypeError(f"Input 'analysis' must be a SDICAnalysis. Got type {type(analysis)}.")

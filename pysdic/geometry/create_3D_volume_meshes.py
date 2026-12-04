@@ -80,8 +80,12 @@ def create_grid_hexahedron_8_mesh(
     The vertices are given as a grid of shape :math:`(n_x, n_y, n_z, 3)`: each vertex
     ``vertices[i_x, i_y, i_z]`` is connected to its neighbors along the three axes of the
     grid by hexahedra. The coordinates of the vertices are free, only the topology of the
-    grid is used. The volume mesh generators of the package are built on this function. The
-    mesh has no UV map (volume elements).
+    grid is used. The volume mesh generators of the package are built on this function.
+
+    .. note::
+
+        The UV map is not defined for volume elements: :attr:`pysdic.Mesh.uvmap` raises a
+        ``ValueError`` (it does not return ``None``, which means a surface mesh without UV map).
 
     .. important::
 

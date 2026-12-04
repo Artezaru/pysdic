@@ -95,11 +95,13 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
 
         ``mesh.vertices`` and ``mesh.connectivity`` return the internal objects, so
         that properties can be read and set directly (``mesh.vertices["u"] = ...``).
-        Their number of vertices and elements cannot be changed through them (the
-        methods that change it return new objects). Their coordinates and elements can
-        be set through them (``mesh.connectivity.elements = ...``), but this bypasses the
-        check of the vertex indices: prefer the setters of :class:`pysdic.Mesh`, or call
-        :meth:`validate`.
+        The properties are stored as 2D arrays: a 1D array of shape :math:`(N_v,)`
+        (:math:`(N_e,)` for the elements) is stored (and read back) with shape
+        :math:`(N_v, 1)` (:math:`(N_e, 1)`). Their number of vertices and elements cannot
+        be changed through them (the methods that change it return new objects). Their
+        coordinates and elements can be set through them (``mesh.connectivity.elements = ...``),
+        but this bypasses the check of the vertex indices: prefer the setters of
+        :class:`pysdic.Mesh`, or call :meth:`validate`.
 
     .. warning::
 
@@ -2476,8 +2478,7 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         *,
         allow_unlocated_points: bool = False,
         tolerance: Real = 0.0,
-        propagate_properties: bool = True,
-    ) -> PointCloud:
+    ) -> numpy.ndarray:
         r"""
         Compute the global coordinates of integration points.
 
@@ -2501,15 +2502,11 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
         tolerance: Real, optional (default: ``0.0``)
             The tolerance to decide if a point is inside the reference element.
 
-        propagate_properties: bool, optional (default: ``True``)
-            If True, the properties of the integration points are copied to the point
-            cloud.
-
         Returns
         -------
-        :class:`pysdic.PointCloud`
-            A point cloud of shape :math:`(N_p, E)`, with the points in the same order
-            as ``integration_points``.
+        numpy.ndarray
+            An array of shape :math:`(N_p, E)` with the coordinates of the points, in the
+            same order as ``integration_points`` (NaN for the unlocated points).
 
         Examples
         --------
@@ -2521,20 +2518,17 @@ class Mesh(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5Serialize
             mesh = Mesh([[0, 0, 0], [3, 0, 0], [0, 3, 0]], [[0, 1, 2]], element_type="triangle_3")
             integration_points = IntegrationPoints.from_gauss_points("triangle_3", mesh.n_elements)
 
-            point_cloud = mesh.compute_integration_points_coordinates(integration_points)
-            print(point_cloud.coordinates)  # [[1. 1. 0.]]
+            coordinates = mesh.compute_integration_points_coordinates(integration_points)
+            print(coordinates)  # [[1. 1. 0.]]
 
         """
-        propagate_properties = _validate_bool(propagate_properties, "propagate_properties")
-        coordinates = self.compute_property_interpolation(
+        return self.compute_property_interpolation(
             self._vertices._coordinates,
             integration_points,
             allow_unlocated_points=allow_unlocated_points,
             tolerance=tolerance,
             default=numpy.nan,
         )
-        properties = integration_points.properties.copy() if propagate_properties else None
-        return PointCloud(coordinates, n_dimensions=self.n_dimensions, properties=properties)
 
     def compute_shape_function_matrix(
         self,

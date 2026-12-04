@@ -70,7 +70,7 @@ reflection = numpy.array([[0.5, 0.25, 0.0]])
 
 def acquire(camera: Camera, frame: int, seed: int, defects: bool = False) -> Image:
     rendered = generate_synthetic_image(
-        camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2
+        plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2
     )[..., 0]
     if defects:
         rendered[:, :160] = gaussian_filter(rendered, 2.0)[:, :160]  # Out of focus on the left
@@ -97,7 +97,8 @@ analysis.set_displacement(1, truth)  # Known here, measured (or initialized) in 
 #
 # :func:`pysdic.workflows.compute_analysis_image_quality` uses the pixels of the map of the
 # elements of the mesh deformed at the frame (see :func:`pysdic.compute_projected_elements_map`)
-# inside the ROI of the image. The metrics of the whole mesh (field ``mesh`` of the result) give
+# inside the ROI of the image (a rasterization of the elements, whose boundaries are refined with
+# ``n_subdivisions``). The metrics of the whole mesh (field ``mesh`` of the result) give
 # a summary of each view: the view ``(1, 0)`` has a saturation and a lower gradient (its
 # sharpness is dominated by the edges of the reflection).
 

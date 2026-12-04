@@ -60,7 +60,7 @@ def true_displacement(points: numpy.ndarray) -> numpy.ndarray:
 
 def acquire(camera: Camera, frame: int, seed: int) -> numpy.ndarray:
     gain, offset = ((1.0, 0.0), (1.3, 10.0))[frame]
-    rendered = generate_synthetic_image(camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
+    rendered = generate_synthetic_image(plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
     return quantize_image(add_gaussian_noise(gain * rendered[..., 0] + offset, std=1.0, seed=seed), bit_depth=8)
 
 

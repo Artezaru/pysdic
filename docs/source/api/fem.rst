@@ -72,6 +72,7 @@ The ``element_type`` arguments are case insensitive.
 
 The properties of the element types (nodes in the reference element, edges, reference domain, ...) are read with:
 
+- :doc:`Element types <fem/element_types>`: The nodes, shape functions and Gauss points of each element type, with a figure of its reference element.
 - :doc:`list_element_types <fem/list_element_types>`: The supported element types (optionally of a topological dimension :math:`K`).
 - :doc:`get_element_type_properties <fem/get_element_type_properties>`: The read-only properties of an element type.
 
@@ -79,6 +80,7 @@ The properties of the element types (nodes in the reference element, edges, refe
    :maxdepth: 1
    :hidden:
 
+   ./fem/element_types.rst
    ./fem/list_element_types.rst
    ./fem/get_element_type_properties.rst
 
@@ -89,35 +91,13 @@ Shape functions
 Compute the shape functions :math:`N_i(\Xi)` (and optionally their derivatives :math:`\frac{\partial N_i}{\partial \Xi}`)
 at given natural coordinates in the reference element.
 
-- :doc:`compute_shape_functions <fem/compute_shape_functions>`: Shape functions for any supported element type.
-- :doc:`compute_segment_2_shape_functions <fem/compute_segment_2_shape_functions>`: Shape functions of the 2-node segment.
-- :doc:`compute_segment_3_shape_functions <fem/compute_segment_3_shape_functions>`: Shape functions of the 3-node segment.
-- :doc:`compute_triangle_3_shape_functions <fem/compute_triangle_3_shape_functions>`: Shape functions of the 3-node triangle.
-- :doc:`compute_triangle_6_shape_functions <fem/compute_triangle_6_shape_functions>`: Shape functions of the 6-node triangle.
-- :doc:`compute_quadrangle_4_shape_functions <fem/compute_quadrangle_4_shape_functions>`: Shape functions of the 4-node quadrangle.
-- :doc:`compute_quadrangle_8_shape_functions <fem/compute_quadrangle_8_shape_functions>`: Shape functions of the 8-node (serendipity) quadrangle.
-- :doc:`compute_quadrangle_9_shape_functions <fem/compute_quadrangle_9_shape_functions>`: Shape functions of the 9-node (Lagrange) quadrangle.
-- :doc:`compute_tetrahedron_4_shape_functions <fem/compute_tetrahedron_4_shape_functions>`: Shape functions of the 4-node tetrahedron.
-- :doc:`compute_tetrahedron_10_shape_functions <fem/compute_tetrahedron_10_shape_functions>`: Shape functions of the 10-node tetrahedron.
-- :doc:`compute_hexahedron_8_shape_functions <fem/compute_hexahedron_8_shape_functions>`: Shape functions of the 8-node hexahedron.
-- :doc:`compute_hexahedron_20_shape_functions <fem/compute_hexahedron_20_shape_functions>`: Shape functions of the 20-node (serendipity) hexahedron.
+- :doc:`compute_shape_functions <fem/compute_shape_functions>`: Shape functions for any supported element type (see :doc:`Element types <fem/element_types>` for their expressions).
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
    ./fem/compute_shape_functions.rst
-   ./fem/compute_segment_2_shape_functions.rst
-   ./fem/compute_segment_3_shape_functions.rst
-   ./fem/compute_triangle_3_shape_functions.rst
-   ./fem/compute_triangle_6_shape_functions.rst
-   ./fem/compute_quadrangle_4_shape_functions.rst
-   ./fem/compute_quadrangle_8_shape_functions.rst
-   ./fem/compute_quadrangle_9_shape_functions.rst
-   ./fem/compute_tetrahedron_4_shape_functions.rst
-   ./fem/compute_tetrahedron_10_shape_functions.rst
-   ./fem/compute_hexahedron_8_shape_functions.rst
-   ./fem/compute_hexahedron_20_shape_functions.rst
 
 
 Gauss quadrature
@@ -127,35 +107,14 @@ Get the natural coordinates :math:`\Xi_g` and the weights :math:`w_g` of the Gau
 to integrate a function over the reference element:
 :math:`\int_{\hat{\Omega}} f(\Xi) \, d\Xi \approx \sum_g w_g f(\Xi_g)`.
 
-- :doc:`get_gauss_points <fem/get_gauss_points>`: Gauss points for any supported element type.
-- :doc:`get_segment_2_gauss_points <fem/get_segment_2_gauss_points>`: 1-point rule of the 2-node segment.
-- :doc:`get_segment_3_gauss_points <fem/get_segment_3_gauss_points>`: 2-point rule of the 3-node segment.
-- :doc:`get_triangle_3_gauss_points <fem/get_triangle_3_gauss_points>`: 1-point rule of the 3-node triangle.
-- :doc:`get_triangle_6_gauss_points <fem/get_triangle_6_gauss_points>`: 3-point rule of the 6-node triangle.
-- :doc:`get_quadrangle_4_gauss_points <fem/get_quadrangle_4_gauss_points>`: :math:`2 \times 2` rule of the 4-node quadrangle.
-- :doc:`get_quadrangle_8_gauss_points <fem/get_quadrangle_8_gauss_points>`: :math:`3 \times 3` rule of the 8-node quadrangle.
-- :doc:`get_quadrangle_9_gauss_points <fem/get_quadrangle_9_gauss_points>`: :math:`3 \times 3` rule of the 9-node quadrangle.
-- :doc:`get_tetrahedron_4_gauss_points <fem/get_tetrahedron_4_gauss_points>`: 1-point rule of the 4-node tetrahedron.
-- :doc:`get_tetrahedron_10_gauss_points <fem/get_tetrahedron_10_gauss_points>`: 4-point rule of the 10-node tetrahedron.
-- :doc:`get_hexahedron_8_gauss_points <fem/get_hexahedron_8_gauss_points>`: :math:`2 \times 2 \times 2` rule of the 8-node hexahedron.
-- :doc:`get_hexahedron_20_gauss_points <fem/get_hexahedron_20_gauss_points>`: :math:`3 \times 3 \times 3` rule of the 20-node hexahedron.
+- :doc:`get_gauss_points <fem/get_gauss_points>`: Gauss points for any supported element type, exact for the polynomials of degree ``gauss_degree`` of the type
+  (tensor products of the Gauss-Legendre rule for the segments, quadrangles and hexahedra, centroid or :math:`K + 1` points for the triangles and tetrahedra).
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
    ./fem/get_gauss_points.rst
-   ./fem/get_segment_2_gauss_points.rst
-   ./fem/get_segment_3_gauss_points.rst
-   ./fem/get_triangle_3_gauss_points.rst
-   ./fem/get_triangle_6_gauss_points.rst
-   ./fem/get_quadrangle_4_gauss_points.rst
-   ./fem/get_quadrangle_8_gauss_points.rst
-   ./fem/get_quadrangle_9_gauss_points.rst
-   ./fem/get_tetrahedron_4_gauss_points.rst
-   ./fem/get_tetrahedron_10_gauss_points.rst
-   ./fem/get_hexahedron_8_gauss_points.rst
-   ./fem/get_hexahedron_20_gauss_points.rst
 
 
 Grid points

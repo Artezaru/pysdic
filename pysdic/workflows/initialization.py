@@ -54,21 +54,17 @@ def _flow_channel(view: View, channel: int, name: str) -> numpy.ndarray:
     return data[:, :, channel]
 
 
-def _project_in_front(camera: Camera, points: numpy.ndarray) -> numpy.ndarray:
-    # Image points (N, 2) of the points (N, 3), NaN for the points that are not finite, behind the
-    # camera or outside the sensor
+def _project_in_sensor(camera: Camera, points: numpy.ndarray) -> numpy.ndarray:
+    # Image points (N, 2) of the points (N, 3), NaN for the points that are not finite or outside the
+    # sensor. A point behind a perspective camera is rejected by the projection (error of the extrinsic).
     image_points = numpy.full((points.shape[0], 2), numpy.nan)
     indices = numpy.flatnonzero(numpy.isfinite(points).all(axis=1))
     if indices.size == 0:
         return image_points
     projected = camera.project(points[indices]).image_points
-    # A point behind a perspective camera projects as a mirrored point: compare its position
-    # along the ray of the extrinsic through its own normalized point
-    rays = compute_rays(camera.extrinsic.apply(points[indices]).x, None, None, camera.extrinsic)
-    along = numpy.einsum("ij,ij->i", points[indices] - rays.origins.reshape(-1, 3), rays.directions.reshape(-1, 3))
     x, y = projected[:, 0], projected[:, 1]
     with numpy.errstate(invalid="ignore"):
-        keep = (along > 0) & (x >= -0.5) & (x <= camera.sensor_width - 0.5) & (y >= -0.5) & (y <= camera.sensor_height - 0.5)
+        keep = (x >= -0.5) & (x <= camera.sensor_width - 0.5) & (y >= -0.5) & (y <= camera.sensor_height - 0.5)
     image_points[indices[keep]] = projected[keep]
     return image_points
 
@@ -159,7 +155,7 @@ class OpticalFlowDisplacementResult:
     Result of :func:`pysdic.workflows.compute_optical_flow_displacement`.
 
     The arrays are indexed by the vertices of the mesh of the analysis. A vertex that could not
-    be measured in all the deformed views (outside an image, flow not defined, behind a camera)
+    be measured in all the deformed views (outside an image, flow not defined, triangulated behind a camera)
     has a NaN ``displacement`` and ``ray_distances``, and NaN image points in the views from the
     one where it was lost.
 
@@ -252,9 +248,10 @@ def compute_optical_flow_displacement(
         For a large displacement, give a ``displacement_estimate`` (e.g. the result of the
         previous frame).
 
-    A vertex gets a NaN displacement if it is lost in one of the views (not finite, behind a
-    camera or outside an image, flow not defined) or if the triangulated point is behind one of
-    the deformed cameras. Replace these values before :meth:`pysdic.SDICAnalysis.set_displacement`,
+    A vertex gets a NaN displacement if it is lost in one of the views (not finite or outside an
+    image, flow not defined) or if the triangulated point is behind one of the deformed cameras.
+    A vertex behind a perspective camera (estimated or reference position) raises an error at
+    its projection (see the ``apply`` method of the extrinsic). Replace these values before :meth:`pysdic.SDICAnalysis.set_displacement`,
     which needs finite displacements (see the example).
 
     .. important::
@@ -390,10 +387,10 @@ def compute_optical_flow_displacement(
     estimated_points = coordinates + displacement_estimate
 
     # 1. and 2. Reference view -> first deformed view
-    image_points_ref = _project_in_front(reference.camera, coordinates + reference_displacement)
+    image_points_ref = _project_in_sensor(reference.camera, coordinates + reference_displacement)
     image_points_def: List[numpy.ndarray] = [
         _match(
-            reference, deformed[0], image_points_ref, _project_in_front(deformed[0].camera, estimated_points),
+            reference, deformed[0], image_points_ref, _project_in_sensor(deformed[0].camera, estimated_points),
             channel=channel, config=disflow_config, margin=margin,
             name=f"from the view ({ref_frame}, {ref_view}) to the view ({def_frame}, {def_views[0]})",
         )
@@ -402,7 +399,7 @@ def compute_optical_flow_displacement(
     for index, view in zip(def_views[1:], deformed[1:]):
         image_points_def.append(
             _match(
-                deformed[0], view, image_points_def[0], _project_in_front(view.camera, estimated_points),
+                deformed[0], view, image_points_def[0], _project_in_sensor(view.camera, estimated_points),
                 channel=channel, config=disflow_config, margin=margin,
                 name=f"from the view ({def_frame}, {def_views[0]}) to the view ({def_frame}, {index})",
             )

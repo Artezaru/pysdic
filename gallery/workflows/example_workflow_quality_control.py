@@ -63,7 +63,7 @@ reflection = numpy.array([[0.5, 0.25, 0.0]])
 
 
 def acquire(camera: Camera, frame: int, seed: int, reflect: bool = False) -> Image:
-    rendered = generate_synthetic_image(camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
+    rendered = generate_synthetic_image(plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
     data = add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed)
     if reflect:
         cx, cy = camera.project(reflection + true_displacement(reflection)).image_points[0]
@@ -147,6 +147,12 @@ correlation = measure(correlation.with_integration_points(good_grid))
 # estimated from the residuals (default), or given by the noise of the images
 # (:math:`s^2 = 2 \sigma^2`, here :math:`\sigma \approx 1` gray level with the quantization):
 # both agree when the residuals only come from the noise.
+#
+# .. note::
+#
+#     The other terms of the problem (e.g. a temporal regularization) are not noisy but
+#     constrain the unknowns: give them with ``terms=[regularization]`` (and the
+#     ``parametrization`` of the solver, if any) to get the covariance of the whole problem.
 
 from pysdic.workflows import compute_uncertainty
 

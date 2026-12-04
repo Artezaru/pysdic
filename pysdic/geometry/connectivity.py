@@ -127,7 +127,8 @@ class Connectivity(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5S
     .. important::
 
         The properties are stored in a :class:`pysdic.core.property_container.PropertyContainer` with
-        ``force_2d=True``, i.e. with shape :math:`(N_e, P)`. A container given by the
+        ``force_2d=True``, i.e. as 2D arrays of shape :math:`(N_e, P)`: a 1D array of shape
+        :math:`(N_e,)` is stored (and read back) with shape :math:`(N_e, 1)`. A container given by the
         user with other settings is accepted, but some operations (like VTK export) may
         behave unexpectedly.
 

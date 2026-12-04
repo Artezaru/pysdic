@@ -1207,6 +1207,10 @@ class Plotter3D(RequiresOptionalMixin):
             If the points are not consistent with the mesh, or if an input has a wrong
             shape (see :meth:`add_point_cloud`).
 
+        IndexError
+            If a point refers to an element out of the mesh (see
+            :meth:`pysdic.Mesh.validate_integration_points`).
+
         """
         if not isinstance(mesh, Mesh):
             raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")

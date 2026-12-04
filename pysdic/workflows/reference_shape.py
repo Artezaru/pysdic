@@ -155,7 +155,8 @@ def measure_reference_shape(
         :math:`i < j`.
 
     normal_only : bool, optional (default: ``True``)
-        If True, only the normal displacement of the vertices is optimized (3D mesh only).
+        If True, only the normal displacement of the vertices is optimized (3D surface mesh only,
+        :math:`K = 2`, :math:`E = 3`).
 
     gl_correction : Optional[Mapping[str, Any]], optional
         The gray level correction of the term (see :class:`pysdic.SDICCorrelationTerm`).
@@ -175,7 +176,8 @@ def measure_reference_shape(
     ------
     ValueError
         If the frame has less than two views, its displacement is not set, a pairing is not a
-        stereo pairing of the frame, or ``normal_only`` is used with a 2D mesh.
+        stereo pairing of the frame, or ``normal_only`` is used with a mesh which is not a 3D
+        surface mesh.
 
     Examples
     --------
@@ -202,8 +204,11 @@ def measure_reference_shape(
             f"The displacement of the frame {frame} is not set: set the initial guess before (e.g. "
             f"analysis.set_zero_displacement({frame}))."
         )
-    if normal_only and mesh.n_dimensions != 3:
-        raise ValueError("Input 'normal_only' requires a 3D mesh (the normal of a 2D mesh is out of its plane).")
+    if normal_only and not (mesh.is_surface and mesh.n_dimensions == 3):
+        raise ValueError(
+            "Input 'normal_only' requires a 3D surface mesh (K = 2, E = 3), whose vertices have a normal. Got "
+            f"element type '{mesh.element_type}' (K={mesh.n_topological_dimensions}) with E={mesh.n_dimensions}."
+        )
     if pairings is None:
         n_views = analysis.n_views(frame)
         pairings = [Pairing.stereo(frame, i, j) for i in range(n_views) for j in range(i + 1, n_views)]

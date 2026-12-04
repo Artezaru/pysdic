@@ -907,7 +907,9 @@ class SDICCorrelationTerm:
         ``gl_correction["neighborhood"]`` or for other integration points.
 
     IndexError
-        If a frame, a view or a transformation index does not exist.
+        If a frame, a view or a transformation index does not exist, or if an integration
+        point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
 
     Examples
     --------

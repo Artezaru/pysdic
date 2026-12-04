@@ -144,7 +144,7 @@ uncertainty of the displacements.
 
 - :doc:`compute_elements_residual_rms <workflows/compute_elements_residual_rms>`: RMS of the residuals per element and per pairing, and the badly correlated elements (robust threshold on the median and the MAD).
 - :doc:`ElementsResidualRMSResult <workflows/ElementsResidualRMSResult>`: Result of :func:`compute_elements_residual_rms`.
-- :doc:`compute_uncertainty <workflows/compute_uncertainty>`: Covariance of the unknowns of a correlation term, :math:`s^2 H^{-1} (J^T W J) H^{-1}`, from its Jacobian at convergence and the noise of the images.
+- :doc:`compute_uncertainty <workflows/compute_uncertainty>`: Covariance of the unknowns of a measure, :math:`s^2 H^{-1} (J^T W J) H^{-1}`, from the noise of the images of the correlation term propagated through all the terms of the problem (see :func:`pysolvegn.compute_covariance`).
 - :doc:`UncertaintyResult <workflows/UncertaintyResult>`: Result of :func:`compute_uncertainty` (covariances and standard deviations of the vertices and of the transformations).
 
 .. toctree::
@@ -155,3 +155,19 @@ uncertainty of the displacements.
    ./workflows/ElementsResidualRMSResult.rst
    ./workflows/compute_uncertainty.rst
    ./workflows/UncertaintyResult.rst
+
+
+Camera calibration
+------------------
+
+Calibrate a camera from 3D :math:`\leftrightarrow` 2D correspondences, without initial guess.
+
+- :doc:`calibrate_camera_from_correspondences <workflows/calibrate_camera_from_correspondences>`: Pinhole intrinsic, perspective extrinsic and any distortion from one set of non coplanar correspondences: DLT initialization, then Levenberg-Marquardt by stages.
+- :doc:`CameraCalibrationResult <workflows/CameraCalibrationResult>`: Result of :func:`calibrate_camera_from_correspondences` (calibrated transformations and reprojection residuals).
+
+.. toctree::
+   :maxdepth: 1
+   :hidden:
+
+   ./workflows/calibrate_camera_from_correspondences.rst
+   ./workflows/CameraCalibrationResult.rst

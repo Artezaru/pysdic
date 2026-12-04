@@ -36,13 +36,21 @@ def list_element_types(*, n_topological_dimensions: Optional[Integral] = None) -
     Parameters
     ----------
     n_topological_dimensions: Optional[Integral], optional (default: ``None``)
-        If given, only the element types of this topological dimension :math:`K` (1 for the
-        segments, 2 for the triangles and quadrangles).
+        If given (:math:`K \geq 1`), only the element types of this topological dimension
+        :math:`K`: 1 for the segments, 2 for the triangles and quadrangles, 3 for the
+        tetrahedra and hexahedra. An empty tuple for a dimension without element type.
 
     Returns
     -------
     Tuple[str, ...]
         The names of the element types, e.g. ``("segment_2", "segment_3", ...)``.
+
+    Raises
+    ------
+    TypeError
+        If ``n_topological_dimensions`` is not an integer.
+    ValueError
+        If ``n_topological_dimensions`` is lower than 1.
 
     Examples
     --------
@@ -52,7 +60,7 @@ def list_element_types(*, n_topological_dimensions: Optional[Integral] = None) -
         from pysdic.fem import list_element_types
 
         print(list_element_types(n_topological_dimensions=2))
-        # ('triangle_3', 'triangle_6', 'quadrangle_4', 'quadrangle_8')
+        # ('triangle_3', 'triangle_6', 'quadrangle_4', 'quadrangle_8', 'quadrangle_9')
 
     """
     K = _validate_integer(n_topological_dimensions, "n_topological_dimensions", min_value=1, allow_none=True)
