@@ -67,7 +67,7 @@ hits = sphere.cast_rays(rays)
 hit_grid = hits.is_located().reshape(rays.batch_shape)  # (20, 30)
 print(f"Rays hitting the sphere: {hit_grid.sum()} / {hit_grid.size}")
 
-hit_points = sphere.compute_integration_points_coordinates(hits, allow_unlocated_points=True).coordinates
+hit_points = sphere.compute_integration_points_coordinates(hits, allow_unlocated_points=True)  # NaN if unlocated
 print(f"Minimum z of the intersections: {numpy.nanmin(hit_points[:, 2]):.3f}")
 
 plotter = Plotter3D()
@@ -92,7 +92,7 @@ heightmap = create_3d_quadrangle_4_heightmap(lambda x, y: 0.5 * x * y, x_bounds=
 hits = heightmap.cast_rays(rays)
 located = hits.is_located()  # (N_rays,), in the C order of the rays
 hits = hits.remove_unlocated()
-hit_points = heightmap.compute_integration_points_coordinates(hits).coordinates  # (N_p, 3)
+hit_points = heightmap.compute_integration_points_coordinates(hits)  # (N_p, 3)
 
 # Distance of each point to its ray: |(X - o) x d|
 distances = numpy.linalg.norm(numpy.cross(hit_points - origin, directions.reshape((-1, 3))[located]), axis=1)

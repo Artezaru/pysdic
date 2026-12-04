@@ -572,6 +572,13 @@ def build_chains_transformation_term(
         To fix whole transformations, use ``seq_optimize``. To optimize only some parameters of a transformation,
         give a :class:`pysdic.ReparametrizedTransformation` or use the ``parametrization`` argument of ``pysolvegn.solve``.
 
+    .. note::
+
+        The parameters tried by the solver are set in the transformations: a value rejected by a
+        transformation (e.g. a negative focal length of :class:`pysdic.PinholeIntrinsic`) raises
+        an error and stops the optimization. Start closer to the solution, or allow these values
+        (e.g. ``allow_negative_focal=True``).
+
     .. seealso::
 
         - Function :func:`pysdic.build_transformation_term` for a single transformation.
@@ -760,6 +767,11 @@ def build_transformation_term(
 
     where :math:`\rho` is the loss function, applied to each component :math:`d` of the residuals.
 
+    .. note::
+
+        The parameters tried by the solver must be accepted by the transformation (see
+        :func:`pysdic.build_chains_transformation_term`).
+
     .. seealso::
 
         - Function :func:`pysdic.build_chains_transformation_term` for the description of the modes and arguments.
@@ -857,7 +869,8 @@ def optimize_chains_transformation_parameters(
     .. note::
 
         The given transformations are not modified. Set the optimized parameters yourself,
-        for example with ``T_0.parameters = p_0``.
+        for example with ``T_0.parameters = p_0``. The parameters tried by the solver must be
+        accepted by the transformations (see :func:`pysdic.build_chains_transformation_term`).
 
     .. seealso::
 
@@ -941,7 +954,8 @@ def optimize_transformation_parameters(
     .. note::
 
         The given transformation is not modified. Set the optimized parameters yourself,
-        for example with ``transformation.parameters = p``.
+        for example with ``transformation.parameters = p``. The parameters tried by the solver
+        must be accepted by the transformation (see :func:`pysdic.build_chains_transformation_term`).
 
     .. seealso::
 

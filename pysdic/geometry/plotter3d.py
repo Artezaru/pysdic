@@ -1004,11 +1004,7 @@ class Plotter3D(RequiresOptionalMixin):
             raise ValueError(
                 f"Visualization is only supported for meshes with E <= 3. Got E={mesh.n_dimensions}."
             )
-        vtk_cell_type = mesh._get_vtk_cell_type()
-        if vtk_cell_type is None:
-            raise ValueError(
-                "Cannot visualize a mesh without element type. Set 'mesh.element_type' first."
-            )
+        vtk_cell_type = fem.get_element_type_properties(mesh.element_type)["vtk_cell_type"]
         show_vertices = _validate_bool(show_vertices, "show_vertices")
         show_edges = _validate_bool(show_edges, "show_edges")
         show_faces = _validate_bool(show_faces, "show_faces")
@@ -1210,6 +1206,10 @@ class Plotter3D(RequiresOptionalMixin):
         ValueError
             If the points are not consistent with the mesh, or if an input has a wrong
             shape (see :meth:`add_point_cloud`).
+
+        IndexError
+            If a point refers to an element out of the mesh (see
+            :meth:`pysdic.Mesh.validate_integration_points`).
 
         """
         if not isinstance(mesh, Mesh):

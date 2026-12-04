@@ -34,8 +34,15 @@ import numpy
 
 from .._optionals import import_optional
 from .._validation import _as_array, _validate_bool, _validate_integer, _validate_real
-from ._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
-from ._validation import _validate_connectivity, _validate_element_type
+from .element_types import get_element_type_properties
+from ._reference_element import (
+    _barycentric_to_natural,
+    _clamp_to_reference_element,
+    _inside_reference_element,
+    _map_reference_points,
+    _subdivide_reference_element,
+)
+from ._validation import _check_scope, _validate_connectivity
 from .adjacency import assemble_elements_adjacency_graph
 from .shape_functions import compute_shape_functions
 
@@ -44,15 +51,6 @@ __all__ = [
     "triangle_3_cast_rays",
     "cast_rays",
 ]
-
-
-# Default number of subdivisions of each edge of the elements for the first
-# approximation of the intersections (see cast_rays)
-_DEFAULT_SUBDIVISIONS = {
-    "triangle_6": 2,
-    "quadrangle_4": 1,
-    "quadrangle_8": 2,
-}
 
 
 # =============================================================================
@@ -73,22 +71,18 @@ def _validate_rays(ray_origins: ArrayLike, ray_directions: ArrayLike) -> Tuple[n
 
 
 def _validate_surface_mesh(
-    vertices_coordinates: ArrayLike, connectivity_array: ArrayLike, element_type: str
+    feature: str, vertices_coordinates: ArrayLike, connectivity_array: ArrayLike, element_type: str
 ) -> Tuple[numpy.ndarray, numpy.ndarray, str]:
     # 3D surface mesh (K = 2, E = 3) with finite vertices
-    element_type = _validate_element_type(element_type)
-    properties = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[element_type]
-    if properties["expected_K"] != 2:
-        raise ValueError(
-            f"Rays can only intersect surface elements (K = 2). Got element type "
-            f"'{element_type}' with K={properties['expected_K']}."
-        )
     vertices_coordinates = _as_array(
         vertices_coordinates, "vertices_coordinates", numpy.float64,
-        shape=(None, 3), shape_hint="(N_v, 3)", finite=True,
+        shape=(None, None), shape_hint="(N_v, 3)", finite=True,
     )
+    element_type = _check_scope(feature, element_type, vertices_coordinates.shape[1], K=(2,), E=(3,))
     connectivity_array, _ = _validate_connectivity(
-        connectivity_array, vertices_coordinates.shape[0] or None, properties["expected_N_vpe"]
+        connectivity_array,
+        vertices_coordinates.shape[0] or None,
+        get_element_type_properties(element_type)["expected_N_vpe"],
     )
     return vertices_coordinates, connectivity_array, element_type
 
@@ -110,54 +104,6 @@ def _triangle_intersections(
         v = numpy.einsum("mc,mc->m", ray_directions, q) / determinant
         t = numpy.einsum("mc,mc->m", edge_2, q) / determinant
     return numpy.stack((u, v), axis=1), t
-
-
-def _subdivide_reference_element(element_type: str, n_subdivisions: int) -> Tuple[numpy.ndarray, numpy.ndarray]:
-    # Regular subdivision of the reference element into triangles, with n_subdivisions
-    # segments per edge. Returns the natural coordinates of the sub-vertices (S_v, 2) and
-    # the sub-triangles (S_t, 3).
-    n = n_subdivisions
-    if element_type.startswith("quadrangle"):
-        # Reference square [-1, 1]^2: (n + 1)^2 vertices, 2 n^2 triangles
-        coordinates = numpy.linspace(-1.0, 1.0, n + 1)
-        xi, eta = numpy.meshgrid(coordinates, coordinates, indexing="xy")
-        vertices = numpy.stack((xi.ravel(), eta.ravel()), axis=1)  # index = j (n + 1) + i
-        i, j = numpy.meshgrid(numpy.arange(n), numpy.arange(n), indexing="xy")
-        a = (j * (n + 1) + i).ravel()  # (xi_i, eta_j)
-        b, c, d = a + 1, a + n + 2, a + n + 1  # (i+1, j), (i+1, j+1), (i, j+1)
-        triangles = numpy.concatenate((numpy.stack((a, b, c), axis=1), numpy.stack((a, c, d), axis=1)))
-    else:
-        # Reference triangle {xi, eta >= 0, xi + eta <= 1}: (n + 1)(n + 2) / 2 vertices, n^2 triangles
-        i, j = numpy.meshgrid(numpy.arange(n + 1), numpy.arange(n + 1), indexing="xy")
-        keep = (i + j) <= n
-        i, j = i[keep], j[keep]
-        vertices = numpy.stack((i / n, j / n), axis=1).astype(numpy.float64)
-        index = -numpy.ones((n + 1, n + 1), dtype=numpy.int64)
-        index[i, j] = numpy.arange(i.size)
-        upward = [(index[a, b], index[a + 1, b], index[a, b + 1]) for a in range(n) for b in range(n - a)]
-        downward = [(index[a + 1, b], index[a + 1, b + 1], index[a, b + 1]) for a in range(n) for b in range(n - a - 1)]
-        triangles = numpy.array(upward + downward, dtype=numpy.int64).reshape((-1, 3))
-    return vertices, triangles
-
-
-def _clamp_to_reference_element(xi: numpy.ndarray, element_type: str) -> numpy.ndarray:
-    # Move natural coordinates (N, 2) just outside the reference element (rounding errors)
-    # onto its boundary: [-1, 1]^2 for the quadrangles, the unit triangle for the triangles
-    if element_type.startswith("quadrangle"):
-        return numpy.clip(xi, -1.0, 1.0)
-    xi = numpy.clip(xi, 0.0, None)
-    excess = xi.sum(axis=1) - 1.0
-    outside = excess > 0
-    xi[outside] -= excess[outside, numpy.newaxis] / 2.0
-    return numpy.clip(xi, 0.0, 1.0)
-
-
-# Center of the reference elements: initial guess of the Newton iterations in the
-# neighboring elements (see cast_rays, option retry_neighbors)
-_REFERENCE_CENTER = {
-    "triangle": (1.0 / 3.0, 1.0 / 3.0),
-    "quadrangle": (0.0, 0.0),
-}
 
 
 def _newton_intersections(
@@ -196,11 +142,156 @@ def _newton_intersections(
         converged[regular[done]] = True
         active[regular[done]] = False
 
-    inside = numpy.all(
-        numpy.isfinite(compute_shape_functions(xi, element_type, default=numpy.nan, tolerance=tolerance)),
-        axis=1,
-    )
+    inside = _inside_reference_element(xi, element_type, tolerance)
     return converged & inside & (t >= 0)
+
+def _open3d_first_hits(
+    open3d, vertices_coordinates: numpy.ndarray, connectivity_array: numpy.ndarray,
+    ray_origins: numpy.ndarray, ray_directions: numpy.ndarray,
+) -> numpy.ndarray:
+    # Index of the first triangle hit by each ray with the ray casting scene of Open3D
+    # (single precision), -1 for the rays without intersection. The scene and the rays
+    # must not be empty.
+    o3d_mesh = open3d.t.geometry.TriangleMesh()
+    o3d_mesh.vertex.positions = open3d.core.Tensor(
+        vertices_coordinates.astype(numpy.float32), dtype=open3d.core.float32
+    )
+    o3d_mesh.triangle.indices = open3d.core.Tensor(
+        connectivity_array.astype(numpy.int32), dtype=open3d.core.int32
+    )
+    scene = open3d.t.geometry.RaycastingScene()
+    scene.add_triangles(o3d_mesh)
+    rays = numpy.concatenate((ray_origins, ray_directions), axis=1).astype(numpy.float32)
+    results = scene.cast_rays(open3d.core.Tensor(rays, dtype=open3d.core.float32))
+
+    hit = numpy.isfinite(results["t_hit"].numpy())  # (N_r,)
+    hit_triangles = numpy.full(ray_origins.shape[0], -1, dtype=numpy.int64)
+    hit_triangles[hit] = results["primitive_ids"].numpy()[hit]
+    return hit_triangles
+
+
+def _first_approximation(
+    element_vertices: numpy.ndarray,
+    element_type: str,
+    ray_origins: numpy.ndarray,
+    ray_directions: numpy.ndarray,
+    n_subdivisions: int,
+) -> Tuple[numpy.ndarray, numpy.ndarray]:
+    # Intersections of the rays with the elements (N_e, N_vpe, 3) subdivided into flat
+    # triangles. Returns the element (N_r,) of each ray (-1 if none) and the natural
+    # coordinates (N_r, 2) of the intersection in this element (NaN if none).
+    sub_natural, sub_triangles = _subdivide_reference_element(element_type, n_subdivisions)
+    S_v, S_t = sub_natural.shape[0], sub_triangles.shape[0]
+    N_e = element_vertices.shape[0]
+    sub_vertices = _map_reference_points(sub_natural, element_type, element_vertices)  # (N_e, S_v, 3)
+    sub_connectivity = sub_triangles[numpy.newaxis] + (S_v * numpy.arange(N_e))[:, numpy.newaxis, numpy.newaxis]
+    sub_uv, sub_indices = triangle_3_cast_rays(
+        sub_vertices.reshape((-1, 3)), sub_connectivity.reshape((-1, 3)), ray_origins, ray_directions
+    )
+
+    # Sub-triangle -> element, and barycentric (u, v) in the sub-triangle -> natural coordinates
+    hit = sub_indices >= 0
+    elements = numpy.full(ray_origins.shape[0], -1, dtype=numpy.int64)
+    elements[hit] = sub_indices[hit] // S_t
+    corners = sub_natural[sub_triangles[sub_indices[hit] % S_t]]  # (M, 3, 2)
+    xi = numpy.full((ray_origins.shape[0], 2), numpy.nan, dtype=numpy.float64)
+    xi[hit] = _barycentric_to_natural(corners, sub_uv[hit])
+    return elements, xi
+
+
+def _retry_in_neighbors(
+    connectivity_array: numpy.ndarray,
+    element_vertices: numpy.ndarray,
+    element_type: str,
+    O: numpy.ndarray,
+    d: numpy.ndarray,
+    elements: numpy.ndarray,
+    t_init: numpy.ndarray,
+    max_iteration: int,
+    tolerance: float,
+) -> Tuple[numpy.ndarray, numpy.ndarray, numpy.ndarray, numpy.ndarray]:
+    # Newton iterations of the rays (M,) in the elements at a distance <= 1 of their element:
+    # the element itself (restarted from the center of the reference element, the first start
+    # may have converged to a root of the polynomial extension of the surface) and the elements
+    # sharing a vertex with it, from the distance t_init. Returns the rays (R,) with a valid
+    # intersection and, for each, the one with the smallest distance: element (R,), natural
+    # coordinates (R, 2) and distance (R,).
+    graph = assemble_elements_adjacency_graph(connectivity_array).tolil()
+    graph.setdiag(True)
+    graph = graph.tocsr()
+    graph.sort_indices()
+
+    # Pairs (ray, candidate element)
+    counts = numpy.diff(graph.indptr)[elements]
+    pair_rays = numpy.repeat(numpy.arange(elements.size), counts)
+    local = numpy.arange(pair_rays.size) - numpy.repeat(numpy.cumsum(counts) - counts, counts)
+    pair_elements = graph.indices[numpy.repeat(graph.indptr[elements], counts) + local]
+
+    center = numpy.asarray(get_element_type_properties(element_type)["reference_center"], dtype=numpy.float64)
+    pair_xi = numpy.tile(center, (pair_rays.size, 1))
+    pair_t = t_init[pair_rays].copy()
+    pair_valid = _newton_intersections(
+        element_vertices[pair_elements], O[pair_rays], d[pair_rays], pair_xi, pair_t,
+        element_type, max_iteration, tolerance,
+    )
+
+    # For each ray, the valid intersection with the smallest distance t
+    pair_rays, pair_elements = pair_rays[pair_valid], pair_elements[pair_valid]
+    pair_xi, pair_t = pair_xi[pair_valid], pair_t[pair_valid]
+    order = numpy.lexsort((pair_t, pair_rays))
+    retried, first = numpy.unique(pair_rays[order], return_index=True)
+    selected = order[first]
+    return retried, pair_elements[selected], pair_xi[selected], pair_t[selected]
+
+
+def _cast_rays_with_newton(
+    vertices_coordinates: numpy.ndarray,
+    connectivity_array: numpy.ndarray,
+    element_type: str,
+    ray_origins: numpy.ndarray,
+    ray_directions: numpy.ndarray,
+    n_subdivisions: int,
+    max_iteration: int,
+    tolerance: float,
+    retry_neighbors: bool,
+) -> Tuple[numpy.ndarray, numpy.ndarray]:
+    # Intersections with curved surface elements (inputs validated), see cast_rays
+    element_vertices = vertices_coordinates[connectivity_array]  # (N_e, N_vpe, 3)
+
+    # 1. First approximation with the subdivided elements
+    sub_elements, sub_xi = _first_approximation(
+        element_vertices, element_type, ray_origins, ray_directions, n_subdivisions
+    )
+    rays = numpy.flatnonzero(sub_elements >= 0)  # (M,) rays hitting a sub-triangle
+    elements, xi = sub_elements[rays], sub_xi[rays]
+
+    # 2. Newton iterations on X(xi) - O - t d = 0, from the first approximation and its
+    # projection t on the ray
+    X_e = element_vertices[elements]  # (M, N_vpe, 3)
+    O, d = ray_origins[rays], ray_directions[rays]
+    X = numpy.einsum("mv,mvc->mc", compute_shape_functions(xi, element_type, default=None), X_e)
+    t = numpy.einsum("mc,mc->m", X - O, d) / numpy.einsum("mc,mc->m", d, d)
+    t_init = t.copy()
+    valid = _newton_intersections(X_e, O, d, xi, t, element_type, max_iteration, tolerance)
+
+    # 3. Optional: the rays rejected in their element are searched in its neighbors
+    if retry_neighbors and not numpy.all(valid):
+        rejected = numpy.flatnonzero(~valid)
+        retried, retried_elements, retried_xi, retried_t = _retry_in_neighbors(
+            connectivity_array, element_vertices, element_type, O[rejected], d[rejected],
+            elements[rejected], t_init[rejected], max_iteration, tolerance,
+        )
+        retried = rejected[retried]
+        elements[retried], xi[retried], t[retried] = retried_elements, retried_xi, retried_t
+        valid[retried] = True
+
+    # Points accepted within the tolerance are moved onto the reference element, so that
+    # they are inside their element for the strict checks of the other functions
+    natural_coordinates = numpy.full((ray_origins.shape[0], 2), numpy.nan, dtype=numpy.float64)
+    element_indices = numpy.full(ray_origins.shape[0], -1, dtype=numpy.int64)
+    natural_coordinates[rays[valid]] = _clamp_to_reference_element(xi[valid], element_type)
+    element_indices[rays[valid]] = elements[valid]
+    return natural_coordinates, element_indices
 
 
 # =============================================================================
@@ -294,39 +385,25 @@ def triangle_3_cast_rays(
     """
     open3d = import_optional("open3d", "pysdic.fem.triangle_3_cast_rays")
     vertices_coordinates, connectivity_array, _ = _validate_surface_mesh(
-        vertices_coordinates, connectivity_array, "triangle_3"
+        "pysdic.fem.triangle_3_cast_rays", vertices_coordinates, connectivity_array, "triangle_3"
     )
     ray_origins, ray_directions = _validate_rays(ray_origins, ray_directions)
 
+    # 1. Intersected triangle of each ray with Open3D (single precision), -1 if none
     N_r = ray_origins.shape[0]
-    natural_coordinates = numpy.full((N_r, 2), numpy.nan, dtype=numpy.float64)
-    element_indices = numpy.full(N_r, -1, dtype=numpy.int64)
     if N_r == 0 or connectivity_array.shape[0] == 0:
-        return natural_coordinates, element_indices
+        hit_triangles = numpy.full(N_r, -1, dtype=numpy.int64)  # Nothing to intersect
+    else:
+        hit_triangles = _open3d_first_hits(open3d, vertices_coordinates, connectivity_array, ray_origins, ray_directions)
+    hit = hit_triangles >= 0
 
-    # First intersection with Open3D (single precision)
-    o3d_mesh = open3d.t.geometry.TriangleMesh()
-    o3d_mesh.vertex.positions = open3d.core.Tensor(
-        vertices_coordinates.astype(numpy.float32), dtype=open3d.core.float32
-    )
-    o3d_mesh.triangle.indices = open3d.core.Tensor(
-        connectivity_array.astype(numpy.int32), dtype=open3d.core.int32
-    )
-    scene = open3d.t.geometry.RaycastingScene()
-    scene.add_triangles(o3d_mesh)
-    rays = numpy.concatenate((ray_origins, ray_directions), axis=1).astype(numpy.float32)
-    results = scene.cast_rays(open3d.core.Tensor(rays, dtype=open3d.core.float32))
-
-    hit = numpy.isfinite(results["t_hit"].numpy())  # (N_r,)
-    hit_triangles = results["primitive_ids"].numpy()[hit].astype(numpy.int64)
-
-    # Natural coordinates in double precision in the intersected triangles
-    triangles = vertices_coordinates[connectivity_array[hit_triangles]]  # (M, 3, 3)
+    # 2. Natural coordinates in double precision in the intersected triangles. Single
+    # precision errors near the edges: the point is moved onto the reference triangle
+    triangles = vertices_coordinates[connectivity_array[hit_triangles[hit]]]  # (M, 3, 3)
     uv, _ = _triangle_intersections(triangles, ray_origins[hit], ray_directions[hit])
-    # Single precision errors near the edges: move the point onto the reference triangle
+    natural_coordinates = numpy.full((N_r, 2), numpy.nan, dtype=numpy.float64)
     natural_coordinates[hit] = _clamp_to_reference_element(uv, "triangle_3")
-    element_indices[hit] = hit_triangles
-    return natural_coordinates, element_indices
+    return natural_coordinates, hit_triangles
 
 
 # =============================================================================
@@ -415,8 +492,9 @@ def cast_rays(
 
     n_subdivisions: Optional[Integral], optional (default: ``None``)
         The number of segments per edge of the reference element for the first
-        approximation (:math:`\geq 1`). By default, 1 for ``quadrangle_4`` (2 triangles
-        per element) and 2 for the quadratic elements. Ignored for ``triangle_3``.
+        approximation (:math:`\geq 1`). By default, the order of the element: 1 for
+        ``quadrangle_4`` (2 triangles per element) and 2 for the quadratic elements. Ignored
+        for ``triangle_3``.
 
     max_iteration: Integral, optional (default: ``20``)
         The maximum number of Newton iterations (:math:`\geq 1`). Ignored for
@@ -468,85 +546,28 @@ def cast_rays(
 
     """
     vertices_coordinates, connectivity_array, element_type = _validate_surface_mesh(
-        vertices_coordinates, connectivity_array, element_type
+        "pysdic.fem.cast_rays", vertices_coordinates, connectivity_array, element_type
     )
-    if element_type == "triangle_3":
-        return triangle_3_cast_rays(vertices_coordinates, connectivity_array, ray_origins, ray_directions)
-
+    ray_origins, ray_directions = _validate_rays(ray_origins, ray_directions)
     n_subdivisions = _validate_integer(n_subdivisions, "n_subdivisions", min_value=1, allow_none=True)
-    if n_subdivisions is None:
-        n_subdivisions = _DEFAULT_SUBDIVISIONS[element_type]
     max_iteration = _validate_integer(max_iteration, "max_iteration", min_value=1)
     tolerance = _validate_real(tolerance, "tolerance", positive=True, finite=True)
     retry_neighbors = _validate_bool(retry_neighbors, "retry_neighbors")
-    ray_origins, ray_directions = _validate_rays(ray_origins, ray_directions)
-    N_e = connectivity_array.shape[0]
 
-    # 1. First approximation with the subdivided elements
-    sub_natural, sub_triangles = _subdivide_reference_element(element_type, n_subdivisions)
-    S_v, S_t = sub_natural.shape[0], sub_triangles.shape[0]
-    sub_shape_functions = compute_shape_functions(sub_natural, element_type)  # (S_v, N_vpe)
-    element_vertices = vertices_coordinates[connectivity_array]  # (N_e, N_vpe, 3)
-    sub_vertices = numpy.einsum("sv,evc->esc", sub_shape_functions, element_vertices)  # (N_e, S_v, 3)
-    sub_connectivity = sub_triangles[numpy.newaxis] + (S_v * numpy.arange(N_e))[:, numpy.newaxis, numpy.newaxis]
-
-    sub_uv, sub_indices = triangle_3_cast_rays(
-        sub_vertices.reshape((-1, 3)), sub_connectivity.reshape((-1, 3)), ray_origins, ray_directions
-    )
-    N_r = ray_origins.shape[0]
-    natural_coordinates = numpy.full((N_r, 2), numpy.nan, dtype=numpy.float64)
-    element_indices = numpy.full(N_r, -1, dtype=numpy.int64)
-    rays = numpy.flatnonzero(sub_indices >= 0)
-    if rays.size == 0:
-        return natural_coordinates, element_indices
-
-    elements = sub_indices[rays] // S_t
-    corners = sub_natural[sub_triangles[sub_indices[rays] % S_t]]  # (M, 3, 2)
-    u, v = sub_uv[rays, 0:1], sub_uv[rays, 1:2]
-    xi = (1.0 - u - v) * corners[:, 0] + u * corners[:, 1] + v * corners[:, 2]  # (M, 2)
-
-    # 2. Newton iterations on X(xi) - O - t d = 0
-    X_e = element_vertices[elements]  # (M, N_vpe, 3)
-    O, d = ray_origins[rays], ray_directions[rays]
-    X = numpy.einsum("mv,mvc->mc", compute_shape_functions(xi, element_type, default=None), X_e)
-    t = numpy.einsum("mc,mc->m", X - O, d) / numpy.einsum("mc,mc->m", d, d)  # Projection on the ray
-    t_init = t.copy()
-    valid = _newton_intersections(X_e, O, d, xi, t, element_type, max_iteration, tolerance)
-
-    # 3. Optional: the rays rejected in their element are searched in its neighbors
-    if retry_neighbors and not numpy.all(valid):
-        rejected = numpy.flatnonzero(~valid)
-        # Elements at a distance <= 1: the element itself (Newton restarted from the center of
-        # the element, the first start may have converged to a root of the polynomial
-        # extension of the surface) and the elements sharing a vertex with it
-        graph = assemble_elements_adjacency_graph(connectivity_array).tolil()
-        graph.setdiag(True)
-        graph = graph.tocsr()
-        graph.sort_indices()
-        counts = numpy.diff(graph.indptr)[elements[rejected]]
-        pair_rays = numpy.repeat(rejected, counts)  # Index in the rays of the first pass
-        local = numpy.arange(pair_rays.size) - numpy.repeat(numpy.cumsum(counts) - counts, counts)
-        pair_elements = graph.indices[numpy.repeat(graph.indptr[elements[rejected]], counts) + local]
-        if pair_rays.size > 0:
-            center = _REFERENCE_CENTER["quadrangle" if element_type.startswith("quadrangle") else "triangle"]
-            pair_xi = numpy.tile(numpy.asarray(center, dtype=numpy.float64), (pair_rays.size, 1))
-            pair_t = t_init[pair_rays].copy()
-            pair_valid = _newton_intersections(
-                element_vertices[pair_elements], O[pair_rays], d[pair_rays], pair_xi, pair_t,
-                element_type, max_iteration, tolerance,
-            )
-            # For each ray, the valid intersection with the smallest distance t
-            pair_rays, pair_elements = pair_rays[pair_valid], pair_elements[pair_valid]
-            pair_xi, pair_t = pair_xi[pair_valid], pair_t[pair_valid]
-            order = numpy.lexsort((pair_t, pair_rays))
-            retried, first = numpy.unique(pair_rays[order], return_index=True)
-            selected = order[first]
-            xi[retried], t[retried] = pair_xi[selected], pair_t[selected]
-            elements[retried] = pair_elements[selected]
-            valid[retried] = True
-
-    # Points accepted within the tolerance are moved onto the reference element, so that
-    # they are inside their element for the strict checks of the other functions
-    natural_coordinates[rays[valid]] = _clamp_to_reference_element(xi[valid], element_type)
-    element_indices[rays[valid]] = elements[valid]
+    properties = get_element_type_properties(element_type)
+    if element_type == "triangle_3":
+        # Flat triangles: exact intersections
+        natural_coordinates, element_indices = triangle_3_cast_rays(
+            vertices_coordinates, connectivity_array, ray_origins, ray_directions
+        )
+    elif properties["expected_K"] == 2:
+        # Curved (or warped) surface elements: subdivision and Newton iterations
+        if n_subdivisions is None:
+            n_subdivisions = properties["order"]
+        natural_coordinates, element_indices = _cast_rays_with_newton(
+            vertices_coordinates, connectivity_array, element_type, ray_origins, ray_directions,
+            n_subdivisions, max_iteration, tolerance, retry_neighbors,
+        )
+    else:
+        raise RuntimeError(f"[INTERNAL] No ray casting method for the element type '{element_type}'.")
     return natural_coordinates, element_indices

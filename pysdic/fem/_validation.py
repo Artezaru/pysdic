@@ -44,7 +44,7 @@ from .._validation import (
     _validate_integer,
     _validate_str,
 )
-from ._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
+from .element_types import get_element_type_properties, list_element_types
 
 
 def _validate_element_type(element_type: str) -> str:
@@ -59,8 +59,98 @@ def _validate_element_type(element_type: str) -> str:
     """
     element_type = _validate_str(element_type, "element_type").lower()
     return _validate_choice(
-        element_type, "element_type", tuple(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES)
+        element_type, "element_type", list_element_types()
     )
+
+
+def _check_scope(
+    feature: str,
+    element_type: str,
+    n_dimensions: Optional[int] = None,
+    *,
+    K: Optional[Tuple[int, ...]] = None,
+    E: Optional[Tuple[int, ...]] = None,
+    same_dimension: bool = False,
+) -> str:
+    r"""
+    Check that an operation is defined for an element type (and a space dimension), and
+    return the validated element type.
+
+    .. important::
+
+        Internal use only. Shared by all the operations of the package, so that an operation
+        out of its scope always raises the same error.
+
+    An operation is defined for an element type and a dimension :math:`E` of the space if it is
+    defined for **all the points of every element**. The checks are:
+
+    - the element type is supported, and its topological dimension :math:`K` is in ``K`` (if
+      given);
+    - if ``n_dimensions`` is given: :math:`E \geq K` (an element cannot be embedded in a space
+      of lower dimension), :math:`E` is in ``E`` (if given), and :math:`E = K` if
+      ``same_dimension``.
+
+    Parameters
+    ----------
+    feature: str
+        The name of the operation, written in the errors (its public path, e.g. ``"pysdic.Mesh.cast_rays"``).
+
+    element_type: str
+        The element type (case insensitive).
+
+    n_dimensions: Optional[int], optional
+        The dimension :math:`E` of the space of the vertices. If None, only the element type is
+        checked.
+
+    K: Optional[Tuple[int, ...]], optional
+        The topological dimensions for which the operation is defined. By default, all.
+
+    E: Optional[Tuple[int, ...]], optional
+        The dimensions of the space for which the operation is defined. By default, all
+        (:math:`E \geq K`).
+
+    same_dimension: bool, optional (default: ``False``)
+        If True, the operation requires :math:`E = K` (e.g. locating points in the elements).
+
+    Returns
+    -------
+    str
+        The validated element type (lower case).
+
+    Raises
+    ------
+    ValueError
+        If the element type is not supported or the operation is not defined for it.
+
+    """
+    element_type = _validate_element_type(element_type)
+    element_K = get_element_type_properties(element_type)["expected_K"]
+
+    def allowed(values: Tuple[int, ...]) -> str:
+        return f"= {values[0]}" if len(values) == 1 else f"in {{{', '.join(map(str, values))}}}"
+
+    if K is not None and element_K not in K:
+        raise ValueError(
+            f"'{feature}' is only defined for elements of topological dimension K {allowed(K)}. "
+            f"Got element type '{element_type}' with K={element_K}."
+        )
+    if n_dimensions is None:
+        return element_type
+    if n_dimensions < element_K:
+        raise ValueError(
+            f"'{feature}': the elements '{element_type}' (K={element_K}) need a space of dimension "
+            f"E >= {element_K}. Got E={n_dimensions}."
+        )
+    if E is not None and n_dimensions not in E:
+        raise ValueError(
+            f"'{feature}' is only defined in a space of dimension E {allowed(E)}. Got E={n_dimensions}."
+        )
+    if same_dimension and n_dimensions != element_K:
+        raise ValueError(
+            f"'{feature}' is only defined for elements of the dimension of the space (K = E). Got "
+            f"element type '{element_type}' with K={element_K} in a space of dimension E={n_dimensions}."
+        )
+    return element_type
 
 
 def _validate_n_vertices(

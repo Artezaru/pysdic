@@ -164,11 +164,13 @@ def compute_interpolated_displacements(
         values = numpy.repeat(known, len(frames), axis=0)
     elif method == "cubic":
         values = CubicSpline(known_times, known, axis=0)(targets)
-    else:
+    elif method == "linear":
         after = numpy.clip(numpy.searchsorted(known_times, targets, side="right"), 1, known_times.size - 1)
         alpha = (targets - known_times[after - 1]) / (known_times[after] - known_times[after - 1])
         alpha = alpha[:, numpy.newaxis, numpy.newaxis]
         values = (1.0 - alpha) * known[after - 1] + alpha * known[after]
+    else:
+        raise RuntimeError(f"[INTERNAL] Unknown interpolation method {method!r}.")
     return {frame: values[k] for k, frame in enumerate(frames)}
 
 

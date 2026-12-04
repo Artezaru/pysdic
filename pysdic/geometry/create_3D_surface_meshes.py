@@ -29,6 +29,7 @@ import numpy
 from .._optionals import import_optional
 from .._validation import (
     _validate_bool,
+    _validate_choice,
     _validate_real,
 )
 from .mesh import Mesh
@@ -41,7 +42,6 @@ from .grid_meshes import (
     _create_vertices_uvmap,
     _grid_axis,
     _uv_fractions,
-    _validate_uv_mode,
 )
 
 if TYPE_CHECKING:
@@ -102,7 +102,7 @@ def _heightmap_mesh(
     x_bounds, y_bounds, x_array, y_array, n_x, n_y, direct, uv_layout, uv_mode,
 ) -> Mesh:
     # quadrangle_4 mesh of a height surface z = f(x, y) (grid (n_x, n_y)), in the local frame
-    uv_mode = _validate_uv_mode(uv_mode, _UV_MODES)
+    uv_mode = _validate_choice(uv_mode, "uv_mode", _UV_MODES)
     x = _grid_axis(x_bounds, x_array, n_x, ("x_bounds", "x_array", "n_x"))
     y = _grid_axis(y_bounds, y_array, n_y, ("y_bounds", "y_array", "n_y"))
     x_grid, y_grid = numpy.meshgrid(x, y, indexing="ij")  # (n_x, n_y)
@@ -121,7 +121,7 @@ def _cylindrical_mesh(
 ) -> Tuple[Mesh, int, int]:
     # quadrangle_4 mesh of a cylindrical surface r = f(theta, h) (grid (n_t, n_h)) in the local frame, n_t, n_h
     close = _validate_bool(close, "close")
-    uv_mode = _validate_uv_mode(uv_mode, _UV_MODES)
+    uv_mode = _validate_choice(uv_mode, "uv_mode", _UV_MODES)
     t = _grid_axis(t_bounds, t_array, n_t, ("t_bounds", "t_array", "n_t"))
     _check_angle_span(t, close, "theta (t_bounds or t_array)")
     h = _grid_axis(h_bounds, h_array, n_h, ("h_bounds", "h_array", "n_h"))
@@ -144,7 +144,7 @@ def _spherical_mesh(
     # x axis of the grid, the latitude the y axis) in the local frame, the latitudes (n_lat,), the
     # longitudes (n_lon,) and the UV map of the grid (n_lon (+1), n_lat, 2)
     close = _validate_bool(close, "close")
-    uv_mode = _validate_uv_mode(uv_mode, _UV_MODES_ANGLE)
+    uv_mode = _validate_choice(uv_mode, "uv_mode", _UV_MODES_ANGLE)
     lat = _grid_axis(lat_bounds, lat_array, n_lat, ("lat_bounds", "lat_array", "n_lat"))
     lon = _grid_axis(lon_bounds, lon_array, n_lon, ("lon_bounds", "lon_array", "n_lon"))
     if numpy.any(numpy.abs(lat) > 0.5 * numpy.pi):
@@ -975,18 +975,13 @@ def create_3d_triangle_3_spherical(
             triangles, uvmap = numpy.stack((pole, a, b), axis=1), numpy.concatenate((uv_pole, uv_a, uv_b), axis=1)
         fans[name] = (numpy.array([[0.0, 0.0, radius * numpy.sin(pole_lat)]]), triangles, uvmap)
 
-    # South pole, grid, north pole (vertices and elements)
-    coordinates, elements, uvmaps = [], [], []
-    for name, grid_part in (("south", None), ("grid", True), ("north", None)):
-        if grid_part:
-            coordinates.append(mesh.vertices._coordinates)
-            elements.append(mesh.connectivity._elements + s)
-            uvmaps.append(mesh.uvmap)
-        elif name in fans:
-            pole_coordinates, triangles, uvmap = fans[name]
-            coordinates.append(pole_coordinates)
-            elements.append(triangles)
-            uvmaps.append(uvmap)
+    # South pole, grid, north pole (vertices, elements and UV map)
+    parts = [(mesh.vertices._coordinates, mesh.connectivity._elements + s, mesh.uvmap)]
+    if "south" in fans:
+        parts.insert(0, fans["south"])
+    if "north" in fans:
+        parts.append(fans["north"])
+    coordinates, elements, uvmaps = zip(*parts)
 
     mesh = Mesh(numpy.concatenate(coordinates), numpy.concatenate(elements), element_type="triangle_3")
     mesh.uvmap = numpy.concatenate(uvmaps)

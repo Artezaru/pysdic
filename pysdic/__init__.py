@@ -110,6 +110,9 @@ from .geometry.mesh_conversion import (
     quadrangle_4_to_triangle_3,
     triangle_3_to_triangle_6,
     quadrangle_4_to_quadrangle_8,
+    hexahedron_8_to_tetrahedron_4,
+    tetrahedron_4_to_tetrahedron_10,
+    hexahedron_8_to_hexahedron_20,
 )
 from .geometry.grid_meshes import create_grid_quadrangle_4_mesh
 from .geometry.create_3D_surface_meshes import (
@@ -126,6 +129,13 @@ from .geometry.create_2D_surface_meshes import (
     create_2d_quadrangle_4_polar,
     create_2d_triangle_3_polar,
 )
+from .geometry.create_3D_volume_meshes import (
+    create_grid_hexahedron_8_mesh,
+    create_3d_hexahedron_8_box,
+    create_3d_tetrahedron_4_box,
+    create_3d_hexahedron_8_cylindrical,
+    create_3d_tetrahedron_4_cylindrical,
+)
 from .geometry.plotter3d import Plotter3D
 
 # =============================================================================
@@ -139,6 +149,7 @@ from .imaging.mesh_projection import (
     compute_projected_bounding_box,
     compute_projected_roi,
     compute_projected_mesh_mask,
+    compute_projected_elements_map,
     compute_projected_elements_areas,
     compute_projected_uvmap,
     compute_visibility,
@@ -272,6 +283,9 @@ __all__ = [
     "quadrangle_4_to_triangle_3",
     "triangle_3_to_triangle_6",
     "quadrangle_4_to_quadrangle_8",
+    "hexahedron_8_to_tetrahedron_4",
+    "tetrahedron_4_to_tetrahedron_10",
+    "hexahedron_8_to_hexahedron_20",
     "create_grid_quadrangle_4_mesh",
     "create_3d_quadrangle_4_heightmap",
     "create_3d_triangle_3_heightmap",
@@ -283,6 +297,11 @@ __all__ = [
     "create_2d_triangle_3_rectangle",
     "create_2d_quadrangle_4_polar",
     "create_2d_triangle_3_polar",
+    "create_grid_hexahedron_8_mesh",
+    "create_3d_hexahedron_8_box",
+    "create_3d_tetrahedron_4_box",
+    "create_3d_hexahedron_8_cylindrical",
+    "create_3d_tetrahedron_4_cylindrical",
     "Plotter3D",
     # Imaging
     "Image",
@@ -293,6 +312,7 @@ __all__ = [
     "compute_projected_bounding_box",
     "compute_projected_roi",
     "compute_projected_mesh_mask",
+    "compute_projected_elements_map",
     "compute_projected_elements_areas",
     "compute_projected_uvmap",
     "compute_visibility",

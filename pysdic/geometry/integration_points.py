@@ -35,6 +35,7 @@ from ..core.serialization import (
 )
 from .._validation import (
     _validate_bool,
+    _validate_choice,
     _validate_integer,
     _as_array,
     _as_integer_array,
@@ -43,6 +44,7 @@ from .._validation import (
 )
 from ..fem._validation import _validate_element_type
 from ..fem.gauss_points import get_gauss_points
+from ..fem.grid_points import get_grid_points
 
 
 class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, Hdf5SerializerMixin):
@@ -80,7 +82,8 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
     .. important::
 
         The properties are stored in a :class:`pysdic.core.property_container.PropertyContainer` with
-        ``force_2d=True``, i.e. with shape :math:`(N_p, P)`. A container given by the
+        ``force_2d=True``, i.e. as 2D arrays of shape :math:`(N_p, P)`: a 1D array of shape
+        :math:`(N_p,)` is stored (and read back) with shape :math:`(N_p, 1)`. A container given by the
         user with other settings is accepted, but some operations may behave
         unexpectedly.
 
@@ -616,6 +619,78 @@ class IntegrationPoints(LockableMixin, JsonSerializerMixin, NpzSerializerMixin, 
             element_indices=numpy.repeat(numpy.arange(n_elements), n_gauss),
             weights=numpy.tile(gauss_weights, n_elements),
             n_topological_dimensions=gauss_points.shape[1],
+        )
+
+    @classmethod
+    def from_grid(
+        cls, element_type: str, n_elements: Integral, n: Integral, *, weights: str = "area"
+    ) -> IntegrationPoints:
+        r"""
+        Create a regular grid of :math:`n^K` points in each element of a mesh.
+
+        The grid points of the element type (see :func:`pysdic.fem.get_grid_points`: each edge
+        of the reference element is divided into :math:`n` segments, and a point is placed at
+        the center of each cell) are repeated for each element. The points are sorted by
+        element: the points :math:`e n^K` to :math:`(e + 1) n^K - 1` belong to the element
+        :math:`e`. The weight of each point is:
+
+        - ``weights="area"`` (default): the measure of its cell in the reference element
+          (midpoint rule), so that the weights of an element sum to the measure of the
+          reference element, as the Gauss weights;
+        - ``weights="unit"``: :math:`1.0`, each point counts the same in the sums over the
+          points (e.g. a correlation over the pixels).
+
+        .. seealso::
+
+            - :meth:`from_gauss_points` for the Gauss quadrature points.
+            - :meth:`filter_elements` (``renumber=False``) to keep the points of some
+              elements only.
+
+        Parameters
+        ----------
+        element_type: str
+            The type of the elements (case insensitive, see
+            :class:`pysdic.Connectivity`).
+
+        n_elements: Integral
+            The number of elements :math:`N_e` of the mesh (non-negative).
+
+        n: Integral
+            The number of subdivisions of each edge of the reference element
+            (:math:`n \geq 1`): :math:`n^2` points per element for a surface element.
+
+        weights: str, optional (default: ``"area"``)
+            ``"area"`` for the measure of the cell of each point, ``"unit"`` for :math:`1.0`.
+
+        Returns
+        -------
+        :class:`pysdic.IntegrationPoints`
+            :math:`N_p = N_e n^K` integration points, all located.
+
+        Examples
+        --------
+        .. code-block:: python
+            :linenos:
+
+            from pysdic import IntegrationPoints
+
+            integration_points = IntegrationPoints.from_grid("quadrangle_4", mesh.n_elements, 6)  # 36 points per element
+
+            # Only in some elements (e.g. a boolean mask of the elements to keep)
+            integration_points = integration_points.filter_elements(mask, renumber=False)
+
+        """
+        element_type = _validate_element_type(element_type)
+        n_elements = _validate_integer(n_elements, "n_elements", min_value=0)
+        weights = _validate_choice(weights, "weights", ("area", "unit"))
+
+        grid_points, grid_weights = get_grid_points(element_type, n, return_weights=True)
+        n_grid = grid_points.shape[0]
+        return cls(
+            natural_coordinates=numpy.tile(grid_points, (n_elements, 1)),
+            element_indices=numpy.repeat(numpy.arange(n_elements), n_grid),
+            weights=numpy.tile(grid_weights, n_elements) if weights == "area" else None,
+            n_topological_dimensions=grid_points.shape[1],
         )
 
     @classmethod

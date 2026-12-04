@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from typing import Optional, Tuple, Callable
 from numpy.typing import ArrayLike
-from numbers import Integral
+from numbers import Integral, Real
 
 import numpy
 
@@ -49,15 +49,6 @@ def _validate_uv_layout(uv_layout: Integral) -> int:
 
 _UV_MODES = ("index", "parametric")
 _UV_MODES_ANGLE = ("index", "parametric", "parametric-angle")
-
-
-def _validate_uv_mode(uv_mode: str, allowed: Tuple[str, ...]) -> str:
-    # UV mode: one of the allowed strings
-    if not isinstance(uv_mode, str):
-        raise TypeError(f"Input 'uv_mode' must be a string. Got type {type(uv_mode)}.")
-    if uv_mode not in allowed:
-        raise ValueError(f"Input 'uv_mode' must be one of {allowed}. Got {uv_mode!r}.")
-    return uv_mode
 
 
 def _index_uv_fractions(n: int, connect: bool) -> numpy.ndarray:
@@ -98,12 +89,16 @@ def _uv_fractions(
     # UV fractions along one axis of a grid with the parametric coordinates values (n,). conformal is the
     # change of variable of the "parametric-angle" mode along this axis (None: same as "parametric")
     if uv_mode == "index":
-        return _index_uv_fractions(values.size, connect)
-    if uv_mode == "parametric-angle" and conformal is not None:
-        values = conformal(values)
-    if connect and period is None:
-        raise ValueError(f"A connected axis ({name}) needs a period for a parametric UV map.")
-    return _parametric_uv_fractions(values, name, period if connect else None)
+        fractions = _index_uv_fractions(values.size, connect)
+    elif uv_mode in ("parametric", "parametric-angle"):
+        if uv_mode == "parametric-angle" and conformal is not None:
+            values = conformal(values)
+        if connect and period is None:
+            raise ValueError(f"A connected axis ({name}) needs a period for a parametric UV map.")
+        fractions = _parametric_uv_fractions(values, name, period if connect else None)
+    else:
+        raise RuntimeError(f"[INTERNAL] Unknown UV mode {uv_mode!r}.")
+    return fractions
 
 
 def _check_angle_span(values: numpy.ndarray, close: bool, name: str) -> None:
@@ -170,6 +165,8 @@ def _create_vertices_uvmap(fx: numpy.ndarray, fy: numpy.ndarray, uv_layout: int)
         uv_mapping = [upper_right, lower_right, upper_left, lower_left]
     elif uv_layout == 7:
         uv_mapping = [upper_right, upper_left, lower_right, lower_left]
+    else:
+        raise RuntimeError(f"[INTERNAL] Unknown UV layout {uv_layout!r}.")
 
     # Compute the UV mapping coordinates
     fx = numpy.asarray(fx, dtype=numpy.float64)  # (n_x,)
@@ -207,9 +204,9 @@ def _create_grid_quadrangle_4_mesh(
     # (n_x,) and (n_y,), or (n_x + 1,) and (n_y + 1,) for the connected axes (fictive vertex, fraction 1).
     # None: the "index" mode (uniform fractions)
     vertices = _as_array(vertices, "vertices", numpy.float64, shape=(None, None, None), shape_hint="(n_x, n_y, E)", finite=False)
-    if vertices.shape[0] < 2 or vertices.shape[1] < 2 or vertices.shape[2] < 1:
+    if vertices.shape[0] < 2 or vertices.shape[1] < 2 or vertices.shape[2] < 2:
         raise ValueError(
-            f"Input 'vertices' must have a shape (n_x, n_y, E) with n_x, n_y >= 2 and E >= 1. "
+            f"Input 'vertices' must have a shape (n_x, n_y, E) with n_x, n_y >= 2 and E >= 2. "
             f"Got shape {vertices.shape}."
         )
     x_connect = _validate_bool(x_connect, "x_connect")
@@ -393,8 +390,8 @@ def create_grid_quadrangle_4_mesh(
 
     The vertices are given as a grid of shape :math:`(n_x, n_y, E)`: each vertex
     ``vertices[i_x, i_y]`` is connected to its neighbors along both axes of the grid by
-    quadrangles. The coordinates of the vertices are free (any dimension :math:`E`), only
-    the topology of the grid is used. The other mesh generators of the package are built
+    quadrangles. The coordinates of the vertices are free (any dimension :math:`E \geq 2`),
+    only the topology of the grid is used. The other mesh generators of the package are built
     on this function.
 
     .. important::
@@ -463,7 +460,7 @@ def create_grid_quadrangle_4_mesh(
     ----------
     vertices: ArrayLike
         An array of shape :math:`(n_x, n_y, E)` with the coordinates of the vertices
-        (:math:`n_x, n_y \geq 2`, :math:`E \geq 1`).
+        (:math:`n_x, n_y \geq 2`, :math:`E \geq 2`).
 
     x_connect, y_connect: bool, optional (default: ``False``)
         If True, the last column (row) of vertices is connected to the first one.

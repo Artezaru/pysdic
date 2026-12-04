@@ -24,7 +24,8 @@ from numpy.typing import ArrayLike
 
 import numpy
 from .._validation import _validate_bool, _validate_real, _as_array
-from ._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
+from ._reference_element import _inside_reference_element
+from .element_types import get_element_type_properties, list_element_types
 from ._validation import _validate_element_type
 
 
@@ -56,73 +57,6 @@ def _validate_natural_coordinates(
 
 
 # =============================================================================
-# Internal helpers: reference domains
-# =============================================================================
-def _inside_hypercube(natural_coordinates: numpy.ndarray, tolerance: float) -> numpy.ndarray:
-    r"""
-    Return a boolean mask of the points lying inside the reference hypercube
-    :math:`[-1, 1]^K` (segments for :math:`K=1`, quadrangles for :math:`K=2`).
-
-    .. important::
-
-        Internal use only.
-
-    A point is considered inside if all its natural coordinates satisfy
-    :math:`-1 - \text{tol} \leq \xi_k \leq 1 + \text{tol}`.
-    Points with NaN coordinates are considered outside.
-
-    Parameters
-    ----------
-    natural_coordinates: numpy.ndarray
-        Validated natural coordinates with shape :math:`(N_{p}, K)`.
-
-    tolerance: float
-        Non-negative tolerance enlarging the reference domain.
-
-
-    Returns
-    -------
-    numpy.ndarray
-        Boolean mask with shape :math:`(N_{p},)`, True for points inside the domain.
-
-    """
-    return numpy.all(numpy.abs(natural_coordinates) <= 1.0 + tolerance, axis=1)
-
-
-def _inside_simplex(natural_coordinates: numpy.ndarray, tolerance: float) -> numpy.ndarray:
-    r"""
-    Return a boolean mask of the points lying inside the reference simplex
-    :math:`\{\xi_k \geq 0, \sum_k \xi_k \leq 1\}` (triangles for :math:`K=2`).
-
-    .. important::
-
-        Internal use only.
-
-    A point is considered inside if :math:`\xi_k \geq -\text{tol}` for all :math:`k`
-    and :math:`\sum_k \xi_k \leq 1 + \text{tol}`.
-    Points with NaN coordinates are considered outside.
-
-    Parameters
-    ----------
-    natural_coordinates: numpy.ndarray
-        Validated natural coordinates with shape :math:`(N_{p}, K)`.
-
-    tolerance: float
-        Non-negative tolerance enlarging the reference domain.
-
-
-    Returns
-    -------
-    numpy.ndarray
-        Boolean mask with shape :math:`(N_{p},)`, True for points inside the domain.
-
-    """
-    return numpy.all(natural_coordinates >= -tolerance, axis=1) & (
-        numpy.sum(natural_coordinates, axis=1) <= 1.0 + tolerance
-    )
-
-
-# =============================================================================
 # Internal helpers: element kernels
 # =============================================================================
 # Each kernel evaluates the shape functions (and optionally their derivatives) at
@@ -136,8 +70,8 @@ def _inside_simplex(natural_coordinates: numpy.ndarray, tolerance: float) -> num
 #     - dN: derivatives with shape (N_p, N_vpe, K) if return_derivatives else None
 #           with the convention dN[p, j, k] = dN_j / dxi_k evaluated at point p.
 #
-# The node ordering and the formulas are documented in the docstrings of the
-# corresponding public functions ``compute_<element_type>_shape_functions``.
+# The node ordering is given by the registry (``nodes_natural_coordinates``) and the
+# formulas are documented in the element types page of the documentation.
 
 
 def _constant_derivatives(values: ArrayLike, n_points: int) -> numpy.ndarray:
@@ -158,7 +92,7 @@ def _segment_2_kernel(
     natural_coordinates: numpy.ndarray, return_derivatives: bool
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     r"""
-    Kernel of the 2-node segment (see :func:`compute_segment_2_shape_functions`).
+    Kernel of the 2-node segment (formulas in the element types documentation page).
 
     .. important::
 
@@ -192,7 +126,7 @@ def _segment_3_kernel(
     natural_coordinates: numpy.ndarray, return_derivatives: bool
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     r"""
-    Kernel of the 3-node segment (see :func:`compute_segment_3_shape_functions`).
+    Kernel of the 3-node segment (formulas in the element types documentation page).
 
     .. important::
 
@@ -228,7 +162,7 @@ def _triangle_3_kernel(
     natural_coordinates: numpy.ndarray, return_derivatives: bool
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     r"""
-    Kernel of the 3-node triangle (see :func:`compute_triangle_3_shape_functions`).
+    Kernel of the 3-node triangle (formulas in the element types documentation page).
 
     .. important::
 
@@ -265,7 +199,7 @@ def _triangle_6_kernel(
     natural_coordinates: numpy.ndarray, return_derivatives: bool
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     r"""
-    Kernel of the 6-node triangle (see :func:`compute_triangle_6_shape_functions`).
+    Kernel of the 6-node triangle (formulas in the element types documentation page).
 
     .. important::
 
@@ -322,7 +256,7 @@ def _quadrangle_4_kernel(
     natural_coordinates: numpy.ndarray, return_derivatives: bool
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     r"""
-    Kernel of the 4-node quadrangle (see :func:`compute_quadrangle_4_shape_functions`).
+    Kernel of the 4-node quadrangle (formulas in the element types documentation page).
 
     .. important::
 
@@ -372,7 +306,7 @@ def _quadrangle_8_kernel(
 ) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
     r"""
     Kernel of the 8-node serendipity quadrangle
-    (see :func:`compute_quadrangle_8_shape_functions`).
+    (formulas in the element types documentation page).
 
     .. important::
 
@@ -429,36 +363,202 @@ def _quadrangle_8_kernel(
     return shape_functions, derivatives
 
 
+def _quadrangle_9_kernel(
+    natural_coordinates: numpy.ndarray, return_derivatives: bool
+) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
+    r"""
+    Kernel of the 9-node (Lagrange, biquadratic) quadrangle: :math:`N_j(\xi, \eta) =
+    L_{a_j}(\xi) L_{b_j}(\eta)` with :math:`(a_j, b_j) \in \{-1, 0, 1\}^2` the natural
+    coordinates of the node and :math:`L_{-1}(t) = t (t - 1) / 2`, :math:`L_0(t) = 1 - t^2`,
+    :math:`L_1(t) = t (t + 1) / 2`.
+
+    .. important::
+
+        Internal use only. No masking is applied.
+
+    """
+    nodes = numpy.asarray(get_element_type_properties("quadrangle_9")["nodes_natural_coordinates"])
+    xi, eta = natural_coordinates[:, 0], natural_coordinates[:, 1]
+
+    def lagrange(t):
+        # Values (N_p, 3) and derivatives (N_p, 3) of L_{-1}, L_0, L_1
+        values = numpy.stack((0.5 * t * (t - 1.0), 1.0 - t**2, 0.5 * t * (t + 1.0)), axis=1)
+        derivatives = numpy.stack((t - 0.5, -2.0 * t, t + 0.5), axis=1)
+        return values, derivatives
+
+    (L_xi, dL_xi), (L_eta, dL_eta) = lagrange(xi), lagrange(eta)
+    a, b = nodes[:, 0].astype(int) + 1, nodes[:, 1].astype(int) + 1  # Index of the 1D function
+    shape_functions = L_xi[:, a] * L_eta[:, b]  # (N_p, 9)
+
+    derivatives = None
+    if return_derivatives:
+        derivatives = numpy.stack((dL_xi[:, a] * L_eta[:, b], L_xi[:, a] * dL_eta[:, b]), axis=2)  # (N_p, 9, 2)
+    return shape_functions, derivatives
+
+
+# Gradients of the barycentric coordinates (1 - xi - eta - zeta, xi, eta, zeta) of the tetrahedra
+_TETRAHEDRON_BARYCENTRIC_GRADIENTS = numpy.array(
+    [[-1.0, -1.0, -1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+)
+
+
+def _tetrahedron_barycentric(natural_coordinates: numpy.ndarray) -> numpy.ndarray:
+    # Barycentric coordinates (N_p, 4) of the points of a tetrahedron
+    xi, eta, zeta = natural_coordinates[:, 0], natural_coordinates[:, 1], natural_coordinates[:, 2]
+    return numpy.stack((1.0 - xi - eta - zeta, xi, eta, zeta), axis=1)
+
+
+def _tetrahedron_4_kernel(
+    natural_coordinates: numpy.ndarray, return_derivatives: bool
+) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
+    r"""
+    Kernel of the 4-node tetrahedron: the barycentric coordinates
+    :math:`(1 - \xi - \eta - \zeta, \xi, \eta, \zeta)`.
+
+    .. important::
+
+        Internal use only. No masking is applied.
+
+    """
+    shape_functions = _tetrahedron_barycentric(natural_coordinates)  # (N_p, 4)
+    derivatives = None
+    if return_derivatives:
+        derivatives = _constant_derivatives(_TETRAHEDRON_BARYCENTRIC_GRADIENTS, natural_coordinates.shape[0])
+    return shape_functions, derivatives
+
+
+def _tetrahedron_10_kernel(
+    natural_coordinates: numpy.ndarray, return_derivatives: bool
+) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
+    r"""
+    Kernel of the 10-node (quadratic) tetrahedron, with the barycentric coordinates
+    :math:`L_i`: :math:`L_i (2 L_i - 1)` for the corner :math:`i` and :math:`4 L_i L_j` for the
+    middle of the edge :math:`(i, j)` (edges in the order of the nodes 4 to 9).
+
+    .. important::
+
+        Internal use only. No masking is applied.
+
+    """
+    L = _tetrahedron_barycentric(natural_coordinates)  # (N_p, 4)
+    G = _TETRAHEDRON_BARYCENTRIC_GRADIENTS  # (4, 3)
+    edges = [edge[::2] for edge in get_element_type_properties("tetrahedron_10")["edges"]]  # (i, j)
+    columns = [L[:, i] * (2.0 * L[:, i] - 1.0) for i in range(4)]
+    columns += [4.0 * L[:, i] * L[:, j] for i, j in edges]
+    shape_functions = numpy.stack(columns, axis=1)  # (N_p, 10)
+
+    derivatives = None
+    if return_derivatives:
+        rows = [(4.0 * L[:, i] - 1.0)[:, numpy.newaxis] * G[i] for i in range(4)]
+        rows += [4.0 * (L[:, j, numpy.newaxis] * G[i] + L[:, i, numpy.newaxis] * G[j]) for i, j in edges]
+        derivatives = numpy.stack(rows, axis=1)  # (N_p, 10, 3)
+    return shape_functions, derivatives
+
+
+def _hexahedron_8_kernel(
+    natural_coordinates: numpy.ndarray, return_derivatives: bool
+) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
+    r"""
+    Kernel of the 8-node (trilinear) hexahedron: :math:`N_j = \frac{1}{8} \prod_k (1 + \xi_k
+    c_{j,k})` with :math:`c_j \in \{-1, 1\}^3` the natural coordinates of the node.
+
+    .. important::
+
+        Internal use only. No masking is applied.
+
+    """
+    nodes = numpy.asarray(get_element_type_properties("hexahedron_8")["nodes_natural_coordinates"])
+    factors = 1.0 + natural_coordinates[:, numpy.newaxis, :] * nodes[numpy.newaxis]  # (N_p, 8, 3)
+    shape_functions = 0.125 * numpy.prod(factors, axis=2)  # (N_p, 8)
+
+    derivatives = None
+    if return_derivatives:
+        derivatives = numpy.empty(factors.shape)
+        for k in range(3):
+            others = [l for l in range(3) if l != k]
+            derivatives[:, :, k] = 0.125 * nodes[:, k] * factors[:, :, others[0]] * factors[:, :, others[1]]
+    return shape_functions, derivatives
+
+
+def _hexahedron_20_kernel(
+    natural_coordinates: numpy.ndarray, return_derivatives: bool
+) -> Tuple[numpy.ndarray, Optional[numpy.ndarray]]:
+    r"""
+    Kernel of the 20-node (serendipity) hexahedron, with :math:`c_j` the natural coordinates of
+    the node:
+
+    - corner nodes (:math:`c_j \in \{-1, 1\}^3`): :math:`\frac{1}{8} \prod_k (1 + \xi_k c_{j,k})
+      (\sum_k \xi_k c_{j,k} - 2)`;
+    - middle of an edge along the axis :math:`m` (:math:`c_{j,m} = 0`):
+      :math:`\frac{1}{4} (1 - \xi_m^2) \prod_{k \neq m} (1 + \xi_k c_{j,k})`.
+
+    .. important::
+
+        Internal use only. No masking is applied.
+
+    """
+    nodes = numpy.asarray(get_element_type_properties("hexahedron_20")["nodes_natural_coordinates"])
+    x = natural_coordinates  # (N_p, 3)
+    N_p = x.shape[0]
+    shape_functions = numpy.empty((N_p, 20))
+    derivatives = numpy.empty((N_p, 20, 3)) if return_derivatives else None
+    for j, c in enumerate(nodes):
+        factors = 1.0 + x * c  # (N_p, 3)
+        middle = numpy.flatnonzero(c == 0.0)
+        if middle.size == 0:  # Corner node
+            s = x @ c - 2.0
+            product = numpy.prod(factors, axis=1)
+            shape_functions[:, j] = 0.125 * product * s
+            if return_derivatives:
+                for k in range(3):
+                    others = numpy.prod(numpy.delete(factors, k, axis=1), axis=1)
+                    # d/dxi_k [(1 + xi_k c_k) s] = c_k s + (1 + xi_k c_k) c_k
+                    derivatives[:, j, k] = 0.125 * c[k] * others * (s + factors[:, k])
+        else:  # Middle of an edge along the axis m
+            m = int(middle[0])
+            others = [k for k in range(3) if k != m]
+            bubble = 1.0 - x[:, m] ** 2
+            shape_functions[:, j] = 0.25 * bubble * factors[:, others[0]] * factors[:, others[1]]
+            if return_derivatives:
+                derivatives[:, j, m] = 0.25 * (-2.0 * x[:, m]) * factors[:, others[0]] * factors[:, others[1]]
+                derivatives[:, j, others[0]] = 0.25 * bubble * c[others[0]] * factors[:, others[1]]
+                derivatives[:, j, others[1]] = 0.25 * bubble * c[others[1]] * factors[:, others[0]]
+    return shape_functions, derivatives
+
+
 # =============================================================================
 # Internal helpers: registry and generic evaluator
 # =============================================================================
 _KernelType = Callable[
     [numpy.ndarray, bool], Tuple[numpy.ndarray, Optional[numpy.ndarray]]
 ]
-_InsideType = Callable[[numpy.ndarray, float], numpy.ndarray]
 
-# element_type -> (kernel, reference domain membership)
+# element_type -> kernel (the reference domain is handled by _reference_element)
 # The topological dimension K and the number of nodes N_vpe are read from
-# _MAPPING_ELEMENT_TYPE_TO_PROPERTIES (single source of truth).
-_SHAPE_FUNCTIONS_REGISTRY: Dict[str, Tuple[_KernelType, _InsideType]] = {
-    "segment_2": (_segment_2_kernel, _inside_hypercube),
-    "segment_3": (_segment_3_kernel, _inside_hypercube),
-    "triangle_3": (_triangle_3_kernel, _inside_simplex),
-    "triangle_6": (_triangle_6_kernel, _inside_simplex),
-    "quadrangle_4": (_quadrangle_4_kernel, _inside_hypercube),
-    "quadrangle_8": (_quadrangle_8_kernel, _inside_hypercube),
+# get_element_type_properties (single source of truth).
+_SHAPE_FUNCTIONS_REGISTRY: Dict[str, _KernelType] = {
+    "segment_2": _segment_2_kernel,
+    "segment_3": _segment_3_kernel,
+    "triangle_3": _triangle_3_kernel,
+    "triangle_6": _triangle_6_kernel,
+    "quadrangle_4": _quadrangle_4_kernel,
+    "quadrangle_8": _quadrangle_8_kernel,
+    "quadrangle_9": _quadrangle_9_kernel,
+    "tetrahedron_4": _tetrahedron_4_kernel,
+    "tetrahedron_10": _tetrahedron_10_kernel,
+    "hexahedron_8": _hexahedron_8_kernel,
+    "hexahedron_20": _hexahedron_20_kernel,
 }
 
 # Consistency checks at import time (not stripped by ``python -O`` unlike an assert)
-if _SHAPE_FUNCTIONS_REGISTRY.keys() != _MAPPING_ELEMENT_TYPE_TO_PROPERTIES.keys():
+if set(_SHAPE_FUNCTIONS_REGISTRY) != set(list_element_types()):
     raise RuntimeError(
         "[INTERNAL] The keys of _SHAPE_FUNCTIONS_REGISTRY must match the supported "
-        "element types defined in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES. "
-        f"Got {sorted(_SHAPE_FUNCTIONS_REGISTRY)} and "
-        f"{sorted(_MAPPING_ELEMENT_TYPE_TO_PROPERTIES)}."
+        "element types (list_element_types). "
+        f"Got {sorted(_SHAPE_FUNCTIONS_REGISTRY)} and {sorted(list_element_types())}."
     )
-for _element_type, (_kernel, _) in _SHAPE_FUNCTIONS_REGISTRY.items():
-    _properties = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[_element_type]
+for _element_type, _kernel in _SHAPE_FUNCTIONS_REGISTRY.items():
+    _properties = get_element_type_properties(_element_type)
     _K, _N_vpe = _properties["expected_K"], _properties["expected_N_vpe"]
     _N, _dN = _kernel(numpy.zeros((1, _K), dtype=numpy.float64), True)
     if _N.shape != (1, _N_vpe) or _dN.shape != (1, _N_vpe, _K):
@@ -523,10 +623,8 @@ def _evaluate_shape_functions(
         ``return_derivatives`` is True.
 
     """
-    kernel, _ = _SHAPE_FUNCTIONS_REGISTRY[element_type]
-    topological_dimension = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[element_type][
-        "expected_K"
-    ]
+    kernel = _SHAPE_FUNCTIONS_REGISTRY[element_type]
+    topological_dimension = get_element_type_properties(element_type)["expected_K"]
 
     # Input validation and conversion
     return_derivatives = _validate_bool(return_derivatives, "return_derivatives")
@@ -588,764 +686,17 @@ def _shape_functions_impl(
         reference element enlarged by ``tolerance`` (False for NaN coordinates).
 
     """
-    kernel, inside = _SHAPE_FUNCTIONS_REGISTRY[element_type]
+    kernel = _SHAPE_FUNCTIONS_REGISTRY[element_type]
     # Points outside the domain (inf, overflow, ...) may raise floating point warnings,
     # their values are masked by the callers.
     with numpy.errstate(all="ignore"):
         shape_functions, derivatives = kernel(natural_coordinates, return_derivatives)
-    return shape_functions, derivatives, inside(natural_coordinates, tolerance)
+    return shape_functions, derivatives, _inside_reference_element(natural_coordinates, element_type, tolerance)
 
 
 # =============================================================================
 # Public functions
 # =============================================================================
-def compute_segment_2_shape_functions(
-    natural_coordinates: ArrayLike,
-    *,
-    return_derivatives: bool = False,
-    default: Optional[Real] = 0.0,
-    tolerance: Real = 0.0,
-) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
-    r"""
-    Compute the shape functions for a 2-node segment for given
-    ``natural_coordinates`` :math:`\xi`.
-
-    .. note::
-
-        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.
-        - Output arrays will be ``numpy.float64``.
-
-
-    Parameters
-    ----------
-    natural_coordinates: ArrayLike
-        Natural coordinates where to evaluate the shape functions. The array must have
-        shape :math:`(N_{p},)` or :math:`(N_{p}, 1)`, where :math:`N_{p}` is the
-        number of points to evaluate.
-
-    return_derivatives: bool, optional (default: ``False``)
-        If True, the function will also return the first derivatives of the shape
-        functions with respect to the natural coordinates.
-
-    default: Optional[Real], optional (default: ``0.0``)
-        Default value to assign to shape functions (and derivatives) when the input
-        natural coordinates are out of the valid range (i.e., not in :math:`[-1, 1]`).
-        If None, no masking is applied and the shape functions are extrapolated
-        outside the element.
-
-    tolerance: Real, optional (default: ``0.0``)
-        Non-negative tolerance enlarging the valid range to
-        :math:`[-1 - \text{tol}, 1 + \text{tol}]`. Useful for points located on the
-        boundary of the element up to rounding errors. Ignored if ``default`` is None.
-
-
-    Returns
-    -------
-    shape_functions: numpy.ndarray
-        Shape functions evaluated at the given natural coordinates. The returned array
-        has shape :math:`(N_{p}, 2)`, where each row corresponds to a point and each
-        column to a node.
-
-    shape_function_derivatives: numpy.ndarray
-        Only returned if ``return_derivatives`` is True. First derivatives of the
-        shape functions with respect to the natural coordinates, with shape
-        :math:`(N_{p}, 2, 1)` such that ``shape_function_derivatives[p, j, 0]``
-        is :math:`\frac{dN_j}{d\xi}` at point :math:`p`.
-
-
-    Notes
-    -----
-    A 2-node segment represented in the figure below has the following shape functions:
-
-    +----------+-----------------+-----------------------------------------+-----------------------------------------------------+
-    | Node No. | :math:`(\xi)`   | Shape Function :math:`N`                | First Derivative :math:`(\frac{dN}{d\xi})`          |
-    +==========+=================+=========================================+=====================================================+
-    | 1        | :math:`-1`      | :math:`N_1(\xi) = \frac{1}{2}(1 - \xi)` | :math:`-\frac{1}{2}`                                |
-    +----------+-----------------+-----------------------------------------+-----------------------------------------------------+
-    | 2        | :math:`1`       | :math:`N_2(\xi) = \frac{1}{2}(1 + \xi)` | :math:`\frac{1}{2}`                                 |
-    +----------+-----------------+-----------------------------------------+-----------------------------------------------------+
-
-    .. figure:: /_static/shape_functions/segment_2.png
-        :alt: 2-node segment element
-        :align: center
-        :width: 200px
-
-
-    See Also
-    --------
-    pysdic.fem.compute_segment_3_shape_functions:
-        Shape functions for 3-node segment 1D-elements.
-
-    pysdic.fem.compute_shape_functions:
-        Shape functions for any supported element type.
-
-    pysdic.fem.get_segment_2_gauss_points:
-        Gauss integration points for 2-node segment 1D-elements.
-
-
-    Examples
-    --------
-    Compute shape functions without derivatives for 3 valid points and 1 invalid point:
-
-    .. code-block:: python
-        :linenos:
-
-        import numpy
-        from pysdic.fem import compute_segment_2_shape_functions
-
-        coords = numpy.array([[-1.0], [0.0], [1.0], [1.5]])
-        shape_functions = compute_segment_2_shape_functions(coords)
-        print("Shape function values:")
-        print(shape_functions)
-
-    .. code-block:: console
-
-        Shape function values:
-        [[1.  0. ]
-         [0.5 0.5]
-         [0.  1. ]
-         [0.  0. ]]
-
-    Extrapolate the shape functions outside the element with ``default=None``:
-
-    .. code-block:: python
-        :linenos:
-
-        shape_functions = compute_segment_2_shape_functions([1.5], default=None)
-        print(shape_functions)
-
-    .. code-block:: console
-
-        [[-0.25  1.25]]
-
-    """
-    return _evaluate_shape_functions(
-        natural_coordinates, "segment_2", return_derivatives, default, tolerance
-    )
-
-
-def compute_segment_3_shape_functions(
-    natural_coordinates: ArrayLike,
-    *,
-    return_derivatives: bool = False,
-    default: Optional[Real] = 0.0,
-    tolerance: Real = 0.0,
-) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
-    r"""
-    Compute the shape functions for a 3-node segment for given
-    ``natural_coordinates`` :math:`\xi`.
-
-    .. note::
-
-        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.
-        - Output arrays will be ``numpy.float64``.
-
-
-    Parameters
-    ----------
-    natural_coordinates: ArrayLike
-        Natural coordinates where to evaluate the shape functions. The array must have
-        shape :math:`(N_{p},)` or :math:`(N_{p}, 1)`, where :math:`N_{p}` is the number
-        of points to evaluate.
-
-    return_derivatives: bool, optional (default: ``False``)
-        If True, the function will also return the first derivatives of the shape
-        functions with respect to the natural coordinates.
-
-    default: Optional[Real], optional (default: ``0.0``)
-        Default value to assign to shape functions (and derivatives) when the input
-        natural coordinates are out of the valid range (i.e., not in :math:`[-1, 1]`).
-        If None, no masking is applied and the shape functions are extrapolated
-        outside the element.
-
-    tolerance: Real, optional (default: ``0.0``)
-        Non-negative tolerance enlarging the valid range to
-        :math:`[-1 - \text{tol}, 1 + \text{tol}]`. Useful for points located on the
-        boundary of the element up to rounding errors. Ignored if ``default`` is None.
-
-
-    Returns
-    -------
-    shape_functions: numpy.ndarray
-        Shape functions evaluated at the given natural coordinates. The returned array
-        has shape :math:`(N_{p}, 3)`, where each row corresponds to a point and each
-        column to a node.
-
-    shape_function_derivatives: numpy.ndarray
-        Only returned if ``return_derivatives`` is True. First derivatives of the
-        shape functions with respect to the natural coordinates, with shape
-        :math:`(N_{p}, 3, 1)` such that ``shape_function_derivatives[p, j, 0]``
-        is :math:`\frac{dN_j}{d\xi}` at point :math:`p`.
-
-
-    Notes
-    -----
-    A 3-node segment represented in the figure below has the following shape functions:
-
-    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+
-    | Node No. | :math:`(\xi)`   | Shape Function :math:`N`                      | First Derivative :math:`(\frac{dN}{d\xi})`              |
-    +==========+=================+===============================================+=========================================================+
-    | 1        | :math:`-1`      | :math:`N_1(\xi) = \frac{1}{2}\xi(\xi - 1)`    | :math:`\xi - \frac{1}{2}`                               |
-    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+
-    | 2        | :math:`1`       | :math:`N_2(\xi) = \frac{1}{2}\xi(\xi + 1)`    | :math:`\xi + \frac{1}{2}`                               |
-    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+
-    | 3        | :math:`0`       | :math:`N_3(\xi) = 1 - \xi^2`                  | :math:`-2\xi`                                           |
-    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+
-
-    .. figure:: /_static/shape_functions/segment_3.png
-        :alt: 3-node segment element
-        :align: center
-        :width: 200px
-
-
-    See Also
-    --------
-    pysdic.fem.compute_segment_2_shape_functions:
-        Shape functions for 2-node segment 1D-elements.
-
-    pysdic.fem.compute_shape_functions:
-        Shape functions for any supported element type.
-
-    pysdic.fem.get_segment_3_gauss_points:
-        Gauss integration points for 3-node segment 1D-elements.
-
-
-    Examples
-    --------
-    Compute shape functions without derivatives for 3 valid points and 1 invalid point:
-
-    .. code-block:: python
-        :linenos:
-
-        import numpy
-        from pysdic.fem import compute_segment_3_shape_functions
-
-        coords = numpy.array([[-1.0], [0.0], [1.0], [1.5]])
-        shape_functions = compute_segment_3_shape_functions(coords)
-        print("Shape function values:")
-        print(shape_functions)
-
-    .. code-block:: console
-
-        Shape function values:
-        [[ 1. -0.  0.]
-         [-0.  0.  1.]
-         [ 0.  1.  0.]
-         [ 0.  0.  0.]]
-
-    """
-    return _evaluate_shape_functions(
-        natural_coordinates, "segment_3", return_derivatives, default, tolerance
-    )
-
-
-def compute_triangle_3_shape_functions(
-    natural_coordinates: ArrayLike,
-    *,
-    return_derivatives: bool = False,
-    default: Optional[Real] = 0.0,
-    tolerance: Real = 0.0,
-) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
-    r"""
-    Compute the shape functions for a 3-node triangle for given
-    ``natural_coordinates`` :math:`(\xi, \eta)`.
-
-    .. note::
-
-        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.
-        - Output arrays will be ``numpy.float64``.
-
-
-    Parameters
-    ----------
-    natural_coordinates: ArrayLike
-        Natural coordinates where to evaluate the shape functions. The array must have
-        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to
-        evaluate.
-
-    return_derivatives: bool, optional (default: ``False``)
-        If True, the function will also return the first derivatives of the shape
-        functions with respect to the natural coordinates.
-
-    default: Optional[Real], optional (default: ``0.0``)
-        Default value to assign to shape functions (and derivatives) when the input
-        natural coordinates are out of the valid range (i.e., not
-        :math:`\xi, \eta \geq 0` with :math:`\xi + \eta \leq 1`).
-        If None, no masking is applied and the shape functions are extrapolated
-        outside the element.
-
-    tolerance: Real, optional (default: ``0.0``)
-        Non-negative tolerance enlarging the valid range to
-        :math:`\xi, \eta \geq -\text{tol}` with :math:`\xi + \eta \leq 1 + \text{tol}`.
-        Useful for points located on the boundary of the element up to rounding
-        errors. Ignored if ``default`` is None.
-
-
-    Returns
-    -------
-    shape_functions: numpy.ndarray
-        Shape functions evaluated at the given natural coordinates. The returned array
-        has shape :math:`(N_{p}, 3)`, where each row corresponds to a point and each
-        column to a node.
-
-    shape_function_derivatives: numpy.ndarray
-        Only returned if ``return_derivatives`` is True. First derivatives of the
-        shape functions with respect to the natural coordinates, with shape
-        :math:`(N_{p}, 3, 2)` such that ``shape_function_derivatives[p, j, k]``
-        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`
-        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).
-
-
-    Notes
-    -----
-    A 3-node triangle represented in the figure below has the following shape functions:
-
-    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+
-    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                      | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})` |
-    +==========+=======================+===============================================+==============================================================+
-    | 1        | :math:`(0, 0)`        | :math:`N_1(\xi, \eta) = 1 - \xi - \eta`       | :math:`(-1, -1)`                                             |
-    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+
-    | 2        | :math:`(1, 0)`        | :math:`N_2(\xi, \eta) = \xi`                  | :math:`(1, 0)`                                               |
-    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+
-    | 3        | :math:`(0, 1)`        | :math:`N_3(\xi, \eta) = \eta`                 | :math:`(0, 1)`                                               |
-    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+
-
-    .. figure:: /_static/shape_functions/triangle_3.png
-        :alt: 3-node triangle element
-        :align: center
-        :width: 200px
-
-
-    See Also
-    --------
-    pysdic.fem.compute_triangle_6_shape_functions:
-        Shape functions for 6-node triangle 2D-elements.
-
-    pysdic.fem.compute_shape_functions:
-        Shape functions for any supported element type.
-
-    pysdic.fem.get_triangle_3_gauss_points:
-        Gauss integration points for 3-node triangle 2D-elements.
-
-
-    Examples
-    --------
-    Compute shape functions without derivatives for 3 valid points and 1 invalid point:
-
-    .. code-block:: python
-        :linenos:
-
-        import numpy
-        from pysdic.fem import compute_triangle_3_shape_functions
-
-        coords = numpy.array([[0.0, 0.0], [0.5, 0.0], [0.0, 0.5], [0.7, 0.5]])
-        shape_functions = compute_triangle_3_shape_functions(coords)
-        print("Shape function values:")
-        print(shape_functions)
-
-    .. code-block:: console
-
-        Shape function values:
-        [[1.  0.  0. ]
-         [0.5 0.5 0. ]
-         [0.5 0.  0.5]
-         [0.  0.  0. ]]
-
-    A point on the edge :math:`\xi + \eta = 1` up to rounding errors is considered
-    outside without tolerance:
-
-    .. code-block:: python
-        :linenos:
-
-        coords = numpy.array([[0.7, 0.3 + 1e-15]])  # xi + eta = 1.000000000000001
-        print(compute_triangle_3_shape_functions(coords))
-        print(compute_triangle_3_shape_functions(coords, tolerance=1e-12))
-
-    .. code-block:: console
-
-        [[0. 0. 0.]]
-        [[-9.43689571e-16  7.00000000e-01  3.00000000e-01]]
-
-    """
-    return _evaluate_shape_functions(
-        natural_coordinates, "triangle_3", return_derivatives, default, tolerance
-    )
-
-
-def compute_triangle_6_shape_functions(
-    natural_coordinates: ArrayLike,
-    *,
-    return_derivatives: bool = False,
-    default: Optional[Real] = 0.0,
-    tolerance: Real = 0.0,
-) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
-    r"""
-    Compute the shape functions for a 6-node triangle for given
-    ``natural_coordinates`` :math:`(\xi, \eta)`.
-
-    .. note::
-
-        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.
-        - Output arrays will be ``numpy.float64``.
-
-
-    Parameters
-    ----------
-    natural_coordinates: ArrayLike
-        Natural coordinates where to evaluate the shape functions. The array must have
-        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to
-        evaluate.
-
-    return_derivatives: bool, optional (default: ``False``)
-        If True, the function will also return the first derivatives of the shape
-        functions with respect to the natural coordinates.
-
-    default: Optional[Real], optional (default: ``0.0``)
-        Default value to assign to shape functions (and derivatives) when the input
-        natural coordinates are out of the valid range (i.e., not
-        :math:`\xi, \eta \geq 0` with :math:`\xi + \eta \leq 1`).
-        If None, no masking is applied and the shape functions are extrapolated
-        outside the element.
-
-    tolerance: Real, optional (default: ``0.0``)
-        Non-negative tolerance enlarging the valid range to
-        :math:`\xi, \eta \geq -\text{tol}` with :math:`\xi + \eta \leq 1 + \text{tol}`.
-        Useful for points located on the boundary of the element up to rounding
-        errors. Ignored if ``default`` is None.
-
-
-    Returns
-    -------
-    shape_functions: numpy.ndarray
-        Shape functions evaluated at the given natural coordinates. The returned array
-        has shape :math:`(N_{p}, 6)`, where each row corresponds to a point and each
-        column to a node.
-
-    shape_function_derivatives: numpy.ndarray
-        Only returned if ``return_derivatives`` is True. First derivatives of the
-        shape functions with respect to the natural coordinates, with shape
-        :math:`(N_{p}, 6, 2)` such that ``shape_function_derivatives[p, j, k]``
-        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`
-        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).
-
-
-    Notes
-    -----
-    A 6-node triangle represented in the figure below has the following shape functions:
-
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                                                             | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})`       |
-    +==========+=======================+======================================================================================+====================================================================+
-    | 1        | :math:`(0, 0)`        | :math:`N_1(\xi, \eta) = (1 - \xi - \eta)(1 - 2\xi - 2\eta)`                          | :math:`(-3 + 4\xi + 4\eta, -3 + 4\xi + 4\eta)`                     |
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-    | 2        | :math:`(1, 0)`        | :math:`N_2(\xi, \eta) = \xi(2\xi - 1)`                                               | :math:`(4\xi - 1, 0)`                                              |
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-    | 3        | :math:`(0, 1)`        | :math:`N_3(\xi, \eta) = \eta(2\eta - 1)`                                             | :math:`(0, 4\eta - 1)`                                             |
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-    | 4        | :math:`(0.5, 0)`      | :math:`N_4(\xi, \eta) = 4\xi(1 - \xi - \eta)`                                        | :math:`(4 - 8\xi - 4\eta, -4\xi)`                                  |
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-    | 5        | :math:`(0.5, 0.5)`    | :math:`N_5(\xi, \eta) = 4\xi\eta`                                                    | :math:`(4\eta, 4\xi)`                                              |
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-    | 6        | :math:`(0, 0.5)`      | :math:`N_6(\xi, \eta) = 4\eta(1 - \xi - \eta)`                                       | :math:`(-4\eta, 4 - 4\xi - 8\eta)`                                 |
-    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+
-
-    .. figure:: /_static/shape_functions/triangle_6.png
-        :alt: 6-node triangle element
-        :align: center
-        :width: 200px
-
-
-    See Also
-    --------
-    pysdic.fem.compute_triangle_3_shape_functions:
-        Shape functions for 3-node triangle 2D-elements.
-
-    pysdic.fem.compute_shape_functions:
-        Shape functions for any supported element type.
-
-    pysdic.fem.get_triangle_6_gauss_points:
-        Gauss integration points for 6-node triangle 2D-elements.
-
-
-    Examples
-    --------
-    Compute shape functions without derivatives for 3 valid points and 1 invalid point:
-
-    .. code-block:: python
-        :linenos:
-
-        import numpy
-        from pysdic.fem import compute_triangle_6_shape_functions
-
-        coords = numpy.array([[0.0, 0.0], [0.5, 0.0], [0.0, 0.5], [0.7, 0.5]])
-        shape_functions = compute_triangle_6_shape_functions(coords)
-        print("Shape function values:")
-        print(shape_functions)
-
-    .. code-block:: console
-
-        Shape function values:
-        [[ 1. -0. -0.  0.  0.  0.]
-         [ 0.  0. -0.  1.  0.  0.]
-         [ 0. -0.  0.  0.  0.  1.]
-         [ 0.  0.  0.  0.  0.  0.]]
-
-    """
-    return _evaluate_shape_functions(
-        natural_coordinates, "triangle_6", return_derivatives, default, tolerance
-    )
-
-
-def compute_quadrangle_4_shape_functions(
-    natural_coordinates: ArrayLike,
-    *,
-    return_derivatives: bool = False,
-    default: Optional[Real] = 0.0,
-    tolerance: Real = 0.0,
-) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
-    r"""
-    Compute the shape functions for a 4-node quadrangle for given
-    ``natural_coordinates`` :math:`(\xi, \eta)`.
-
-    .. note::
-
-        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.
-        - Output arrays will be ``numpy.float64``.
-
-
-    Parameters
-    ----------
-    natural_coordinates: ArrayLike
-        Natural coordinates where to evaluate the shape functions. The array must have
-        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to
-        evaluate.
-
-    return_derivatives: bool, optional (default: ``False``)
-        If True, the function will also return the first derivatives of the shape
-        functions with respect to the natural coordinates.
-
-    default: Optional[Real], optional (default: ``0.0``)
-        Default value to assign to shape functions (and derivatives) when the input
-        natural coordinates are out of the valid range (i.e., not in
-        :math:`\xi, \eta \in [-1, 1]`).
-        If None, no masking is applied and the shape functions are extrapolated
-        outside the element.
-
-    tolerance: Real, optional (default: ``0.0``)
-        Non-negative tolerance enlarging the valid range to
-        :math:`\xi, \eta \in [-1 - \text{tol}, 1 + \text{tol}]`. Useful for points
-        located on the boundary of the element up to rounding errors.
-        Ignored if ``default`` is None.
-
-
-    Returns
-    -------
-    shape_functions: numpy.ndarray
-        Shape functions evaluated at the given natural coordinates. The returned array
-        has shape :math:`(N_{p}, 4)`, where each row corresponds to a point and each
-        column to a node.
-
-    shape_function_derivatives: numpy.ndarray
-        Only returned if ``return_derivatives`` is True. First derivatives of the
-        shape functions with respect to the natural coordinates, with shape
-        :math:`(N_{p}, 4, 2)` such that ``shape_function_derivatives[p, j, k]``
-        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`
-        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).
-
-
-    Notes
-    -----
-    A 4-node quadrangle represented in the figure below has the following shape
-    functions:
-
-    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+
-    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                                      | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})`       |
-    +==========+=======================+===============================================================+====================================================================+
-    | 1        | :math:`(-1, -1)`      | :math:`N_1(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 - \eta)`       | :math:`(\frac{1}{4}(\eta - 1), \frac{1}{4}(\xi - 1))`              |
-    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+
-    | 2        | :math:`(1, -1)`       | :math:`N_2(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 - \eta)`       | :math:`(\frac{1}{4}(1 - \eta), -\frac{1}{4}(1 + \xi))`             |
-    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+
-    | 3        | :math:`(1, 1)`        | :math:`N_3(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 + \eta)`       | :math:`(\frac{1}{4}(1 + \eta), \frac{1}{4}(1 + \xi))`              |
-    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+
-    | 4        | :math:`(-1, 1)`       | :math:`N_4(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 + \eta)`       | :math:`(-\frac{1}{4}(1 + \eta), \frac{1}{4}(1 - \xi))`             |
-    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+
-
-    .. figure:: /_static/shape_functions/quadrangle_4.png
-        :alt: 4-node quadrangle element
-        :align: center
-        :width: 200px
-
-
-    See Also
-    --------
-    pysdic.fem.compute_quadrangle_8_shape_functions:
-        Shape functions for 8-node quadrangle 2D-elements.
-
-    pysdic.fem.compute_shape_functions:
-        Shape functions for any supported element type.
-
-    pysdic.fem.get_quadrangle_4_gauss_points:
-        Gauss integration points for 4-node quadrangle 2D-elements.
-
-
-    Examples
-    --------
-    Compute shape functions without derivatives for 3 valid points and 1 invalid point:
-
-    .. code-block:: python
-        :linenos:
-
-        import numpy
-        from pysdic.fem import compute_quadrangle_4_shape_functions
-
-        coords = numpy.array([[-1.0, -1.0], [0.0, -1.0], [1.0, 0.0], [1.5, 0.5]])
-        shape_functions = compute_quadrangle_4_shape_functions(coords)
-        print("Shape function values:")
-        print(shape_functions)
-
-    .. code-block:: console
-
-        Shape function values:
-        [[1.  0.  0.  0. ]
-         [0.5 0.5 0.  0. ]
-         [0.  0.5 0.5 0. ]
-         [0.  0.  0.  0. ]]
-
-    """
-    return _evaluate_shape_functions(
-        natural_coordinates, "quadrangle_4", return_derivatives, default, tolerance
-    )
-
-
-def compute_quadrangle_8_shape_functions(
-    natural_coordinates: ArrayLike,
-    *,
-    return_derivatives: bool = False,
-    default: Optional[Real] = 0.0,
-    tolerance: Real = 0.0,
-) -> Union[numpy.ndarray, Tuple[numpy.ndarray, numpy.ndarray]]:
-    r"""
-    Compute the shape functions for an 8-node (serendipity) quadrangle for given
-    ``natural_coordinates`` :math:`(\xi, \eta)`.
-
-    .. note::
-
-        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.
-        - Output arrays will be ``numpy.float64``.
-
-
-    Parameters
-    ----------
-    natural_coordinates: ArrayLike
-        Natural coordinates where to evaluate the shape functions. The array must have
-        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to
-        evaluate.
-
-    return_derivatives: bool, optional (default: ``False``)
-        If True, the function will also return the first derivatives of the shape
-        functions with respect to the natural coordinates.
-
-    default: Optional[Real], optional (default: ``0.0``)
-        Default value to assign to shape functions (and derivatives) when the input
-        natural coordinates are out of the valid range (i.e., not in
-        :math:`\xi, \eta \in [-1, 1]`).
-        If None, no masking is applied and the shape functions are extrapolated
-        outside the element.
-
-    tolerance: Real, optional (default: ``0.0``)
-        Non-negative tolerance enlarging the valid range to
-        :math:`\xi, \eta \in [-1 - \text{tol}, 1 + \text{tol}]`. Useful for points
-        located on the boundary of the element up to rounding errors.
-        Ignored if ``default`` is None.
-
-
-    Returns
-    -------
-    shape_functions: numpy.ndarray
-        Shape functions evaluated at the given natural coordinates. The returned array
-        has shape :math:`(N_{p}, 8)`, where each row corresponds to a point and each
-        column to a node.
-
-    shape_function_derivatives: numpy.ndarray
-        Only returned if ``return_derivatives`` is True. First derivatives of the
-        shape functions with respect to the natural coordinates, with shape
-        :math:`(N_{p}, 8, 2)` such that ``shape_function_derivatives[p, j, k]``
-        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`
-        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).
-
-
-    Notes
-    -----
-    An 8-node serendipity quadrangle represented in the figure below has the
-    following shape functions:
-
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                                                                   | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})`                                 |
-    +==========+=======================+============================================================================================+==============================================================================================+
-    | 1        | :math:`(-1, -1)`      | :math:`N_1(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 - \eta)(- \xi - \eta - 1)`                  | :math:`(\frac{1}{4}(1 - \eta)(2\xi + \eta), \frac{1}{4}(1 - \xi)(\xi + 2\eta))`              |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 2        | :math:`(1, -1)`       | :math:`N_2(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 - \eta)(\xi - \eta - 1)`                    | :math:`(\frac{1}{4}(1 - \eta)(2\xi - \eta), -\frac{1}{4}(1 + \xi)(\xi - 2\eta))`             |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 3        | :math:`(1, 1)`        | :math:`N_3(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 + \eta)(\xi + \eta - 1)`                    | :math:`(\frac{1}{4}(1 + \eta)(2\xi + \eta), \frac{1}{4}(1 + \xi)(\xi + 2\eta))`              |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 4        | :math:`(-1, 1)`       | :math:`N_4(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 + \eta)(- \xi + \eta - 1)`                  | :math:`(\frac{1}{4}(1 + \eta)(2\xi - \eta), \frac{1}{4}(1 - \xi)(- \xi + 2\eta))`            |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 5        | :math:`(0, -1)`       | :math:`N_5(\xi, \eta) = \frac{1}{2}(1 - \xi^2)(1 - \eta)`                                  | :math:`(-\xi(1 - \eta), -\frac{1}{2}(1 - \xi^2))`                                            |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 6        | :math:`(1, 0)`        | :math:`N_6(\xi, \eta) = \frac{1}{2}(1 + \xi)(1 - \eta^2)`                                  | :math:`(\frac{1}{2}(1 - \eta^2), -\eta(1 + \xi))`                                            |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 7        | :math:`(0, 1)`        | :math:`N_7(\xi, \eta) = \frac{1}{2}(1 - \xi^2)(1 + \eta)`                                  | :math:`(-\xi(1 + \eta), \frac{1}{2}(1 - \xi^2))`                                             |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-    | 8        | :math:`(-1, 0)`       | :math:`N_8(\xi, \eta) = \frac{1}{2}(1 - \xi)(1 - \eta^2)`                                  | :math:`(-\frac{1}{2}(1 - \eta^2), -\eta(1 - \xi))`                                           |
-    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+
-
-    .. figure:: /_static/shape_functions/quadrangle_8.png
-        :alt: 8-node quadrangle element
-        :align: center
-        :width: 200px
-
-
-    See Also
-    --------
-    pysdic.fem.compute_quadrangle_4_shape_functions:
-        Shape functions for 4-node quadrangle 2D-elements.
-
-    pysdic.fem.compute_shape_functions:
-        Shape functions for any supported element type.
-
-    pysdic.fem.get_quadrangle_8_gauss_points:
-        Gauss integration points for 8-node quadrangle 2D-elements.
-
-
-    Examples
-    --------
-    Compute shape functions without derivatives for 3 valid points and 1 invalid point:
-
-    .. code-block:: python
-        :linenos:
-
-        import numpy
-        from pysdic.fem import compute_quadrangle_8_shape_functions
-
-        coords = numpy.array([[-1.0, -1.0], [0.0, -1.0], [1.0, 0.0], [1.5, 0.5]])
-        shape_functions = compute_quadrangle_8_shape_functions(coords)
-        print("Shape function values:")
-        print(shape_functions)
-
-    .. code-block:: console
-
-        Shape function values:
-        [[ 1. -0. -0. -0.  0.  0.  0.  0.]
-         [ 0.  0. -0. -0.  1.  0.  0.  0.]
-         [-0.  0.  0. -0.  0.  1.  0.  0.]
-         [ 0.  0.  0.  0.  0.  0.  0.  0.]]
-
-    """
-    return _evaluate_shape_functions(
-        natural_coordinates, "quadrangle_8", return_derivatives, default, tolerance
-    )
-
-
 def compute_shape_functions(
     natural_coordinates: ArrayLike,
     element_type: str,
@@ -1372,14 +723,8 @@ def compute_shape_functions(
         For 1D-elements (:math:`K = 1`), the shape :math:`(N_{p},)` is also accepted.
 
     element_type: str
-        Type of the finite element (case insensitive). Supported types are:
-
-        - ``'segment_2'``: 2-node segment element.
-        - ``'segment_3'``: 3-node segment element.
-        - ``'triangle_3'``: 3-node triangle element.
-        - ``'triangle_6'``: 6-node triangle element.
-        - ``'quadrangle_4'``: 4-node quadrangle element.
-        - ``'quadrangle_8'``: 8-node (serendipity) quadrangle element.
+        Type of the finite element (case insensitive), see :func:`list_element_types`.
+        The shape functions of each type are given in :doc:`element_types`.
 
     return_derivatives: bool, optional (default: ``False``)
         If True, the function will also return the first derivatives of the shape
@@ -1414,23 +759,11 @@ def compute_shape_functions(
 
     See Also
     --------
-    pysdic.fem.compute_segment_2_shape_functions:
-        Shape functions for 2-node segment 1D-elements.
+    pysdic.fem.get_element_type_properties:
+        Properties of an element type (nodes, edges, reference domain, ...).
 
-    pysdic.fem.compute_segment_3_shape_functions:
-        Shape functions for 3-node segment 1D-elements.
-
-    pysdic.fem.compute_triangle_3_shape_functions:
-        Shape functions for 3-node triangle 2D-elements.
-
-    pysdic.fem.compute_triangle_6_shape_functions:
-        Shape functions for 6-node triangle 2D-elements.
-
-    pysdic.fem.compute_quadrangle_4_shape_functions:
-        Shape functions for 4-node quadrangle 2D-elements.
-
-    pysdic.fem.compute_quadrangle_8_shape_functions:
-        Shape functions for 8-node quadrangle 2D-elements.
+    pysdic.fem.get_gauss_points:
+        Gauss quadrature points of an element type.
 
 
     Examples

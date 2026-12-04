@@ -61,7 +61,7 @@ truth = gap(mesh.coordinates)
 
 
 def acquire(camera: Camera, seed: int) -> Image:
-    rendered = generate_synthetic_image(camera, plate, texture, displacement=gap(plate.coordinates), n_samples=2)
+    rendered = generate_synthetic_image(plate, camera, texture, displacement=gap(plate.coordinates), n_samples=2)
     data = quantize_image(add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed), bit_depth=8)
     return Image.from_array(data, roi=compute_projected_roi(mesh, camera, warp_by=truth, margin=10))
 
@@ -78,10 +78,10 @@ analysis.set_zero_displacement(0)  # The initial guess: the mesh as given
 # still see the same speckle), so each vertex only moves along its normal (``normal_only=True``,
 # default). The analysis is not modified: the result is written with ``set_displacement``.
 
-from pysdic import Pairing, compute_residuals
-from pysdic.workflows import create_grid_integration_points, measure_reference_shape
+from pysdic import IntegrationPoints, Pairing, compute_residuals
+from pysdic.workflows import measure_reference_shape
 
-integration_points = create_grid_integration_points(mesh, 6)
+integration_points = IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6)
 
 
 def stereo_rms() -> float:

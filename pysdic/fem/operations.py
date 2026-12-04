@@ -34,7 +34,7 @@ from .._validation import (
     _as_scalar_or_1d_array,
     _check_matching_size,
 )
-from ._implemented_element_type import _MAPPING_ELEMENT_TYPE_TO_PROPERTIES
+from .element_types import get_element_type_properties
 from ._validation import (
     _check_finite_rows,
     _validate_connectivity,
@@ -134,7 +134,7 @@ def _prepare_points_inputs(
 
     """
     element_type = _validate_element_type(element_type)
-    properties = _MAPPING_ELEMENT_TYPE_TO_PROPERTIES[element_type]
+    properties = get_element_type_properties(element_type)
     connectivity_array, n_vertices = _validate_connectivity(
         connectivity_array, n_vertices, properties["expected_N_vpe"]
     )
@@ -568,7 +568,7 @@ def assemble_shape_function_matrix(
 
         import numpy
         from pysdic.fem import assemble_shape_function_matrix
-        from pysdic.fem import compute_triangle_3_shape_functions
+        from pysdic.fem import compute_shape_functions
 
         connectivity_array = numpy.array(
             [[0, 1, 2],
@@ -583,7 +583,7 @@ def assemble_shape_function_matrix(
 
         element_indices = numpy.array([0, 1, -1])
 
-        shape_functions = compute_triangle_3_shape_functions(natural_coordinates)
+        shape_functions = compute_shape_functions(natural_coordinates, "triangle_3")
 
         shape_func_matrix = assemble_shape_function_matrix(
             connectivity_array=connectivity_array,
@@ -1093,7 +1093,7 @@ def assemble_jacobian_matrix(
         from pysdic.fem import (
             remap_vertices_coordinates,
             assemble_jacobian_matrix,
-            compute_triangle_3_shape_functions
+            compute_shape_functions
         )
 
         vertices_coordinates = numpy.array(
@@ -1121,8 +1121,9 @@ def assemble_jacobian_matrix(
             element_indices=element_indices
         )
 
-        _, shape_func_derivs = compute_triangle_3_shape_functions(
+        _, shape_func_derivs = compute_shape_functions(
             natural_coordinates=natural_coordinates,
+            element_type="triangle_3",
             return_derivatives=True
         )
 
@@ -1577,7 +1578,7 @@ def assemble_property_derivative(
             remap_vertices_coordinates,
             assemble_jacobian_matrix,
             assemble_property_derivative,
-            compute_triangle_3_shape_functions
+            compute_shape_functions
         )
 
         vertices_coordinates = numpy.array(
@@ -1607,8 +1608,9 @@ def assemble_property_derivative(
             element_indices=element_indices
         )
 
-        _, shape_func_derivs = compute_triangle_3_shape_functions(
+        _, shape_func_derivs = compute_shape_functions(
             natural_coordinates=natural_coordinates,
+            element_type="triangle_3",
             return_derivatives=True
         )
 

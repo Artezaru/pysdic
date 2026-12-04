@@ -48,10 +48,9 @@ Conventions of a workflow:
 from .integration_points import (
     VisibleIntegrationPointsResult,
     compute_grid_size,
-    create_grid_integration_points,
     select_visible_integration_points,
 )
-from .initialisation import (
+from .initialization import (
     OpticalFlowDisplacementResult,
     compute_optical_flow_displacement,
 )
@@ -63,18 +62,27 @@ from .displacement_tools import (
     compute_interpolated_displacements,
     compute_median_filtered_displacements,
 )
-from .quality import (
+from .image_quality import (
+    ImageQualityMetrics,
+    ImageQualityResult,
+    compute_analysis_image_quality,
+    compute_image_quality,
+)
+from .quality_control import (
     ElementsResidualRMSResult,
     UncertaintyResult,
     compute_elements_residual_rms,
     compute_uncertainty,
+)
+from .camera_calibration import (
+    CameraCalibrationResult,
+    calibrate_camera_from_correspondences,
 )
 
 __all__ = [
     # Integration points
     "VisibleIntegrationPointsResult",
     "compute_grid_size",
-    "create_grid_integration_points",
     "select_visible_integration_points",
     # Initialization of the displacements
     "OpticalFlowDisplacementResult",
@@ -85,9 +93,17 @@ __all__ = [
     # Tools on the displacements
     "compute_interpolated_displacements",
     "compute_median_filtered_displacements",
+    # Quality of the images
+    "ImageQualityMetrics",
+    "ImageQualityResult",
+    "compute_analysis_image_quality",
+    "compute_image_quality",
     # Quality control
     "ElementsResidualRMSResult",
     "UncertaintyResult",
     "compute_elements_residual_rms",
     "compute_uncertainty",
+    # Camera calibration
+    "CameraCalibrationResult",
+    "calibrate_camera_from_correspondences",
 ]

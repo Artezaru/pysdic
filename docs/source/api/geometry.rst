@@ -121,12 +121,42 @@ a camera observing the plane :math:`Z_w = 0` (see :doc:`Implemented Extrinsic <i
    ./geometry/create_2d_triangle_3_polar.rst
 
 
+Creating 3D volume meshes
+-------------------------
+
+Create structured 3D volume meshes (:math:`K = E = 3`), without UV map. They are built on a grid of
+:math:`(n_x, n_y, n_z)` vertices: the vertex :math:`(i_x, i_y, i_z)` is
+``mesh.coordinates[(i_z * n_y + i_y) * n_x + i_x]``. The volumes can be placed in any local frame with the
+``frame`` argument (requires the optional package ``py3dframe``). For increasing coordinates, the elements have a
+positive Jacobian. The ``tetrahedron_4`` meshes split each hexahedron into six tetrahedra (see
+:doc:`hexahedron_8_to_tetrahedron_4 <geometry/hexahedron_8_to_tetrahedron_4>`).
+
+- :doc:`create_grid_hexahedron_8_mesh <geometry/create_grid_hexahedron_8_mesh>`: ``hexahedron_8`` mesh of a given grid of vertices of shape :math:`(n_x, n_y, n_z, 3)`, optionally connected along each direction.
+- :doc:`create_3d_hexahedron_8_box <geometry/create_3d_hexahedron_8_box>`: ``hexahedron_8`` mesh of a box.
+- :doc:`create_3d_tetrahedron_4_box <geometry/create_3d_tetrahedron_4_box>`: ``tetrahedron_4`` mesh of a box.
+- :doc:`create_3d_hexahedron_8_cylindrical <geometry/create_3d_hexahedron_8_cylindrical>`: ``hexahedron_8`` mesh of a thick cylinder (tube) or a sector of it.
+- :doc:`create_3d_tetrahedron_4_cylindrical <geometry/create_3d_tetrahedron_4_cylindrical>`: ``tetrahedron_4`` mesh of a thick cylinder (tube) or a sector of it.
+
+.. toctree::
+   :maxdepth: 1
+   :hidden:
+
+   ./geometry/create_grid_hexahedron_8_mesh.rst
+   ./geometry/create_3d_hexahedron_8_box.rst
+   ./geometry/create_3d_tetrahedron_4_box.rst
+   ./geometry/create_3d_hexahedron_8_cylindrical.rst
+   ./geometry/create_3d_tetrahedron_4_cylindrical.rst
+
+
 Converting meshes
 -----------------
 
 - :doc:`quadrangle_4_to_triangle_3 <geometry/quadrangle_4_to_triangle_3>`: Split each quadrangle of a ``quadrangle_4`` mesh into two triangles (``"first"``, ``"second"``, ``"alternate"`` or ``"random"`` diagonal), with the properties and the UV map.
 - :doc:`triangle_3_to_triangle_6 <geometry/triangle_3_to_triangle_6>`: Convert a ``triangle_3`` mesh into a quadratic ``triangle_6`` mesh (a vertex added at the middle of each edge), with the properties and the UV map.
 - :doc:`quadrangle_4_to_quadrangle_8 <geometry/quadrangle_4_to_quadrangle_8>`: Convert a ``quadrangle_4`` mesh into a serendipity ``quadrangle_8`` mesh (a vertex added at the middle of each edge), with the properties and the UV map.
+- :doc:`hexahedron_8_to_tetrahedron_4 <geometry/hexahedron_8_to_tetrahedron_4>`: Split each hexahedron of a ``hexahedron_8`` mesh into six tetrahedra, with the properties.
+- :doc:`tetrahedron_4_to_tetrahedron_10 <geometry/tetrahedron_4_to_tetrahedron_10>`: Convert a ``tetrahedron_4`` mesh into a quadratic ``tetrahedron_10`` mesh (a vertex added at the middle of each edge), with the properties.
+- :doc:`hexahedron_8_to_hexahedron_20 <geometry/hexahedron_8_to_hexahedron_20>`: Convert a ``hexahedron_8`` mesh into a serendipity ``hexahedron_20`` mesh (a vertex added at the middle of each edge), with the properties.
 
 .. toctree::
    :maxdepth: 1
@@ -135,6 +165,9 @@ Converting meshes
    ./geometry/quadrangle_4_to_triangle_3.rst
    ./geometry/triangle_3_to_triangle_6.rst
    ./geometry/quadrangle_4_to_quadrangle_8.rst
+   ./geometry/hexahedron_8_to_tetrahedron_4.rst
+   ./geometry/tetrahedron_4_to_tetrahedron_10.rst
+   ./geometry/hexahedron_8_to_hexahedron_20.rst
 
 
 Visualization

@@ -21,16 +21,18 @@ IntegrationPoints class
 Instantiation
 -------------
 
-The :class:`IntegrationPoints` class can be instantiated in two ways:
+The :class:`IntegrationPoints` class can be instantiated in three ways:
 
 - **From natural coordinates and element indices** with the constructor (and optional weights).
 - **From the Gauss points** of all the elements of a mesh using the classmethod :meth:`from_gauss_points`.
+- **From a regular grid** of :math:`n^K` points in each element of a mesh using the classmethod :meth:`from_grid`.
 
 .. autosummary::
    :toctree: ./_generated/
    :signatures: long
 
    IntegrationPoints.from_gauss_points
+   IntegrationPoints.from_grid
 
 
 Implemented methods and attributes

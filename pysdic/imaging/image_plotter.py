@@ -32,6 +32,7 @@ from matplotlib.collections import LineCollection, PolyCollection
 from matplotlib.patches import Rectangle
 
 from .. import fem
+from ..fem._reference_element import _map_reference_points, _sample_reference_edges, _subdivide_reference_element
 from ..geometry.mesh import Mesh
 from ..geometry.point_cloud import PointCloud
 from ..geometry.integration_points import IntegrationPoints
@@ -50,16 +51,6 @@ from .camera import Camera
 from .image import Image
 from .view import View
 
-
-# Order of the nodes along the contour of each element type (corner and mid-edge nodes)
-_CONTOUR_NODES = {
-    "segment_2": (0, 1),
-    "segment_3": (0, 2, 1),
-    "triangle_3": (0, 1, 2),
-    "triangle_6": (0, 3, 1, 4, 2, 5),
-    "quadrangle_4": (0, 1, 2, 3),
-    "quadrangle_8": (0, 4, 1, 5, 2, 6, 3, 7),
-}
 
 Color = Union[str, Tuple[Real, ...]]
 
@@ -85,17 +76,17 @@ class _OpacityFilter(object):
         return image, 0, 0
 
 
-def _validate_clim(clim: Optional[Tuple[Real, Real]], data: numpy.ndarray) -> Tuple[float, float]:
+def _validate_clim(clim: Optional[Tuple[Real, Real]], data: numpy.ndarray, name: str = "clim") -> Tuple[float, float]:
     # Color limits (vmin, vmax) given by the user, or the extrema of the finite values of 'data'
     if clim is None:
         finite = data[numpy.isfinite(data)] if numpy.issubdtype(data.dtype, numpy.floating) else data
         if finite.size == 0:
-            raise ValueError("The image has no finite value: give 'clim' explicitly.")
+            raise ValueError(f"The values have no finite value: give '{name}' explicitly.")
         vmin, vmax = float(finite.min()), float(finite.max())
         return (vmin, vmax) if vmax > vmin else (vmin, vmin + 1.0)
-    vmin, vmax = _as_array(clim, "clim", numpy.float64, shape=(2,), finite=True)
+    vmin, vmax = _as_array(clim, name, numpy.float64, shape=(2,), finite=True)
     if not vmax > vmin:
-        raise ValueError(f"Input 'clim' must satisfy min < max. Got ({vmin}, {vmax}).")
+        raise ValueError(f"Input '{name}' must satisfy min < max. Got ({vmin}, {vmax}).")
     return float(vmin), float(vmax)
 
 
@@ -118,10 +109,8 @@ def _color_kwargs(
     colormap = colormap.with_extremes(under=below_color, over=above_color)
     kwargs: Dict[str, Any] = {"cmap": colormap}
     if clim is not None:
-        vmin, vmax = _as_array(clim, "property_clim", numpy.float64, shape=(2,), finite=True)
-        if not vmax > vmin:
-            raise ValueError(f"Input 'property_clim' must satisfy min < max. Got ({vmin}, {vmax}).")
-        kwargs["norm"] = matplotlib.colors.Normalize(vmin=float(vmin), vmax=float(vmax))
+        vmin, vmax = _validate_clim(clim, values, "property_clim")
+        kwargs["norm"] = matplotlib.colors.Normalize(vmin=vmin, vmax=vmax)
     if values_key is not None:
         kwargs[values_key] = values if mask is None else values[mask]
     return kwargs
@@ -980,6 +969,7 @@ class ImagePlotter(object):
         face_opacity: Real = 0.5,
         face_mask: Optional[ArrayLike] = None,
         show_faces: bool = True,
+        n_subdivisions: Optional[Integral] = None,
         vertex_property: Optional[Union[str, ArrayLike]] = None,
         element_property: Optional[Union[str, ArrayLike]] = None,
         property_axis: Optional[Integral] = None,
@@ -1003,11 +993,22 @@ class ImagePlotter(object):
         Add a mesh to the plotter (projected or drawn in image points, see
         :class:`pysdic.ImagePlotter`).
 
-        The element type of the mesh must be set. The faces are the polygons through the
-        nodes of the contour of the elements (corner and mid-edge nodes). The segment
-        elements are drawn as edges only (no faces). The faces are displayed if they are
-        selected by ``face_mask`` and all their vertices are finite (after projection).
-        The vertices are displayed if they are selected by ``vertex_mask`` and finite.
+        **Edges.** The edges of the elements (see
+        :func:`pysdic.fem.get_element_type_properties`) are drawn once each, as the curves
+        through ``n_subdivisions + 1`` points mapped with the shape functions and projected:
+        the curved edges of the quadratic elements and the distortion of the camera are
+        followed. All the edges are drawn, also for a volume mesh (:math:`K = 3`), visible or
+        hidden.
+
+        **Faces.** Only the surface elements (:math:`K = 2`) have faces, bounded by their
+        sampled edges. With ``vertex_property``, each face is split into the triangles of the
+        regular subdivision of its reference element (``n_subdivisions`` segments per edge),
+        where the property is interpolated with the shape functions (only the edges of the
+        elements are drawn, not the ones of these triangles).
+
+        An element is displayed if it is selected by ``face_mask`` and all its sampled points
+        are finite (after projection). The vertices are displayed if they are selected by
+        ``vertex_mask`` and finite.
 
         Parameters
         ----------
@@ -1053,20 +1054,28 @@ class ImagePlotter(object):
             The opacity of the faces, in :math:`[0, 1]`.
 
         face_mask: Optional[ArrayLike], optional
-            A boolean array of shape :math:`(N_e,)`, True for the faces to display.
+            A boolean array of shape :math:`(N_e,)`, True for the elements to display (faces
+            and edges).
 
         show_faces: bool, optional (default: ``True``)
-            Whether to show the faces.
+            Whether to show the faces (surface elements only).
+
+        n_subdivisions: Optional[Integral], optional
+            The number of segments used to draw each edge and to split each face with
+            ``vertex_property`` (:math:`\geq 1`). By default, the order of the element (1 for
+            the linear elements, 2 for the quadratic ones). Increase it for a camera with a
+            strong distortion or for curved elements.
 
         vertex_property: Optional[Union[str, ArrayLike]], optional
-            The property used to color the faces (interpolated between the nodes of the
-            contour): the name of a vertex property, or an array of shape :math:`(N_v,)`
-            or :math:`(N_v, A)`.
+            The property used to color the faces (interpolated with the shape functions):
+            the name of a vertex property, or an array of shape :math:`(N_v,)` or
+            :math:`(N_v, A)`. Surface meshes only.
 
         element_property: Optional[Union[str, ArrayLike]], optional
             The property used to color the faces (one color per face): the name of an
             element property, or an array of shape :math:`(N_e,)` or :math:`(N_e, A)`.
-            Only one of ``vertex_property`` and ``element_property`` can be given.
+            Only one of ``vertex_property`` and ``element_property`` can be given. Surface
+            meshes only.
 
         property_axis, property_clim, property_cmap, property_below_color, property_above_color, show_bar, bar:
             See :meth:`add_point_cloud`.
@@ -1116,9 +1125,10 @@ class ImagePlotter(object):
             :class:`pysdic.Camera`.
 
         ValueError
-            If the mesh is empty or has no element type, if the vertices cannot be
-            projected or drawn, if an input has a wrong shape, if the sensor size of
-            ``camera`` does not match the plotter, or if nothing can be displayed.
+            If the mesh is empty, if a property is given for a mesh which is not a surface
+            mesh, if the vertices cannot be projected or drawn, if an input has a wrong
+            shape, if the sensor size of ``camera`` does not match the plotter, or if nothing
+            can be displayed.
 
         IndexError
             If ``property_axis`` is out of range.
@@ -1128,62 +1138,81 @@ class ImagePlotter(object):
             raise TypeError(f"Input 'mesh' must be a Mesh. Got type {type(mesh)}.")
         if mesh.n_vertices == 0 or mesh.n_elements == 0:
             raise ValueError("Cannot visualize an empty mesh.")
-        if mesh.element_type not in _CONTOUR_NODES:
-            raise ValueError(
-                f"Cannot visualize a mesh with element type {mesh.element_type!r}. "
-                "Set 'mesh.element_type' first."
-            )
+        element_type = mesh._check_scope("pysdic.ImagePlotter.add_mesh")
+        properties = fem.get_element_type_properties(element_type)
         show_vertices = _validate_bool(show_vertices, "show_vertices")
         show_edges = _validate_bool(show_edges, "show_edges")
-        show_faces = _validate_bool(show_faces, "show_faces")
+        show_faces = _validate_bool(show_faces, "show_faces") and properties["expected_K"] == 2
         show_bar = _validate_bool(show_bar, "show_bar")
         bar = _validate_kwargs(bar, "bar")
         show_vertices_index = _validate_bool(show_vertices_index, "show_vertices_index")
         show_elements_index = _validate_bool(show_elements_index, "show_elements_index")
+        n_subdivisions = _validate_integer(n_subdivisions, "n_subdivisions", min_value=1, allow_none=True)
+        if n_subdivisions is None:
+            n_subdivisions = properties["order"]
         camera = self._resolve_camera(camera)
         if vertex_property is not None and element_property is not None:
             raise ValueError("Only one of 'vertex_property' and 'element_property' can be given.")
+        if (vertex_property is not None or element_property is not None) and properties["expected_K"] != 2:
+            raise ValueError(
+                "The properties are drawn on the faces: 'vertex_property' and 'element_property' are only "
+                f"available for a surface mesh (K = 2). Got element type '{element_type}'."
+            )
         if vertex_vectors is not None and element_vectors is not None:
             raise ValueError("Only one of 'vertex_vectors' and 'element_vectors' can be given.")
         N_v, N_e = mesh.n_vertices, mesh.n_elements
-        is_segment = mesh.n_topological_dimensions == 1
-        contours = mesh.elements[:, _CONTOUR_NODES[mesh.element_type]]  # (N_e, N_c)
 
         coordinates = _warped_coordinates(mesh.vertices, warp_by, "mesh vertices")  # (N_v, E)
         image_points = self._to_image_points(coordinates, projected, camera)  # (N_v, 2)
-        finite_vertices = numpy.isfinite(image_points).all(axis=1)
+        element_coordinates = coordinates[mesh.elements]  # (N_e, N_vpe, E)
+
+        # Points along the edges of each element (N_e, N_edges, n + 1, 2)
+        edge_xi = _sample_reference_edges(element_type, n_subdivisions)  # (N_edges, n + 1, K)
+        N_edges, n_points = edge_xi.shape[:2]
+        edge_points = _map_reference_points(edge_xi.reshape((-1, edge_xi.shape[2])), element_type, element_coordinates)
+        edge_points = self._to_image_points(
+            edge_points.reshape((-1, coordinates.shape[1])), projected, camera
+        ).reshape((N_e, N_edges, n_points, 2))
 
         vertex_display = _as_bool_mask(vertex_mask, N_v, "vertex_mask") if vertex_mask is not None else numpy.ones(N_v, dtype=bool)
-        vertex_display = vertex_display & finite_vertices
+        vertex_display = vertex_display & numpy.isfinite(image_points).all(axis=1)
         face_display = _as_bool_mask(face_mask, N_e, "face_mask") if face_mask is not None else numpy.ones(N_e, dtype=bool)
-        face_display = face_display & finite_vertices[mesh.elements].all(axis=1)
+        face_display = face_display & numpy.isfinite(edge_points).all(axis=(1, 2, 3))
 
         if (show_faces or show_edges) and not numpy.any(face_display):
-            raise ValueError("No face with finite vertices available for visualization.")
-        polygons = image_points[contours[face_display]]  # (N_f, N_c, 2)
+            raise ValueError("No element with finite points available for visualization.")
 
-        if show_faces and not is_segment:
+        if show_faces:
             face_kwargs = dict(alpha=_validate_opacity(face_opacity, "face_opacity"), zorder=2)
+            # Contour of each face: its edges (counterclockwise in the reference element), without
+            # the last point of each edge (first point of the next one)
+            outlines = edge_points[face_display][:, :, :-1].reshape((-1, N_edges * (n_points - 1), 2))
             mappable = None
             if vertex_property is not None:
                 vertex_values = _scalar_values(
                     _resolve_values(mesh.vertices, vertex_property, N_v, "vertex_property", "mesh vertices"),
                     property_axis,
                 )
-                # Fan triangulation of the contour of each face, colors interpolated (Gouraud)
-                n_c = contours.shape[1]
-                fan = contours[face_display][:, [[0, i, i + 1] for i in range(1, n_c - 1)]].reshape(-1, 3)
-                used, fan = numpy.unique(fan, return_inverse=True)  # Only the finite vertices of the faces
+                # Regular subdivision of each face, positions and values given by the shape functions
+                sub_xi, sub_triangles = _subdivide_reference_element(element_type, n_subdivisions)
+                faces = numpy.flatnonzero(face_display)
+                sub_points = self._to_image_points(
+                    _map_reference_points(sub_xi, element_type, element_coordinates[faces]).reshape((-1, coordinates.shape[1])),
+                    projected, camera,
+                ).reshape((faces.size, sub_xi.shape[0], 2))
+                sub_values = fem.compute_shape_functions(sub_xi, element_type, default=None) @ vertex_values[mesh.elements[faces]].T
+                finite = numpy.isfinite(sub_points).all(axis=(1, 2))  # (N_f,)
+                triangles = (sub_triangles[numpy.newaxis] + sub_xi.shape[0] * numpy.arange(int(finite.sum()))[:, numpy.newaxis, numpy.newaxis])
                 mappable = self._ax.tripcolor(
-                    image_points[used, 0], image_points[used, 1], fan.reshape(-1, 3), vertex_values[used],
-                    shading="gouraud", zorder=2,
+                    sub_points[finite, :, 0].ravel(), sub_points[finite, :, 1].ravel(), triangles.reshape((-1, 3)),
+                    sub_values.T[finite].ravel(), shading="gouraud", zorder=2,
                     **_color_kwargs(
                         None, vertex_values, None, property_clim, property_cmap,
                         property_below_color, property_above_color, None,
                     ),
                 )
                 # The opacity is applied to the rendered faces as a whole: with an alpha per
-                # triangle, the borders of the triangles of the fans would be visible
+                # triangle, the borders of the triangles of the subdivision would be visible
                 if face_kwargs["alpha"] < 1.0:
                     mappable.set_agg_filter(_OpacityFilter(face_kwargs["alpha"]))
             elif element_property is not None:
@@ -1192,7 +1221,7 @@ class ImagePlotter(object):
                     property_axis,
                 )
                 mappable = PolyCollection(
-                    polygons, edgecolors="none", **face_kwargs,
+                    outlines, edgecolors="none", **face_kwargs,
                     **_color_kwargs(
                         None, element_values, face_display, property_clim, property_cmap,
                         property_below_color, property_above_color, "array",
@@ -1200,18 +1229,22 @@ class ImagePlotter(object):
                 )
                 self._ax.add_collection(mappable)
             else:
-                self._ax.add_collection(PolyCollection(polygons, facecolors=face_color, edgecolors="none", **face_kwargs))
+                self._ax.add_collection(PolyCollection(outlines, facecolors=face_color, edgecolors="none", **face_kwargs))
             if mappable is not None and show_bar:
                 self._add_colorbar(mappable, bar)
 
         if show_edges:
             edge_width = _validate_real(edge_width, "edge_width", positive=True, finite=True)
             edge_opacity = _validate_opacity(edge_opacity, "edge_opacity")
-            edges = LineCollection(
-                [polygon for polygon in polygons] if is_segment else [numpy.vstack((p, p[:1])) for p in polygons],
-                colors=edge_color, linewidths=edge_width, alpha=edge_opacity, zorder=2.5,
+            # Each edge once: the first displayed element using it (edges identified by their end nodes)
+            local_ends = numpy.array([[edge[0], edge[-1]] for edge in properties["edges"]])  # (N_edges, 2)
+            displayed = numpy.flatnonzero(face_display)
+            ends = numpy.sort(mesh.elements[displayed][:, local_ends], axis=2).reshape((-1, 2))  # (N_f * N_edges, 2)
+            _, first = numpy.unique(ends, axis=0, return_index=True)
+            curves = edge_points[displayed].reshape((-1, n_points, 2))[numpy.sort(first)]
+            self._ax.add_collection(
+                LineCollection(curves, colors=edge_color, linewidths=edge_width, alpha=edge_opacity, zorder=2.5)
             )
-            self._ax.add_collection(edges)
 
         if show_vertices:
             if not numpy.any(vertex_display):
@@ -1325,6 +1358,10 @@ class ImagePlotter(object):
 
         ValueError
             If the points are not consistent with the mesh, or see :meth:`add_point_cloud`.
+
+        IndexError
+            If a point refers to an element out of the mesh (see
+            :meth:`pysdic.Mesh.validate_integration_points`).
 
         """
         if not isinstance(mesh, Mesh):

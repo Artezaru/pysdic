@@ -100,7 +100,7 @@ and are applied in this order (blur of the optics, noise of the sensor, quantiza
 
    from pysdic import add_gaussian_noise, generate_synthetic_image, quantize_image
 
-   rendered = generate_synthetic_image(camera, mesh, texture, displacement=displacement)[..., 0]
+   rendered = generate_synthetic_image(mesh, camera, texture, displacement=displacement)[..., 0]
    image = quantize_image(add_gaussian_noise(rendered, std=1.0, seed=0), bit_depth=8)
 
 .. toctree::

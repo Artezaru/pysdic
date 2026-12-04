@@ -186,6 +186,13 @@ def undistort_image(
           ``int16``, ``float32`` or ``float64``.
         - The ``"spline3"`` interpolation accepts any numeric type and returns a ``float64`` image.
 
+    .. important::
+
+        The ``cv2`` interpolations ``"linear"``, ``"cubic"`` and ``"lanczos4"`` round the sampled
+        positions to 1/32 pixel (fixed-point coordinates of ``cv2.remap``): a shift smaller than
+        1/64 pixel is lost. ``"nearest"`` rounds them to the pixel. For a sub-pixel accuracy (e.g.
+        synthetic images for DIC), use ``"spline3"``.
+
     .. seealso::
 
         - Function :func:`pysdic.distort_image` for the opposite operation.
@@ -320,6 +327,13 @@ def distort_image(
           ``int16``, ``float32`` or ``float64``.
         - The ``"spline3"`` interpolation and the method ``"distort"`` accept any numeric type and
           return a ``float64`` image.
+
+    .. important::
+
+        The ``cv2`` interpolations ``"linear"``, ``"cubic"`` and ``"lanczos4"`` round the sampled
+        positions to 1/32 pixel (fixed-point coordinates of ``cv2.remap``): a shift smaller than
+        1/64 pixel is lost. ``"nearest"`` rounds them to the pixel. For a sub-pixel accuracy (e.g.
+        synthetic images for DIC), use ``"spline3"``.
 
     .. seealso::
 

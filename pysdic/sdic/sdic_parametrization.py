@@ -79,6 +79,18 @@ def compute_supported_vertices(mesh: Mesh, integration_points: IntegrationPoints
     numpy.ndarray
         The sorted indices of the supported vertices.
 
+    Raises
+    ------
+    TypeError
+        If ``integration_points`` is not a :class:`pysdic.IntegrationPoints`.
+
+    ValueError
+        If the topological dimension of the points is not the one of the mesh.
+
+    IndexError
+        If a point refers to an element out of the mesh (see
+        :meth:`pysdic.Mesh.validate_integration_points`).
+
     Examples
     --------
     .. code-block:: python

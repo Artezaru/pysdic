@@ -13,7 +13,7 @@ workflows are not part of the base API: they are called from their namespace,
 
 .. code-block:: python
 
-   from pysdic.workflows import create_grid_integration_points, measure_reference_shape
+   from pysdic.workflows import compute_grid_size, measure_reference_shape
 
 so that the base API stays small while new workflows can be added freely.
 
@@ -33,19 +33,18 @@ Conventions of a workflow:
 Integration points
 ------------------
 
-Prepare the material points of a correlation: a regular grid of points in each element, sized from the number of
-pixels per element, and the selection of the points visible in all the views.
+Prepare the material points of a correlation: the size of the regular grid of points in each element (see
+:meth:`pysdic.IntegrationPoints.from_grid`) from the number of pixels per element, and the selection of the points
+visible in all the views.
 
-- :doc:`create_grid_integration_points <workflows/create_grid_integration_points>`: Regular grid of :math:`n \times n` integration points (midpoints of the cells) in each element (or in some elements), with the weights of the cells.
-- :doc:`compute_grid_size <workflows/compute_grid_size>`: The size :math:`n` of the grid giving a target density of points per pixel, from the projected areas of the elements.
-- :doc:`select_visible_integration_points <workflows/select_visible_integration_points>`: Keep the points visible in all the views of some frames (projection in the image, not hidden by the mesh).
+- :doc:`compute_grid_size <workflows/compute_grid_size>`: The size :math:`n` of the grid giving a target density of points per pixel, from the projected areas of the elements (or the area of their visible part).
+- :doc:`select_visible_integration_points <workflows/select_visible_integration_points>`: Keep the points visible in all the views of some frames (projection in the image, not hidden by the mesh, by ray casting or rasterization).
 - :doc:`VisibleIntegrationPointsResult <workflows/VisibleIntegrationPointsResult>`: Result of :func:`select_visible_integration_points` (selected points, mask and visibility per view).
 
 .. toctree::
    :maxdepth: 1
    :hidden:
 
-   ./workflows/create_grid_integration_points.rst
    ./workflows/compute_grid_size.rst
    ./workflows/select_visible_integration_points.rst
    ./workflows/VisibleIntegrationPointsResult.rst
@@ -109,6 +108,34 @@ the analysis is not modified.
    ./workflows/compute_median_filtered_displacements.rst
 
 
+Quality of the images
+---------------------
+
+Check the images seen through the mesh, before a measure (speckle, lighting, focus) or along a test (saturation,
+loss of sharpness): the same metrics on the whole projected mesh and per element, to filter the elements.
+
+- :doc:`compute_image_quality <workflows/compute_image_quality>`: Metrics of the image of a view seen through a mesh (gray levels, contrast, saturation, quantization, entropy, MIG, sharpness, size of the speckle), on the whole mesh and per element, from the map of the projected elements.
+- :doc:`compute_analysis_image_quality <workflows/compute_analysis_image_quality>`: The same for a view of a frame of an analysis, with the mesh deformed by the displacement of the frame.
+- :doc:`ImageQualityResult <workflows/ImageQualityResult>`: Result of :func:`compute_image_quality` (metrics of the mesh and of the elements, map of the elements).
+- :doc:`ImageQualityMetrics <workflows/ImageQualityMetrics>`: The metrics, as floats (whole mesh) or arrays :math:`(N_e,)` (per element).
+
+.. code-block:: python
+
+   from pysdic.workflows import compute_analysis_image_quality
+
+   quality = compute_analysis_image_quality(analysis, frame, 0)
+   keep = (quality.elements.coverage > 0.9) & (quality.elements.saturation_high < 0.01)
+
+.. toctree::
+   :maxdepth: 1
+   :hidden:
+
+   ./workflows/compute_image_quality.rst
+   ./workflows/compute_analysis_image_quality.rst
+   ./workflows/ImageQualityResult.rst
+   ./workflows/ImageQualityMetrics.rst
+
+
 Quality control
 ---------------
 
@@ -117,7 +144,7 @@ uncertainty of the displacements.
 
 - :doc:`compute_elements_residual_rms <workflows/compute_elements_residual_rms>`: RMS of the residuals per element and per pairing, and the badly correlated elements (robust threshold on the median and the MAD).
 - :doc:`ElementsResidualRMSResult <workflows/ElementsResidualRMSResult>`: Result of :func:`compute_elements_residual_rms`.
-- :doc:`compute_uncertainty <workflows/compute_uncertainty>`: Covariance of the unknowns of a correlation term, :math:`s^2 H^{-1} (J^T W J) H^{-1}`, from its Jacobian at convergence and the noise of the images.
+- :doc:`compute_uncertainty <workflows/compute_uncertainty>`: Covariance of the unknowns of a measure, :math:`s^2 H^{-1} (J^T W J) H^{-1}`, from the noise of the images of the correlation term propagated through all the terms of the problem (see :func:`pysolvegn.compute_covariance`).
 - :doc:`UncertaintyResult <workflows/UncertaintyResult>`: Result of :func:`compute_uncertainty` (covariances and standard deviations of the vertices and of the transformations).
 
 .. toctree::
@@ -128,3 +155,19 @@ uncertainty of the displacements.
    ./workflows/ElementsResidualRMSResult.rst
    ./workflows/compute_uncertainty.rst
    ./workflows/UncertaintyResult.rst
+
+
+Camera calibration
+------------------
+
+Calibrate a camera from 3D :math:`\leftrightarrow` 2D correspondences, without initial guess.
+
+- :doc:`calibrate_camera_from_correspondences <workflows/calibrate_camera_from_correspondences>`: Pinhole intrinsic, perspective extrinsic and any distortion from one set of non coplanar correspondences: DLT initialization, then Levenberg-Marquardt by stages.
+- :doc:`CameraCalibrationResult <workflows/CameraCalibrationResult>`: Result of :func:`calibrate_camera_from_correspondences` (calibrated transformations and reprojection residuals).
+
+.. toctree::
+   :maxdepth: 1
+   :hidden:
+
+   ./workflows/calibrate_camera_from_correspondences.rst
+   ./workflows/CameraCalibrationResult.rst

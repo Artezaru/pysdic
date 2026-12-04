@@ -62,7 +62,7 @@ truth = true_displacement(mesh.coordinates)
 
 
 def acquire(camera: Camera, frame: int, seed: int) -> Image:
-    rendered = generate_synthetic_image(camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
+    rendered = generate_synthetic_image(plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
     data = quantize_image(add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed), bit_depth=8)  # uint8 for the optical flow
     return Image.from_array(data, roi=compute_projected_roi(mesh, camera, warp_by=frame * truth, margin=10))
 
@@ -113,13 +113,12 @@ plt.show()
 # cameras and stereo pairing of the frame 1), which converges to the subpixel solution.
 
 import pysolvegn
-from pysdic import Pairing, SDICCorrelationTerm, SDICUnknowns
-from pysdic.workflows import create_grid_integration_points
+from pysdic import IntegrationPoints, Pairing, SDICCorrelationTerm, SDICUnknowns
 
 analysis.set_displacement(1, estimate)
 pairings = [Pairing.temporal(0, 0, 1), Pairing.temporal(1, 0, 1), Pairing.stereo(1, 0, 1)]
 unknowns = SDICUnknowns([1], [])
-correlation = SDICCorrelationTerm(analysis, unknowns, create_grid_integration_points(mesh, 6), pairings)
+correlation = SDICCorrelationTerm(analysis, unknowns, IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6), pairings)
 solution = pysolvegn.solve(terms=[correlation.term], p0=analysis.pack_unknowns(unknowns), max_iteration=30)
 analysis.apply_unknowns(unknowns, solution.parameters)
 print(f"Maximum error after correlation: {numpy.abs(analysis.get_displacement(1) - truth).max():.2e} "
