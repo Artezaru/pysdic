@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.workflows.integration_points &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.workflows.integration_points &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -360,9 +360,9 @@
 <span class="sd">along with this program.  If not, see &lt;https://www.gnu.org/licenses/&gt;.</span>
 <span class="sd">"""</span>
 
-<span class="c1"># Preparation of the integration points of an analysis: a regular grid of points in each</span>
-<span class="c1"># element, its size from a target density of points per pixel, and the selection of the points</span>
-<span class="c1"># visible in all the views.</span>
+<span class="c1"># Preparation of the integration points of an analysis: the size of the regular grid of points</span>
+<span class="c1"># in each element (see IntegrationPoints.from_grid) from a target density of points per pixel,</span>
+<span class="c1"># and the selection of the points visible in all the views.</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -371,68 +371,20 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Tuple</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..geometry.integration_points</span><span class="w"> </span><span class="kn">import</span> <span class="n">IntegrationPoints</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..geometry.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..imaging.mesh_projection</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_projected_elements_areas</span><span class="p">,</span> <span class="n">compute_visibility</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_as_array</span><span class="p">,</span> <span class="n">_validate_choice</span><span class="p">,</span> <span class="n">_validate_integer</span><span class="p">,</span> <span class="n">_validate_real</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..imaging.mesh_projection</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">compute_projected_elements_areas</span><span class="p">,</span>
+    <span class="n">compute_projected_elements_map</span><span class="p">,</span>
+    <span class="n">compute_visibility</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_bool</span><span class="p">,</span> <span class="n">_validate_choice</span><span class="p">,</span> <span class="n">_validate_integer</span><span class="p">,</span> <span class="n">_validate_real</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..sdic.sdic_analysis</span><span class="w"> </span><span class="kn">import</span> <span class="n">SDICAnalysis</span>
 
 
 <span class="c1"># =============================================================================</span>
 <span class="c1"># Internal helpers</span>
 <span class="c1"># =============================================================================</span>
-<span class="n">_QUADRANGLES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"quadrangle_4"</span><span class="p">,</span> <span class="s2">"quadrangle_8"</span><span class="p">)</span>
-<span class="n">_TRIANGLES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"triangle_3"</span><span class="p">,</span> <span class="s2">"triangle_6"</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_reference_domain</span><span class="p">(</span><span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-    <span class="c1"># Center (2,) and area of the reference element, read from its Gauss points (their weights</span>
-    <span class="c1"># integrate the constant 1 over the reference element), so that the convention of the</span>
-    <span class="c1"># natural coordinates is not hard-coded here</span>
-    <span class="n">gauss_points</span> <span class="o">=</span> <span class="n">IntegrationPoints</span><span class="o">.</span><span class="n">from_gauss_points</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">gauss_points</span><span class="o">.</span><span class="n">natural_coordinates</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">gauss_points</span><span class="o">.</span><span class="n">weights</span><span class="p">))</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_reference_grid</span><span class="p">(</span><span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-    <span class="c1"># Natural coordinates (n², 2) of the centers of the n² cells of the reference element, and</span>
-    <span class="c1"># the area of a cell (the weight of each point: midpoint rule)</span>
-    <span class="n">center</span><span class="p">,</span> <span class="n">area</span> <span class="o">=</span> <span class="n">_reference_domain</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
-    <span class="n">steps</span> <span class="o">=</span> <span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span>  <span class="c1"># Centers of the cells of [0, 1]</span>
-    <span class="k">if</span> <span class="n">element_type</span> <span class="ow">in</span> <span class="n">_QUADRANGLES</span><span class="p">:</span>
-        <span class="c1"># Square reference element of side sqrt(area) centered on the Gauss points</span>
-        <span class="n">side</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">area</span><span class="p">)</span>
-        <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="n">steps</span><span class="p">,</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">)</span>
-        <span class="n">points</span> <span class="o">=</span> <span class="n">center</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">side</span> <span class="o">+</span> <span class="n">side</span> <span class="o">*</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">a</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">b</span><span class="o">.</span><span class="n">ravel</span><span class="p">()),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="c1"># Reference triangle (0, 0), (1, 0), (0, 1): n² sub-triangles of the regular subdivision</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">area</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)</span> <span class="ow">and</span> <span class="n">numpy</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">center</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"The grid of a </span><span class="si">{</span><span class="n">element_type</span><span class="si">}</span><span class="s2"> element expects the reference triangle (0, 0), (1, 0), (0, 1). "</span>
-                <span class="sa">f</span><span class="s2">"Got a reference element of area </span><span class="si">{</span><span class="n">area</span><span class="si">}</span><span class="s2"> centered on </span><span class="si">{</span><span class="n">center</span><span class="si">}</span><span class="s2">."</span>
-            <span class="p">)</span>
-        <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">)</span>
-        <span class="n">up</span> <span class="o">=</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="n">j</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span>  <span class="c1"># Sub-triangles pointing up: centroid ((i + 1/3) / n, (j + 1/3) / n)</span>
-        <span class="n">down</span> <span class="o">=</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="n">j</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">2</span>  <span class="c1"># Sub-triangles pointing down: centroid ((i + 2/3) / n, (j + 2/3) / n)</span>
-        <span class="n">points</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
-            <span class="p">(</span>
-                <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">i</span><span class="p">[</span><span class="n">up</span><span class="p">]</span> <span class="o">+</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">,</span> <span class="n">j</span><span class="p">[</span><span class="n">up</span><span class="p">]</span> <span class="o">+</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
-                <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">i</span><span class="p">[</span><span class="n">down</span><span class="p">]</span> <span class="o">+</span> <span class="mf">2.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">,</span> <span class="n">j</span><span class="p">[</span><span class="n">down</span><span class="p">]</span> <span class="o">+</span> <span class="mf">2.0</span> <span class="o">/</span> <span class="mf">3.0</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
-            <span class="p">)</span>
-        <span class="p">)</span> <span class="o">/</span> <span class="n">n</span>
-    <span class="k">return</span> <span class="n">points</span><span class="p">,</span> <span class="n">area</span> <span class="o">/</span> <span class="n">n</span><span class="o">**</span><span class="mi">2</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_subset</span><span class="p">(</span><span class="n">integration_points</span><span class="p">:</span> <span class="n">IntegrationPoints</span><span class="p">,</span> <span class="n">keep</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-    <span class="c1"># New integration points with the selected points (weights kept)</span>
-    <span class="k">return</span> <span class="n">IntegrationPoints</span><span class="p">(</span>
-        <span class="n">integration_points</span><span class="o">.</span><span class="n">natural_coordinates</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span>
-        <span class="n">integration_points</span><span class="o">.</span><span class="n">element_indices</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span>
-        <span class="n">weights</span><span class="o">=</span><span class="n">integration_points</span><span class="o">.</span><span class="n">weights</span><span class="p">[</span><span class="n">keep</span><span class="p">],</span>
-    <span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_frame_displacement</span><span class="p">(</span><span class="n">analysis</span><span class="p">:</span> <span class="n">SDICAnalysis</span><span class="p">,</span> <span class="n">frame</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
     <span class="c1"># The displacement of a frame, which must be set (no hidden zero displacement)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">analysis</span><span class="o">.</span><span class="n">has_displacement</span><span class="p">(</span><span class="n">frame</span><span class="p">):</span>
@@ -443,87 +395,18 @@
     <span class="k">return</span> <span class="n">analysis</span><span class="o">.</span><span class="n">get_displacement</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
 
 
-<span class="c1"># =============================================================================</span>
-<span class="c1"># Grid of integration points</span>
-<span class="c1"># =============================================================================</span>
-<div class="viewcode-block" id="create_grid_integration_points">
-<a class="viewcode-back" href="../../../api/workflows/create_grid_integration_points.html#pysdic.workflows.create_grid_integration_points">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">create_grid_integration_points</span><span class="p">(</span>
-    <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
-    <span class="n">n</span><span class="p">:</span> <span class="n">Integral</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">elements</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Create a regular grid of :math:`n^2` integration points in each element of a surface mesh.</span>
-
-<span class="sd">    The reference element is divided into :math:`n^2` cells of the same area and a point is</span>
-<span class="sd">    placed at the center of each cell, with the area of the cell as weight (midpoint rule): the</span>
-<span class="sd">    weights of an element sum to the area of the reference element, as the Gauss points.</span>
-
-<span class="sd">    - **quadrangles** (``quadrangle_4``, ``quadrangle_8``): :math:`n \times n` squares;</span>
-<span class="sd">    - **triangles** (``triangle_3``, ``triangle_6``): the :math:`n^2` sub-triangles of the</span>
-<span class="sd">      regular subdivision of each edge in :math:`n` segments, points at their centroids.</span>
-
-<span class="sd">    The points are ordered element by element (the :math:`n^2` points of the first element,</span>
-<span class="sd">    then the next one).</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    mesh : :class:`pysdic.Mesh`</span>
-<span class="sd">        A surface mesh with one of the element types above.</span>
-
-<span class="sd">    n : Integral</span>
-<span class="sd">        The number of subdivisions of the reference element along an edge (at least 1).</span>
-
-<span class="sd">    elements : Optional[ArrayLike], optional</span>
-<span class="sd">        The indices of the elements receiving points. By default, all the elements.</span>
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">        The :math:`n^2 N_e` points, all located.</span>
-
-<span class="sd">    Raises</span>
-<span class="sd">    ------</span>
-<span class="sd">    TypeError</span>
-<span class="sd">        If ``mesh`` is not a :class:`pysdic.Mesh`.</span>
-
-<span class="sd">    ValueError</span>
-<span class="sd">        If the element type is not supported, or an input has a wrong value.</span>
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    .. code-block:: python</span>
-
-<span class="sd">        from pysdic.workflows import create_grid_integration_points</span>
-
-<span class="sd">        integration_points = create_grid_integration_points(analysis.mesh, 6)  # 36 points per element</span>
-
-<span class="sd">    """</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must be a Mesh. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_QUADRANGLES</span> <span class="o">+</span> <span class="n">_TRIANGLES</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_surface</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">feature</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># The workflows on the images need a surface mesh (K = 2)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">mesh</span><span class="o">.</span><span class="n">is_surface</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"The element type must be one of </span><span class="si">{</span><span class="n">_QUADRANGLES</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">_TRIANGLES</span><span class="si">}</span><span class="s2">. Got </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">!r}</span><span class="s2">."</span>
+            <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">feature</span><span class="si">}</span><span class="s2">' is only defined for a surface mesh (K = 2). Got element type '</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">}</span><span class="s2">' "</span>
+            <span class="sa">f</span><span class="s2">"with K=</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_topological_dimensions</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
-    <span class="n">n</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">elements</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">elements</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">elements</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">atleast_1d</span><span class="p">(</span><span class="n">elements</span><span class="p">),</span> <span class="s2">"elements"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,),</span> <span class="n">finite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">((</span><span class="n">elements</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span> <span class="o">|</span> <span class="p">(</span><span class="n">elements</span> <span class="o">&gt;=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span><span class="p">)):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'elements' must be in [0, </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">]."</span><span class="p">)</span>
-
-    <span class="n">points</span><span class="p">,</span> <span class="n">weight</span> <span class="o">=</span> <span class="n">_reference_grid</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">IntegrationPoints</span><span class="p">(</span>
-        <span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">points</span><span class="p">,</span> <span class="p">(</span><span class="n">elements</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
-        <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">elements</span><span class="p">,</span> <span class="n">points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-        <span class="n">weights</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">elements</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">weight</span><span class="p">),</span>
-    <span class="p">)</span></div>
 
 
-
+<span class="c1"># =============================================================================</span>
+<span class="c1"># Size of the grid of integration points</span>
+<span class="c1"># =============================================================================</span>
 <div class="viewcode-block" id="compute_grid_size">
 <a class="viewcode-back" href="../../../api/workflows/compute_grid_size.html#pysdic.workflows.compute_grid_size">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_grid_size</span><span class="p">(</span>
@@ -532,14 +415,23 @@
     <span class="o">*</span><span class="p">,</span>
     <span class="n">frame</span><span class="p">:</span> <span class="n">Integral</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">statistic</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"max"</span><span class="p">,</span>
+    <span class="n">occlusions</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">n_subdivisions</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the grid size :math:`n` of :func:`create_grid_integration_points` giving a target</span>
-<span class="sd">    density of points per pixel in the views of a frame.</span>
+<span class="sd">    Compute the grid size :math:`n` of :meth:`pysdic.IntegrationPoints.from_grid` giving a</span>
+<span class="sd">    target density of points per pixel in the views of a frame.</span>
 
-<span class="sd">    The projected area :math:`A_e` (pixels²) of each element is computed in each view of the</span>
-<span class="sd">    frame (see :func:`pysdic.compute_projected_elements_areas`, with the displacement of the</span>
-<span class="sd">    frame), and the largest one over the views is kept. The grid size is</span>
+<span class="sd">    The area :math:`A_e` (pixels²) of each element is computed in each view of the frame, with</span>
+<span class="sd">    the displacement of the frame, and the largest one over the views is kept:</span>
+
+<span class="sd">    - ``occlusions=False`` (default): the projected area of the element (see</span>
+<span class="sd">      :func:`pysdic.compute_projected_elements_areas`, exact), visible or not;</span>
+<span class="sd">    - ``occlusions=True``: the number of pixels seeing the element (see</span>
+<span class="sd">      :func:`pysdic.compute_projected_elements_map`, raster with the occlusions), i.e. the</span>
+<span class="sd">      area of its visible part. The elements seen by no pixel in any view are ignored.</span>
+
+<span class="sd">    The grid size is</span>
 
 <span class="sd">    .. math::</span>
 
@@ -550,8 +442,10 @@
 
 <span class="sd">    .. note::</span>
 
-<span class="sd">        The occlusions are not taken into account: hidden elements also have an area (see</span>
-<span class="sd">        :func:`select_visible_integration_points`).</span>
+<span class="sd">        With ``occlusions=False``, a hidden element also has an area: a large hidden element</span>
+<span class="sd">        can increase :math:`n` for nothing with ``"max"``. Use ``occlusions=True`` for a scene</span>
+<span class="sd">        with occlusions (and :func:`select_visible_integration_points` to remove the hidden</span>
+<span class="sd">        points).</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -568,6 +462,13 @@
 <span class="sd">    statistic : str, optional (default: ``"max"``)</span>
 <span class="sd">        ``"max"``, ``"median"`` or ``"mean"`` of the areas over the elements.</span>
 
+<span class="sd">    occlusions : bool, optional (default: ``False``)</span>
+<span class="sd">        If True, the area of an element is the number of pixels seeing it (its visible part).</span>
+
+<span class="sd">    n_subdivisions : Optional[Integral], optional</span>
+<span class="sd">        The subdivision of the elements used by the rasterization with ``occlusions=True`` (see</span>
+<span class="sd">        :func:`pysdic.compute_projected_elements_map`). By default, the order of the element.</span>
+
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    int</span>
@@ -576,7 +477,8 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If the frame has no view, its displacement is not set, or no element has a finite area.</span>
+<span class="sd">        If the mesh is not a surface mesh, the frame has no view, its displacement is not set, or</span>
+<span class="sd">        no element has a finite area.</span>
 
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">analysis</span><span class="p">,</span> <span class="n">SDICAnalysis</span><span class="p">):</span>
@@ -584,16 +486,22 @@
     <span class="n">density</span> <span class="o">=</span> <span class="n">_validate_real</span><span class="p">(</span><span class="n">density</span><span class="p">,</span> <span class="s2">"density"</span><span class="p">,</span> <span class="n">positive</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">frame</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="s2">"frame"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
     <span class="n">statistic</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">statistic</span><span class="p">,</span> <span class="s2">"statistic"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"max"</span><span class="p">,</span> <span class="s2">"median"</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">))</span>
+    <span class="n">occlusions</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">occlusions</span><span class="p">,</span> <span class="s2">"occlusions"</span><span class="p">)</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">analysis</span><span class="o">.</span><span class="n">mesh</span>
+    <span class="n">_check_surface</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="s2">"pysdic.workflows.compute_grid_size"</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">analysis</span><span class="o">.</span><span class="n">n_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The frame </span><span class="si">{</span><span class="n">frame</span><span class="si">}</span><span class="s2"> has no view."</span><span class="p">)</span>
     <span class="n">displacement</span> <span class="o">=</span> <span class="n">_frame_displacement</span><span class="p">(</span><span class="n">analysis</span><span class="p">,</span> <span class="n">frame</span><span class="p">)</span>
 
-    <span class="n">areas</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
-        <span class="p">[</span>
-            <span class="n">compute_projected_elements_areas</span><span class="p">(</span><span class="n">analysis</span><span class="o">.</span><span class="n">mesh</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">warp_by</span><span class="o">=</span><span class="n">displacement</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">view</span> <span class="ow">in</span> <span class="n">analysis</span><span class="o">.</span><span class="n">get_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
-        <span class="p">]</span>
-    <span class="p">)</span>  <span class="c1"># (n_views, N_e)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">element_areas</span><span class="p">(</span><span class="n">view</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="c1"># Projected areas, or number of pixels seeing each element (NaN if none)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">occlusions</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">compute_projected_elements_areas</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">warp_by</span><span class="o">=</span><span class="n">displacement</span><span class="p">)</span>
+        <span class="n">element_map</span> <span class="o">=</span> <span class="n">compute_projected_elements_map</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">warp_by</span><span class="o">=</span><span class="n">displacement</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="o">=</span><span class="n">n_subdivisions</span><span class="p">)</span>
+        <span class="n">n_pixels</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">element_map</span><span class="p">[</span><span class="n">element_map</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">],</span> <span class="n">minlength</span><span class="o">=</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">n_pixels</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n_pixels</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+
+    <span class="n">areas</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">element_areas</span><span class="p">(</span><span class="n">view</span><span class="p">)</span> <span class="k">for</span> <span class="n">view</span> <span class="ow">in</span> <span class="n">analysis</span><span class="o">.</span><span class="n">get_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)])</span>  <span class="c1"># (n_views, N_e)</span>
     <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">invalid</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
         <span class="n">areas</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">areas</span><span class="p">),</span> <span class="n">areas</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">nan</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># (N_e,)</span>
     <span class="n">areas</span> <span class="o">=</span> <span class="n">areas</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">areas</span><span class="p">)]</span>
@@ -618,7 +526,7 @@
 <span class="sd">    Attributes</span>
 <span class="sd">    ----------</span>
 <span class="sd">    integration_points : :class:`pysdic.IntegrationPoints`</span>
-<span class="sd">        The visible points (weights kept), to give to the terms.</span>
+<span class="sd">        The visible points (weights and properties kept), to give to the terms.</span>
 
 <span class="sd">    mask : numpy.ndarray</span>
 <span class="sd">        The boolean mask :math:`(N_p,)` of the visible points among the input points.</span>
@@ -648,15 +556,20 @@
     <span class="o">*</span><span class="p">,</span>
     <span class="n">frames</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">Integral</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">tolerance</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">method</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"raycast"</span><span class="p">,</span>
+    <span class="n">n_subdivisions</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">VisibleIntegrationPointsResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Select the integration points visible in all the views of some frames of an analysis.</span>
 
-<span class="sd">    A point is kept if it is located in the mesh and, in every view ``(f, v)`` of the frames,</span>
-<span class="sd">    with the mesh deformed by the displacement of the frame :math:`f`:</span>
+<span class="sd">    A point of a surface mesh (:math:`K = 2`) of dimension :math:`E = 2` or :math:`3` is kept if</span>
+<span class="sd">    it is located in the mesh and, in every view ``(f, v)`` of the frames, with the mesh</span>
+<span class="sd">    deformed by the displacement of the frame :math:`f`:</span>
 
 <span class="sd">    - **3D mesh**: it is visible (see :func:`pysdic.compute_visibility`): projected in the</span>
-<span class="sd">      domain of the pixel centers and in the ROI of the image, and not hidden by the mesh;</span>
+<span class="sd">      domain of the pixel centers and in the ROI of the image, and not hidden by the mesh,</span>
+<span class="sd">      exactly (``method="raycast"``) or with the rasterization of the mesh</span>
+<span class="sd">      (``method="raster"``, fast, approximate close to the silhouettes of the occlusions);</span>
 <span class="sd">    - **2D mesh**: its gray level is finite (projected in the ROI of the image), the plane</span>
 <span class="sd">      cannot hide itself.</span>
 
@@ -665,7 +578,8 @@
 
 <span class="sd">    .. important::</span>
 
-<span class="sd">        A 3D mesh requires the optional package ``open3d`` (``pip install open3d``).</span>
+<span class="sd">        A 3D mesh with ``method="raycast"`` requires the optional package ``open3d``</span>
+<span class="sd">        (``pip install open3d``).</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -681,6 +595,14 @@
 <span class="sd">    tolerance : Optional[Real], optional</span>
 <span class="sd">        The tolerance of the occlusions (3D mesh), see :func:`pysdic.compute_visibility`.</span>
 
+<span class="sd">    method : str, optional (default: ``"raycast"``)</span>
+<span class="sd">        ``"raycast"`` (exact) or ``"raster"`` (approximate) test of the occlusions (3D mesh),</span>
+<span class="sd">        see :func:`pysdic.compute_visibility`.</span>
+
+<span class="sd">    n_subdivisions : Optional[Integral], optional</span>
+<span class="sd">        The subdivision of the elements of the test of the occlusions (3D mesh), see</span>
+<span class="sd">        :func:`pysdic.compute_visibility`. By default, the order of the element.</span>
+
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    :class:`VisibleIntegrationPointsResult`</span>
@@ -689,16 +611,22 @@
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
-<span class="sd">        If a frame has no view or no displacement set, or the integration points are not</span>
-<span class="sd">        consistent with the mesh.</span>
+<span class="sd">        If the mesh is not a surface mesh of dimension 2 or 3, a frame has no view or no</span>
+<span class="sd">        displacement set, ``method`` is unknown, or the integration points are not consistent</span>
+<span class="sd">        with the mesh.</span>
+
+<span class="sd">    IndexError</span>
+<span class="sd">        If a point refers to an element out of the mesh (see</span>
+<span class="sd">        :meth:`pysdic.Mesh.validate_integration_points`).</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
 <span class="sd">    .. code-block:: python</span>
 
-<span class="sd">        from pysdic.workflows import create_grid_integration_points, select_visible_integration_points</span>
+<span class="sd">        from pysdic import IntegrationPoints</span>
+<span class="sd">        from pysdic.workflows import select_visible_integration_points</span>
 
-<span class="sd">        grid = create_grid_integration_points(analysis.mesh, 6)</span>
+<span class="sd">        grid = IntegrationPoints.from_grid(analysis.mesh.element_type, analysis.mesh.n_elements, 6)</span>
 <span class="sd">        selection = select_visible_integration_points(analysis, grid)</span>
 <span class="sd">        print(f"{selection.n_removed} hidden points removed")</span>
 <span class="sd">        integration_points = selection.integration_points</span>
@@ -707,7 +635,14 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">analysis</span><span class="p">,</span> <span class="n">SDICAnalysis</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'analysis' must be a SDICAnalysis. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">analysis</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
     <span class="n">mesh</span> <span class="o">=</span> <span class="n">analysis</span><span class="o">.</span><span class="n">mesh</span>
+    <span class="n">_check_surface</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="s2">"pysdic.workflows.select_visible_integration_points"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"'pysdic.workflows.select_visible_integration_points' is only defined for a mesh of dimension E = 2 "</span>
+            <span class="sa">f</span><span class="s2">"or 3. Got E=</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
     <span class="n">mesh</span><span class="o">.</span><span class="n">validate_integration_points</span><span class="p">(</span><span class="n">integration_points</span><span class="p">)</span>
+    <span class="n">method</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"raycast"</span><span class="p">,</span> <span class="s2">"raster"</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">frames</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">frames</span> <span class="o">=</span> <span class="p">[</span><span class="n">frame</span> <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">analysis</span><span class="o">.</span><span class="n">n_frames</span><span class="p">)</span> <span class="k">if</span> <span class="n">analysis</span><span class="o">.</span><span class="n">n_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span>
     <span class="k">else</span><span class="p">:</span>
@@ -723,20 +658,23 @@
         <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">view</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">analysis</span><span class="o">.</span><span class="n">get_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)):</span>
                 <span class="n">visibility</span><span class="p">[(</span><span class="n">frame</span><span class="p">,</span> <span class="n">index</span><span class="p">)]</span> <span class="o">=</span> <span class="n">compute_visibility</span><span class="p">(</span>
-                    <span class="n">mesh</span><span class="p">,</span> <span class="n">integration_points</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">warp_by</span><span class="o">=</span><span class="n">displacement</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="n">tolerance</span>
+                    <span class="n">mesh</span><span class="p">,</span> <span class="n">integration_points</span><span class="p">,</span> <span class="n">view</span><span class="p">,</span> <span class="n">warp_by</span><span class="o">=</span><span class="n">displacement</span><span class="p">,</span> <span class="n">tolerance</span><span class="o">=</span><span class="n">tolerance</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
+                    <span class="n">n_subdivisions</span><span class="o">=</span><span class="n">n_subdivisions</span><span class="p">,</span>
                 <span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
+        <span class="k">elif</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
             <span class="n">points</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">compute_property_interpolation</span><span class="p">(</span>
                 <span class="n">analysis</span><span class="o">.</span><span class="n">get_deformed_coordinates</span><span class="p">(</span><span class="n">frame</span><span class="p">),</span> <span class="n">integration_points</span><span class="p">,</span> <span class="n">allow_unlocated_points</span><span class="o">=</span><span class="kc">True</span>
             <span class="p">)</span>
             <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">view</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">analysis</span><span class="o">.</span><span class="n">get_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)):</span>
                 <span class="n">gray_levels</span> <span class="o">=</span> <span class="n">view</span><span class="o">.</span><span class="n">image_project</span><span class="p">(</span><span class="n">points</span><span class="p">)</span><span class="o">.</span><span class="n">gray_levels</span>
                 <span class="n">visibility</span><span class="p">[(</span><span class="n">frame</span><span class="p">,</span> <span class="n">index</span><span class="p">)]</span> <span class="o">=</span> <span class="n">mask</span> <span class="o">&amp;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">gray_levels</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[INTERNAL] No visibility test in dimension E=</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">analysis</span><span class="o">.</span><span class="n">n_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)):</span>
             <span class="n">mask</span> <span class="o">&amp;=</span> <span class="n">visibility</span><span class="p">[(</span><span class="n">frame</span><span class="p">,</span> <span class="n">index</span><span class="p">)]</span>
 
     <span class="k">return</span> <span class="n">VisibleIntegrationPointsResult</span><span class="p">(</span>
-        <span class="n">integration_points</span><span class="o">=</span><span class="n">_subset</span><span class="p">(</span><span class="n">integration_points</span><span class="p">,</span> <span class="n">mask</span><span class="p">),</span>
+        <span class="n">integration_points</span><span class="o">=</span><span class="n">integration_points</span><span class="o">.</span><span class="n">filter_points</span><span class="p">(</span><span class="n">mask</span><span class="p">),</span>
         <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span>
         <span class="n">visibility</span><span class="o">=</span><span class="n">visibility</span><span class="p">,</span>
     <span class="p">)</span></div>

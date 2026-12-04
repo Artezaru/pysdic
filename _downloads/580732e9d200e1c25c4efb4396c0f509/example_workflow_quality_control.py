@@ -63,7 +63,7 @@ reflection = numpy.array([[0.5, 0.25, 0.0]])
 
 
 def acquire(camera: Camera, frame: int, seed: int, reflect: bool = False) -> Image:
-    rendered = generate_synthetic_image(camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
+    rendered = generate_synthetic_image(plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
     data = add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed)
     if reflect:
         cx, cy = camera.project(reflection + true_displacement(reflection)).image_points[0]
@@ -85,8 +85,7 @@ analysis.set_zero_displacement(0)
 # the stereo pairing of the frame 1, without gray level correction (same lighting).
 
 import pysolvegn
-from pysdic import Pairing, SDICCorrelationTerm, SDICUnknowns
-from pysdic.workflows import create_grid_integration_points
+from pysdic import IntegrationPoints, Pairing, SDICCorrelationTerm, SDICUnknowns
 
 pairings = [Pairing.temporal(0, 0, 1), Pairing.temporal(1, 0, 1), Pairing.stereo(1, 0, 1)]
 analysis.set_displacement(1, 0.7 * truth)
@@ -101,7 +100,8 @@ def measure(correlation: SDICCorrelationTerm) -> SDICCorrelationTerm:
     return correlation
 
 
-correlation = measure(SDICCorrelationTerm(analysis, unknowns, create_grid_integration_points(mesh, 6), pairings))
+grid = IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6)
+correlation = measure(SDICCorrelationTerm(analysis, unknowns, grid, pairings))
 
 # %%
 # Badly correlated elements
@@ -135,8 +135,8 @@ plt.show()
 # The integration points of the bad elements are removed and the frame is measured again,
 # with a new term on the same unknowns (:meth:`pysdic.SDICCorrelationTerm.with_integration_points`).
 
-good_elements = numpy.setdiff1d(numpy.arange(mesh.n_elements), quality.bad_elements)
-correlation = measure(correlation.with_integration_points(create_grid_integration_points(mesh, 6, elements=good_elements)))
+good_grid = grid.remove_elements(quality.bad_elements, renumber=False)
+correlation = measure(correlation.with_integration_points(good_grid))
 
 # %%
 # Uncertainty of the displacements
@@ -147,6 +147,12 @@ correlation = measure(correlation.with_integration_points(create_grid_integratio
 # estimated from the residuals (default), or given by the noise of the images
 # (:math:`s^2 = 2 \sigma^2`, here :math:`\sigma \approx 1` gray level with the quantization):
 # both agree when the residuals only come from the noise.
+#
+# .. note::
+#
+#     The other terms of the problem (e.g. a temporal regularization) are not noisy but
+#     constrain the unknowns: give them with ``terms=[regularization]`` (and the
+#     ``parametrization`` of the solver, if any) to get the covariance of the whole problem.
 
 from pysdic.workflows import compute_uncertainty
 

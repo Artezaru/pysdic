@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.plotter3d &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.plotter3d &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -1375,11 +1375,7 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Visualization is only supported for meshes with E &lt;= 3. Got E=</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
-        <span class="n">vtk_cell_type</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_get_vtk_cell_type</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">vtk_cell_type</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="s2">"Cannot visualize a mesh without element type. Set 'mesh.element_type' first."</span>
-            <span class="p">)</span>
+        <span class="n">vtk_cell_type</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="p">)[</span><span class="s2">"vtk_cell_type"</span><span class="p">]</span>
         <span class="n">show_vertices</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_vertices</span><span class="p">,</span> <span class="s2">"show_vertices"</span><span class="p">)</span>
         <span class="n">show_edges</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_edges</span><span class="p">,</span> <span class="s2">"show_edges"</span><span class="p">)</span>
         <span class="n">show_faces</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_faces</span><span class="p">,</span> <span class="s2">"show_faces"</span><span class="p">)</span>
@@ -1584,6 +1580,10 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If the points are not consistent with the mesh, or if an input has a wrong</span>
 <span class="sd">            shape (see :meth:`add_point_cloud`).</span>
+
+<span class="sd">        IndexError</span>
+<span class="sd">            If a point refers to an element out of the mesh (see</span>
+<span class="sd">            :meth:`pysdic.Mesh.validate_integration_points`).</span>
 
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>

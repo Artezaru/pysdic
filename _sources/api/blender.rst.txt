@@ -14,6 +14,7 @@ render the same scene with lighting, shading and the reflections of a material, 
    ``pysdic-blender`` is **not part of** ``pysdic`` and has no documentation of its own: this page is its reference.
 
    - Source code: `pysdic-blender on GitHub <https://github.com/Artezaru/pysdic-blender>`_
+   - Documentation: `pysdic-blender on Pages <https://artezaru.github.io/pysdic-blender/>`_
    - Installation: ``pip install pysdic-blender`` (installs ``pysdic`` and ``bpy``)
 
    It is a separate package because ``bpy`` (Blender as a Python module) exists for only one version of Python per

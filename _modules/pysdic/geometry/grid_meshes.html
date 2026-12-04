@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.grid_meshes &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.grid_meshes &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -364,7 +364,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Callable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">Integral</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">Integral</span><span class="p">,</span> <span class="n">Real</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
 
@@ -392,15 +392,6 @@
 
 <span class="n">_UV_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"index"</span><span class="p">,</span> <span class="s2">"parametric"</span><span class="p">)</span>
 <span class="n">_UV_MODES_ANGLE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"index"</span><span class="p">,</span> <span class="s2">"parametric"</span><span class="p">,</span> <span class="s2">"parametric-angle"</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_validate_uv_mode</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">allowed</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-    <span class="c1"># UV mode: one of the allowed strings</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'uv_mode' must be a string. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">uv_mode</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">allowed</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'uv_mode' must be one of </span><span class="si">{</span><span class="n">allowed</span><span class="si">}</span><span class="s2">. Got </span><span class="si">{</span><span class="n">uv_mode</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">uv_mode</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_index_uv_fractions</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">connect</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -441,12 +432,16 @@
     <span class="c1"># UV fractions along one axis of a grid with the parametric coordinates values (n,). conformal is the</span>
     <span class="c1"># change of variable of the "parametric-angle" mode along this axis (None: same as "parametric")</span>
     <span class="k">if</span> <span class="n">uv_mode</span> <span class="o">==</span> <span class="s2">"index"</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">_index_uv_fractions</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">connect</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">uv_mode</span> <span class="o">==</span> <span class="s2">"parametric-angle"</span> <span class="ow">and</span> <span class="n">conformal</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">conformal</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">connect</span> <span class="ow">and</span> <span class="n">period</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"A connected axis (</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">) needs a period for a parametric UV map."</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">_parametric_uv_fractions</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">period</span> <span class="k">if</span> <span class="n">connect</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">fractions</span> <span class="o">=</span> <span class="n">_index_uv_fractions</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">connect</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">uv_mode</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"parametric"</span><span class="p">,</span> <span class="s2">"parametric-angle"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">uv_mode</span> <span class="o">==</span> <span class="s2">"parametric-angle"</span> <span class="ow">and</span> <span class="n">conformal</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">values</span> <span class="o">=</span> <span class="n">conformal</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">connect</span> <span class="ow">and</span> <span class="n">period</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"A connected axis (</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">) needs a period for a parametric UV map."</span><span class="p">)</span>
+        <span class="n">fractions</span> <span class="o">=</span> <span class="n">_parametric_uv_fractions</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">period</span> <span class="k">if</span> <span class="n">connect</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[INTERNAL] Unknown UV mode </span><span class="si">{</span><span class="n">uv_mode</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fractions</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_check_angle_span</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">close</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
@@ -513,6 +508,8 @@
         <span class="n">uv_mapping</span> <span class="o">=</span> <span class="p">[</span><span class="n">upper_right</span><span class="p">,</span> <span class="n">lower_right</span><span class="p">,</span> <span class="n">upper_left</span><span class="p">,</span> <span class="n">lower_left</span><span class="p">]</span>
     <span class="k">elif</span> <span class="n">uv_layout</span> <span class="o">==</span> <span class="mi">7</span><span class="p">:</span>
         <span class="n">uv_mapping</span> <span class="o">=</span> <span class="p">[</span><span class="n">upper_right</span><span class="p">,</span> <span class="n">upper_left</span><span class="p">,</span> <span class="n">lower_right</span><span class="p">,</span> <span class="n">lower_left</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[INTERNAL] Unknown UV layout </span><span class="si">{</span><span class="n">uv_layout</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
 
     <span class="c1"># Compute the UV mapping coordinates</span>
     <span class="n">fx</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">fx</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>  <span class="c1"># (n_x,)</span>
@@ -550,9 +547,9 @@
     <span class="c1"># (n_x,) and (n_y,), or (n_x + 1,) and (n_y + 1,) for the connected axes (fictive vertex, fraction 1).</span>
     <span class="c1"># None: the "index" mode (uniform fractions)</span>
     <span class="n">vertices</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="s2">"vertices"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(n_x, n_y, E)"</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Input 'vertices' must have a shape (n_x, n_y, E) with n_x, n_y &gt;= 2 and E &gt;= 1. "</span>
+            <span class="sa">f</span><span class="s2">"Input 'vertices' must have a shape (n_x, n_y, E) with n_x, n_y &gt;= 2 and E &gt;= 2. "</span>
             <span class="sa">f</span><span class="s2">"Got shape </span><span class="si">{</span><span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
     <span class="n">x_connect</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">x_connect</span><span class="p">,</span> <span class="s2">"x_connect"</span><span class="p">)</span>
@@ -738,8 +735,8 @@
 
 <span class="sd">    The vertices are given as a grid of shape :math:`(n_x, n_y, E)`: each vertex</span>
 <span class="sd">    ``vertices[i_x, i_y]`` is connected to its neighbors along both axes of the grid by</span>
-<span class="sd">    quadrangles. The coordinates of the vertices are free (any dimension :math:`E`), only</span>
-<span class="sd">    the topology of the grid is used. The other mesh generators of the package are built</span>
+<span class="sd">    quadrangles. The coordinates of the vertices are free (any dimension :math:`E \geq 2`),</span>
+<span class="sd">    only the topology of the grid is used. The other mesh generators of the package are built</span>
 <span class="sd">    on this function.</span>
 
 <span class="sd">    .. important::</span>
@@ -808,7 +805,7 @@
 <span class="sd">    ----------</span>
 <span class="sd">    vertices: ArrayLike</span>
 <span class="sd">        An array of shape :math:`(n_x, n_y, E)` with the coordinates of the vertices</span>
-<span class="sd">        (:math:`n_x, n_y \geq 2`, :math:`E \geq 1`).</span>
+<span class="sd">        (:math:`n_x, n_y \geq 2`, :math:`E \geq 2`).</span>
 
 <span class="sd">    x_connect, y_connect: bool, optional (default: ``False``)</span>
 <span class="sd">        If True, the last column (row) of vertices is connected to the first one.</span>

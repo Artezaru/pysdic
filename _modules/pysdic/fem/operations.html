@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.fem.operations &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.fem.operations &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -377,7 +377,7 @@
     <span class="n">_as_scalar_or_1d_array</span><span class="p">,</span>
     <span class="n">_check_matching_size</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._implemented_element_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.element_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_element_type_properties</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._validation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_check_finite_rows</span><span class="p">,</span>
     <span class="n">_validate_connectivity</span><span class="p">,</span>
@@ -477,7 +477,7 @@
 
 <span class="sd">    """</span>
     <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
-    <span class="n">properties</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">element_type</span><span class="p">]</span>
+    <span class="n">properties</span> <span class="o">=</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
     <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">n_vertices</span> <span class="o">=</span> <span class="n">_validate_connectivity</span><span class="p">(</span>
         <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">n_vertices</span><span class="p">,</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
     <span class="p">)</span>
@@ -913,7 +913,7 @@
 
 <span class="sd">        import numpy</span>
 <span class="sd">        from pysdic.fem import assemble_shape_function_matrix</span>
-<span class="sd">        from pysdic.fem import compute_triangle_3_shape_functions</span>
+<span class="sd">        from pysdic.fem import compute_shape_functions</span>
 
 <span class="sd">        connectivity_array = numpy.array(</span>
 <span class="sd">            [[0, 1, 2],</span>
@@ -928,7 +928,7 @@
 
 <span class="sd">        element_indices = numpy.array([0, 1, -1])</span>
 
-<span class="sd">        shape_functions = compute_triangle_3_shape_functions(natural_coordinates)</span>
+<span class="sd">        shape_functions = compute_shape_functions(natural_coordinates, "triangle_3")</span>
 
 <span class="sd">        shape_func_matrix = assemble_shape_function_matrix(</span>
 <span class="sd">            connectivity_array=connectivity_array,</span>
@@ -1447,7 +1447,7 @@
 <span class="sd">        from pysdic.fem import (</span>
 <span class="sd">            remap_vertices_coordinates,</span>
 <span class="sd">            assemble_jacobian_matrix,</span>
-<span class="sd">            compute_triangle_3_shape_functions</span>
+<span class="sd">            compute_shape_functions</span>
 <span class="sd">        )</span>
 
 <span class="sd">        vertices_coordinates = numpy.array(</span>
@@ -1475,8 +1475,9 @@
 <span class="sd">            element_indices=element_indices</span>
 <span class="sd">        )</span>
 
-<span class="sd">        _, shape_func_derivs = compute_triangle_3_shape_functions(</span>
+<span class="sd">        _, shape_func_derivs = compute_shape_functions(</span>
 <span class="sd">            natural_coordinates=natural_coordinates,</span>
+<span class="sd">            element_type="triangle_3",</span>
 <span class="sd">            return_derivatives=True</span>
 <span class="sd">        )</span>
 
@@ -1937,7 +1938,7 @@
 <span class="sd">            remap_vertices_coordinates,</span>
 <span class="sd">            assemble_jacobian_matrix,</span>
 <span class="sd">            assemble_property_derivative,</span>
-<span class="sd">            compute_triangle_3_shape_functions</span>
+<span class="sd">            compute_shape_functions</span>
 <span class="sd">        )</span>
 
 <span class="sd">        vertices_coordinates = numpy.array(</span>
@@ -1967,8 +1968,9 @@
 <span class="sd">            element_indices=element_indices</span>
 <span class="sd">        )</span>
 
-<span class="sd">        _, shape_func_derivs = compute_triangle_3_shape_functions(</span>
+<span class="sd">        _, shape_func_derivs = compute_shape_functions(</span>
 <span class="sd">            natural_coordinates=natural_coordinates,</span>
+<span class="sd">            element_type="triangle_3",</span>
 <span class="sd">            return_derivatives=True</span>
 <span class="sd">        )</span>
 

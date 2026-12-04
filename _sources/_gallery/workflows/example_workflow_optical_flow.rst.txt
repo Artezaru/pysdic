@@ -85,7 +85,7 @@ frames 0 and 1, the plate rotates by 3° around :math:`Z` and translates by
 
 
     def acquire(camera: Camera, frame: int, seed: int) -> Image:
-        rendered = generate_synthetic_image(camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
+        rendered = generate_synthetic_image(plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
         data = quantize_image(add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed), bit_depth=8)  # uint8 for the optical flow
         return Image.from_array(data, roi=compute_projected_roi(mesh, camera, warp_by=frame * truth, margin=10))
 
@@ -133,8 +133,8 @@ from the two views of the frame 1. A vertex lost in a view gets a NaN displaceme
 
  .. code-block:: none
 
-    35 / 35 vertices measured, max distance to the rays: 0.017
-    Maximum error: 0.283 (zero displacement) -> 0.543 (optical flow)
+    35 / 35 vertices measured, max distance to the rays: 0.005
+    Maximum error: 0.283 (zero displacement) -> 0.331 (optical flow)
 
 
 
@@ -181,19 +181,18 @@ Refinement by correlation
 The estimate initializes the frame 1 of a correlation term (temporal pairings of both
 cameras and stereo pairing of the frame 1), which converges to the subpixel solution.
 
-.. GENERATED FROM PYTHON SOURCE LINES 114-126
+.. GENERATED FROM PYTHON SOURCE LINES 114-125
 
 .. code-block:: Python
 
 
     import pysolvegn
-    from pysdic import Pairing, SDICCorrelationTerm, SDICUnknowns
-    from pysdic.workflows import create_grid_integration_points
+    from pysdic import IntegrationPoints, Pairing, SDICCorrelationTerm, SDICUnknowns
 
     analysis.set_displacement(1, estimate)
     pairings = [Pairing.temporal(0, 0, 1), Pairing.temporal(1, 0, 1), Pairing.stereo(1, 0, 1)]
     unknowns = SDICUnknowns([1], [])
-    correlation = SDICCorrelationTerm(analysis, unknowns, create_grid_integration_points(mesh, 6), pairings)
+    correlation = SDICCorrelationTerm(analysis, unknowns, IntegrationPoints.from_grid(mesh.element_type, mesh.n_elements, 6), pairings)
     solution = pysolvegn.solve(terms=[correlation.term], p0=analysis.pack_unknowns(unknowns), max_iteration=30)
     analysis.apply_unknowns(unknowns, solution.parameters)
     print(f"Maximum error after correlation: {numpy.abs(analysis.get_displacement(1) - truth).max():.2e} "
@@ -205,69 +204,69 @@ cameras and stereo pairing of the frame 1), which converges to the subpixel solu
 
  .. code-block:: none
 
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 38 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
-      warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 40 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
-      warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 46 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
-      warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
-      warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 61 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
-      warnings.warn(
     /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 62 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 61 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 58 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 73 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 72 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 77 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 61 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 76 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 88 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 88 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 93 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 59 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 89 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 57 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 93 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 90 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 97 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 97 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 96 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 100 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 97 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 55 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 101 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 100 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 103 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 102 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 103 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 102 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 103 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 102 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 53 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 103 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
       warnings.warn(
-    Maximum error after correlation: 5.31e-01 (30 iterations)
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 102 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+      warnings.warn(
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 103 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+      warnings.warn(
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 102 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+      warnings.warn(
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 103 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+      warnings.warn(
+    /home/runner/work/pysdic/pysdic/docs/source/../../pysdic/sdic/sdic_term.py:533: RuntimeWarning: 102 out of 2592 equations were filtered because of NaN or infinite residuals or Jacobians.
+      warnings.warn(
+    Maximum error after correlation: 5.40e-01 (30 iterations)
 
 
 
@@ -275,7 +274,7 @@ cameras and stereo pairing of the frame 1), which converges to the subpixel solu
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 2.430 seconds)
+   **Total running time of the script:** (0 minutes 1.787 seconds)
 
 
 .. _sphx_glr_download__gallery_workflows_example_workflow_optical_flow.py:

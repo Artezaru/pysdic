@@ -43,7 +43,7 @@ mesh = create_2d_quadrangle_4_rectangle(x_bounds=(0.0, 2.0), y_bounds=(0.0, 1.0)
 gauss_points = IntegrationPoints.from_gauss_points(mesh.element_type, mesh.n_elements)
 print(gauss_points)
 
-coordinates = mesh.compute_integration_points_coordinates(gauss_points).coordinates  # (N_p, 2)
+coordinates = mesh.compute_integration_points_coordinates(gauss_points)  # (N_p, 2)
 print(f"First Gauss point (element {gauss_points.element_indices[0]}): {coordinates[0]}")
 
 plotter = Plotter3D()

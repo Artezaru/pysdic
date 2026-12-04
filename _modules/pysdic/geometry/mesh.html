@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.mesh &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.mesh &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -396,8 +396,7 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._optionals</span><span class="w"> </span><span class="kn">import</span> <span class="n">import_optional</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">fem</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..fem._implemented_element_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..fem._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_element_type</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..fem._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check_scope</span><span class="p">,</span> <span class="n">_validate_element_type</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.colors</span>
@@ -441,11 +440,13 @@
 
 <span class="sd">        ``mesh.vertices`` and ``mesh.connectivity`` return the internal objects, so</span>
 <span class="sd">        that properties can be read and set directly (``mesh.vertices["u"] = ...``).</span>
-<span class="sd">        Their number of vertices and elements cannot be changed through them (the</span>
-<span class="sd">        methods that change it return new objects). Their coordinates and elements can</span>
-<span class="sd">        be set through them (``mesh.connectivity.elements = ...``), but this bypasses the</span>
-<span class="sd">        check of the vertex indices: prefer the setters of :class:`pysdic.Mesh`, or call</span>
-<span class="sd">        :meth:`validate`.</span>
+<span class="sd">        The properties are stored as 2D arrays: a 1D array of shape :math:`(N_v,)`</span>
+<span class="sd">        (:math:`(N_e,)` for the elements) is stored (and read back) with shape</span>
+<span class="sd">        :math:`(N_v, 1)` (:math:`(N_e, 1)`). Their number of vertices and elements cannot</span>
+<span class="sd">        be changed through them (the methods that change it return new objects). Their</span>
+<span class="sd">        coordinates and elements can be set through them (``mesh.connectivity.elements = ...``),</span>
+<span class="sd">        but this bypasses the check of the vertex indices: prefer the setters of</span>
+<span class="sd">        :class:`pysdic.Mesh`, or call :meth:`validate`.</span>
 
 <span class="sd">    .. warning::</span>
 
@@ -561,38 +562,19 @@
     <span class="c1"># =======================</span>
     <span class="c1"># Internals</span>
     <span class="c1"># =======================</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_get_expected_N_vpe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="c1"># Number of vertices of the element type</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_expected_N_vpe</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_get_expected_K</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="c1"># Topological dimension of the element type</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_expected_K</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_get_meshio_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="c1"># meshio cell type of the elements</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_meshio_cell_type</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_get_vtk_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="c1"># VTK cell type of the elements</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_vtk_cell_type</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_check_surface_mesh</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">feature</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">require_3d</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="c1"># Check that the mesh is a surface mesh (K = 2), in 3D if required, and return its</span>
-        <span class="c1"># element type.</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">element_type</span>
-        <span class="n">expected_K</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_expected_K</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">expected_K</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">feature</span><span class="si">}</span><span class="s2">' is only available for surface meshes (K = 2). Got element "</span>
-                <span class="sa">f</span><span class="s2">"type '</span><span class="si">{</span><span class="n">element_type</span><span class="si">}</span><span class="s2">' with K=</span><span class="si">{</span><span class="n">expected_K</span><span class="si">}</span><span class="s2">."</span>
-            <span class="p">)</span>
-        <span class="k">if</span> <span class="n">require_3d</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">feature</span><span class="si">}</span><span class="s2">' is only available for surface meshes in 3D space (E = 3). "</span>
-                <span class="sa">f</span><span class="s2">"Got E=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">."</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">element_type</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_scope</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">feature</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">K</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">E</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">same_dimension</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="c1"># Raise if 'feature' is not defined for the element type and the dimension of the mesh</span>
+        <span class="c1"># (see pysdic.fem._validation._check_scope). Returns the element type.</span>
+        <span class="k">return</span> <span class="n">_check_scope</span><span class="p">(</span>
+            <span class="n">feature</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">element_type</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="n">K</span><span class="p">,</span> <span class="n">E</span><span class="o">=</span><span class="n">E</span><span class="p">,</span> <span class="n">same_dimension</span><span class="o">=</span><span class="n">same_dimension</span>
+        <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_check_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">elements</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_vertices</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># All the vertex indices must refer to existing vertices</span>
@@ -613,6 +595,8 @@
 <span class="sd">        - The vertices are a :class:`pysdic.PointCloud` and the connectivity a</span>
 <span class="sd">          :class:`pysdic.Connectivity`.</span>
 <span class="sd">        - All the vertex indices of the elements are lower than :math:`N_v`.</span>
+<span class="sd">        - The dimension of the space is at least the topological dimension of the</span>
+<span class="sd">          elements (:math:`E \geq K`).</span>
 <span class="sd">        - The UV map is ``None``, or a finite ``numpy.float64`` array of shape</span>
 <span class="sd">          :math:`(N_e, 2 N_{vpe})` for a surface mesh.</span>
 
@@ -647,6 +631,12 @@
 
         <span class="bp">self</span><span class="o">.</span><span class="n">_check_indices</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">n_points</span><span class="p">)</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_topological_dimensions</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"[Mesh validate] The elements '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">element_type</span><span class="si">}</span><span class="s2">' (K=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_topological_dimensions</span><span class="si">}</span><span class="s2">) "</span>
+                <span class="sa">f</span><span class="s2">"need a space of dimension E &gt;= </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_topological_dimensions</span><span class="si">}</span><span class="s2">. Got E=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">."</span>
+            <span class="p">)</span>
+
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_uvmap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">expected_shape</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_elements</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span><span class="p">)</span>
             <span class="k">if</span> <span class="p">(</span>
@@ -658,7 +648,7 @@
                     <span class="sa">f</span><span class="s2">"[Mesh validate] uvmap should be a float64 array of shape "</span>
                     <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">expected_shape</span><span class="si">}</span><span class="s2">."</span>
                 <span class="p">)</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_expected_K</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_topological_dimensions</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"[Mesh validate] uvmap is only allowed for surface meshes (K = 2)."</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_uvmap</span><span class="p">)):</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"[Mesh validate] uvmap should contain finite values."</span><span class="p">)</span></div>
@@ -715,7 +705,7 @@
                 <span class="sa">f</span><span class="s2">"Input 'integration_points' must be an IntegrationPoints. "</span>
                 <span class="sa">f</span><span class="s2">"Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">integration_points</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
-        <span class="n">expected_K</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_expected_K</span><span class="p">()</span>
+        <span class="n">expected_K</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_topological_dimensions</span>
         <span class="k">if</span> <span class="n">integration_points</span><span class="o">.</span><span class="n">n_topological_dimensions</span> <span class="o">!=</span> <span class="n">expected_K</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"The integration points have K=</span><span class="si">{</span><span class="n">integration_points</span><span class="o">.</span><span class="n">n_topological_dimensions</span><span class="si">}</span><span class="s2"> "</span>
@@ -890,7 +880,7 @@
         <span class="n">save_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">save_properties</span><span class="p">,</span> <span class="s2">"save_properties"</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_elements</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot convert an empty mesh to a meshio.Mesh."</span><span class="p">)</span>
-        <span class="n">meshio_cell_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_meshio_cell_type</span><span class="p">()</span>
+        <span class="n">meshio_cell_type</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">element_type</span><span class="p">)[</span><span class="s2">"meshio_cell_type"</span><span class="p">]</span>
 
         <span class="n">point_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">if</span> <span class="n">save_properties</span> <span class="k">else</span> <span class="p">{}</span>
         <span class="n">cell_data</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="p">[</span><span class="n">value</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_export_cell_data</span><span class="p">(</span><span class="n">save_properties</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
@@ -1061,18 +1051,18 @@
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"VTK format only supports meshes with E = 3."</span><span class="p">)</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_elements</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot convert an empty mesh to VTK."</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_vtk_cell_type</span><span class="p">()</span>
+        <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">element_type</span><span class="p">)[</span><span class="s2">"vtk_cell_type"</span><span class="p">]</span>
 
     <span class="nd">@staticmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">_infer_element_type</span><span class="p">(</span><span class="n">field</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">cell_type</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="c1"># Implemented element type whose 'field' ("meshio_cell_type" or "vtk_cell_type") is</span>
         <span class="c1"># 'cell_type', or a ValueError</span>
-        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">properties</span> <span class="ow">in</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">properties</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">==</span> <span class="n">cell_type</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">fem</span><span class="o">.</span><span class="n">list_element_types</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">fem</span><span class="o">.</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">name</span><span class="p">)[</span><span class="n">field</span><span class="p">]</span> <span class="o">==</span> <span class="n">cell_type</span><span class="p">:</span>
                 <span class="k">return</span> <span class="n">name</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"The cell type </span><span class="si">{</span><span class="n">cell_type</span><span class="si">!r}</span><span class="s2"> does not match an implemented element type. "</span>
-            <span class="sa">f</span><span class="s2">"Supported types are: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
+            <span class="sa">f</span><span class="s2">"Supported types are: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">fem</span><span class="o">.</span><span class="n">list_element_types</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="Mesh.from_pyvista">
@@ -1743,6 +1733,37 @@
 <span class="sd">        [Get] The topological dimension :math:`K` of the elements.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">n_topological_dimensions</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">is_surface</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        [Get] Whether the mesh is a surface mesh: its elements have the topological</span>
+<span class="sd">        dimension :math:`K = 2` (triangles and quadrangles), in a space of any dimension</span>
+<span class="sd">        :math:`E`.</span>
+
+<span class="sd">        The features that require a surface mesh (UV map, normals, areas, projection on a</span>
+<span class="sd">        camera, ...) raise a ``ValueError`` for another mesh.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True for a surface mesh.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import Mesh</span>
+
+<span class="sd">            mesh = Mesh([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]], element_type="triangle_3")</span>
+<span class="sd">            print(mesh.is_surface)  # True</span>
+
+<span class="sd">            if mesh.is_surface and mesh.n_dimensions == 3:</span>
+<span class="sd">                normals = mesh.compute_elements_normals()</span>
+
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_topological_dimensions</span> <span class="o">==</span> <span class="mi">2</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">element_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -2518,7 +2539,7 @@
 <span class="sd">            If :math:`K \neq 2`, or if the shape or the values of the input are invalid.</span>
 
 <span class="sd">        """</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.uvmap"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.uvmap"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,))</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_uvmap</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>
         <span class="n">view</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_uvmap</span><span class="o">.</span><span class="n">view</span><span class="p">()</span>
@@ -2527,7 +2548,7 @@
 
     <span class="nd">@uvmap</span><span class="o">.</span><span class="n">setter</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">uvmap</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.uvmap"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.uvmap"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,))</span>
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_uvmap</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">return</span>
@@ -2888,8 +2909,7 @@
         <span class="o">*</span><span class="p">,</span>
         <span class="n">allow_unlocated_points</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-        <span class="n">propagate_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PointCloud</span><span class="p">:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">        Compute the global coordinates of integration points.</span>
 
@@ -2913,15 +2933,11 @@
 <span class="sd">        tolerance: Real, optional (default: ``0.0``)</span>
 <span class="sd">            The tolerance to decide if a point is inside the reference element.</span>
 
-<span class="sd">        propagate_properties: bool, optional (default: ``True``)</span>
-<span class="sd">            If True, the properties of the integration points are copied to the point</span>
-<span class="sd">            cloud.</span>
-
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
-<span class="sd">        :class:`pysdic.PointCloud`</span>
-<span class="sd">            A point cloud of shape :math:`(N_p, E)`, with the points in the same order</span>
-<span class="sd">            as ``integration_points``.</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            An array of shape :math:`(N_p, E)` with the coordinates of the points, in the</span>
+<span class="sd">            same order as ``integration_points`` (NaN for the unlocated points).</span>
 
 <span class="sd">        Examples</span>
 <span class="sd">        --------</span>
@@ -2933,20 +2949,17 @@
 <span class="sd">            mesh = Mesh([[0, 0, 0], [3, 0, 0], [0, 3, 0]], [[0, 1, 2]], element_type="triangle_3")</span>
 <span class="sd">            integration_points = IntegrationPoints.from_gauss_points("triangle_3", mesh.n_elements)</span>
 
-<span class="sd">            point_cloud = mesh.compute_integration_points_coordinates(integration_points)</span>
-<span class="sd">            print(point_cloud.coordinates)  # [[1. 1. 0.]]</span>
+<span class="sd">            coordinates = mesh.compute_integration_points_coordinates(integration_points)</span>
+<span class="sd">            print(coordinates)  # [[1. 1. 0.]]</span>
 
 <span class="sd">        """</span>
-        <span class="n">propagate_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_properties</span><span class="p">,</span> <span class="s2">"propagate_properties"</span><span class="p">)</span>
-        <span class="n">coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_property_interpolation</span><span class="p">(</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_property_interpolation</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span>
             <span class="n">integration_points</span><span class="p">,</span>
             <span class="n">allow_unlocated_points</span><span class="o">=</span><span class="n">allow_unlocated_points</span><span class="p">,</span>
             <span class="n">tolerance</span><span class="o">=</span><span class="n">tolerance</span><span class="p">,</span>
             <span class="n">default</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">nan</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="n">properties</span> <span class="o">=</span> <span class="n">integration_points</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">if</span> <span class="n">propagate_properties</span> <span class="k">else</span> <span class="kc">None</span>
-        <span class="k">return</span> <span class="n">PointCloud</span><span class="p">(</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">n_dimensions</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">properties</span><span class="p">)</span></div>
+        <span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Mesh.compute_shape_function_matrix">
@@ -3119,6 +3132,38 @@
         <span class="p">)</span></div>
 
 
+<div class="viewcode-block" id="Mesh.compute_elements_lengths">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Mesh.compute_elements_lengths.html#pysdic.Mesh.compute_elements_lengths">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_elements_lengths</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Compute the length of each element of a line mesh (:math:`K = 1`).</span>
+
+<span class="sd">        Shortcut for :func:`pysdic.fem.compute_elements_lengths` with the coordinates,</span>
+<span class="sd">        connectivity and element type of the mesh (see this function for the</span>
+<span class="sd">        quadrature).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            An array of shape :math:`(N_e,)` with the length of each element.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import Mesh</span>
+
+<span class="sd">            mesh = Mesh([[0, 0], [3, 4]], [[0, 1]], element_type="segment_2")</span>
+<span class="sd">            print(mesh.compute_elements_lengths())  # [5.]</span>
+
+<span class="sd">        """</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.compute_elements_lengths"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,))</span>
+        <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_elements_lengths</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">element_type</span>
+        <span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="Mesh.compute_elements_areas">
 <a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Mesh.compute_elements_areas.html#pysdic.Mesh.compute_elements_areas">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">compute_elements_areas</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -3145,8 +3190,40 @@
 <span class="sd">            print(mesh.compute_elements_areas())  # [6.]</span>
 
 <span class="sd">        """</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.compute_elements_areas"</span><span class="p">)</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.compute_elements_areas"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,))</span>
         <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_elements_areas</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">element_type</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Mesh.compute_elements_volumes">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.Mesh.compute_elements_volumes.html#pysdic.Mesh.compute_elements_volumes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute_elements_volumes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Compute the volume of each element of a volume mesh (:math:`K = 3`).</span>
+
+<span class="sd">        Shortcut for :func:`pysdic.fem.compute_elements_volumes` with the coordinates,</span>
+<span class="sd">        connectivity and element type of the mesh (see this function for the</span>
+<span class="sd">        quadrature).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        numpy.ndarray</span>
+<span class="sd">            An array of shape :math:`(N_e,)` with the volume of each element.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import Mesh</span>
+
+<span class="sd">            mesh = Mesh([[0, 0, 0], [2, 0, 0], [0, 3, 0], [0, 0, 4]], [[0, 1, 2, 3]], element_type="tetrahedron_4")</span>
+<span class="sd">            print(mesh.compute_elements_volumes())  # [4.]</span>
+
+<span class="sd">        """</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.compute_elements_volumes"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,))</span>
+        <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_elements_volumes</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">element_type</span>
         <span class="p">)</span></div>
 
@@ -3168,7 +3245,7 @@
 <span class="sd">            for the degenerate elements).</span>
 
 <span class="sd">        """</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.compute_elements_normals"</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.compute_elements_normals"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,))</span>
         <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_elements_normals</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">element_type</span>
         <span class="p">)</span></div>
@@ -3192,7 +3269,7 @@
 <span class="sd">            for the vertices used by no valid element).</span>
 
 <span class="sd">        """</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.compute_vertices_normals"</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.compute_vertices_normals"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,))</span>
         <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_vertices_normals</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">,</span> <span class="n">element_type</span>
         <span class="p">)</span></div>
@@ -3233,7 +3310,7 @@
 <span class="sd">            An array of shape :math:`(N_p, 3)` with the unit normals.</span>
 
 <span class="sd">        """</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.compute_integration_points_normals"</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.compute_integration_points_normals"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,))</span>
         <span class="n">element_type</span><span class="p">,</span> <span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">element_indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fem_inputs</span><span class="p">(</span><span class="n">integration_points</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_integration_points_normals</span><span class="p">(</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">_vertices</span><span class="o">.</span><span class="n">_coordinates</span><span class="p">,</span>
@@ -3375,7 +3452,7 @@
 <span class="sd">            print(integration_points.natural_coordinates, integration_points.element_indices)  # [[0.2 0.3]] [0]</span>
 
 <span class="sd">        """</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.cast_rays"</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.cast_rays"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,))</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rays</span><span class="p">,</span> <span class="n">Rays</span><span class="p">):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'rays' must be a Rays. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">rays</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">flat_rays</span> <span class="o">=</span> <span class="n">rays</span><span class="o">.</span><span class="n">rays</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>  <span class="c1"># (N_r, 6)</span>
@@ -3447,7 +3524,7 @@
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
-<span class="sd">            If the mesh is not a 2D surface mesh with an element type, or ``points`` does</span>
+<span class="sd">            If the mesh is not a 2D surface mesh (:math:`K = E = 2`), or ``points`` does</span>
 <span class="sd">            not have a last dimension of size 2.</span>
 
 <span class="sd">        Examples</span>
@@ -3464,12 +3541,7 @@
 <span class="sd">            # [[0.2 0.3] [nan nan]] [ 0 -1]</span>
 
 <span class="sd">        """</span>
-        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="s2">"Mesh.locate_points"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"'Mesh.locate_points' is only available for surface meshes in 2D space (E = 2). "</span>
-                <span class="sa">f</span><span class="s2">"Got E=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">. Use 'Mesh.cast_rays' for a 3D surface mesh."</span>
-            <span class="p">)</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.Mesh.locate_points"</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,))</span>
         <span class="n">points</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">points</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">points</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'points' must have shape (..., 2). Got shape </span><span class="si">{</span><span class="n">points</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>

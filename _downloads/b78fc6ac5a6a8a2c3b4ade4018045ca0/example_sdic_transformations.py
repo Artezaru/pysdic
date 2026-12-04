@@ -65,7 +65,7 @@ truth = true_displacement(mesh.coordinates)
 
 
 def acquire(camera: Camera, frame: int, seed: int) -> Image:
-    rendered = generate_synthetic_image(camera, plate, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
+    rendered = generate_synthetic_image(plate, camera, texture, displacement=frame * true_displacement(plate.coordinates), n_samples=2)
     data = quantize_image(add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed), bit_depth=8)
     return Image.from_array(data, roi=compute_projected_roi(mesh, camera, warp_by=frame * truth, margin=10))
 

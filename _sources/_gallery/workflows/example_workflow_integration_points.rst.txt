@@ -92,7 +92,7 @@ hidden behind the front of the cylinder, and conversely.
 
 
     def acquire(camera: Camera, seed: int) -> Image:
-        rendered = generate_synthetic_image(camera, mesh, texture, n_samples=2)[..., 0]
+        rendered = generate_synthetic_image(mesh, camera, texture, n_samples=2)[..., 0]
         data = quantize_image(add_gaussian_noise(rendered, std=1.0, seed=seed), bit_depth=8)
         return Image.from_array(data, roi=compute_projected_roi(mesh, camera, margin=5))
 
@@ -123,18 +123,19 @@ Grid of points from a density
 :func:`pysdic.workflows.compute_grid_size` gives the number :math:`n` of subdivisions of the
 elements such that the :math:`n^2` points of each element reach the target density in all the
 views (here 0.25 point per pixel, from the largest projected element).
-:func:`pysdic.workflows.create_grid_integration_points` places the points at the centers of the
-:math:`n^2` cells of each element, weighted by the area of their cell.
+:meth:`pysdic.IntegrationPoints.from_grid` places the points at the centers of the :math:`n^2`
+cells of each element, weighted by the area of their cell.
 
-.. GENERATED FROM PYTHON SOURCE LINES 91-98
+.. GENERATED FROM PYTHON SOURCE LINES 91-99
 
 .. code-block:: Python
 
 
-    from pysdic.workflows import compute_grid_size, create_grid_integration_points
+    from pysdic import IntegrationPoints
+    from pysdic.workflows import compute_grid_size
 
     n = compute_grid_size(analysis, density=0.25)
-    grid = create_grid_integration_points(analysis.mesh, n)
+    grid = IntegrationPoints.from_grid(analysis.mesh.element_type, analysis.mesh.n_elements, n)
     print(f"n = {n}: {n**2} points per element, {grid.n_points} points")
 
 
@@ -150,7 +151,7 @@ views (here 0.25 point per pixel, from the largest projected element).
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 99-106
+.. GENERATED FROM PYTHON SOURCE LINES 100-107
 
 Visible points
 --------------
@@ -160,7 +161,7 @@ view of every frame (in the ROI of the image and not hidden by the mesh, see
 :func:`pysdic.compute_visibility`). The visibility in each view tells which camera removes
 which points.
 
-.. GENERATED FROM PYTHON SOURCE LINES 106-114
+.. GENERATED FROM PYTHON SOURCE LINES 107-115
 
 .. code-block:: Python
 
@@ -187,12 +188,42 @@ which points.
 
 
 
-.. GENERATED FROM PYTHON SOURCE LINES 115-117
+.. GENERATED FROM PYTHON SOURCE LINES 116-121
+
+The test of the occlusions can also use the rasterization of the mesh (``method="raster"``,
+see :func:`pysdic.compute_visibility`): fast and without ``open3d``, but approximate close to
+the silhouettes of the occlusions. ``n_subdivisions`` splits the elements into smaller
+triangles for the rasterization (by default, the order of the element), to follow more
+closely the perspective and the distortion.
+
+.. GENERATED FROM PYTHON SOURCE LINES 121-126
+
+.. code-block:: Python
+
+
+    raster = select_visible_integration_points(analysis, grid, method="raster", n_subdivisions=4)
+    differences = int(numpy.count_nonzero(raster.mask != selection.mask))
+    print(f"Raster: {raster.integration_points.n_points} points kept, {differences} different from the ray casting")
+
+
+
+
+
+.. rst-class:: sphx-glr-script-out
+
+ .. code-block:: none
+
+    Raster: 50400 points kept, 0 different from the ray casting
+
+
+
+
+.. GENERATED FROM PYTHON SOURCE LINES 127-129
 
 The points removed (red) are those of the edge hidden from each camera: each view also sees
 the points removed by the other one.
 
-.. GENERATED FROM PYTHON SOURCE LINES 117-128
+.. GENERATED FROM PYTHON SOURCE LINES 129-140
 
 .. code-block:: Python
 
@@ -222,7 +253,7 @@ the points removed by the other one.
 
 .. rst-class:: sphx-glr-timing
 
-   **Total running time of the script:** (0 minutes 3.211 seconds)
+   **Total running time of the script:** (0 minutes 2.445 seconds)
 
 
 .. _sphx_glr_download__gallery_workflows_example_workflow_integration_points.py:

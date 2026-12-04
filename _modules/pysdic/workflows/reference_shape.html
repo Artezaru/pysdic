@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.workflows.reference_shape &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.workflows.reference_shape &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -503,7 +503,8 @@
 <span class="sd">        :math:`i &lt; j`.</span>
 
 <span class="sd">    normal_only : bool, optional (default: ``True``)</span>
-<span class="sd">        If True, only the normal displacement of the vertices is optimized (3D mesh only).</span>
+<span class="sd">        If True, only the normal displacement of the vertices is optimized (3D surface mesh only,</span>
+<span class="sd">        :math:`K = 2`, :math:`E = 3`).</span>
 
 <span class="sd">    gl_correction : Optional[Mapping[str, Any]], optional</span>
 <span class="sd">        The gray level correction of the term (see :class:`pysdic.SDICCorrelationTerm`).</span>
@@ -523,7 +524,8 @@
 <span class="sd">    ------</span>
 <span class="sd">    ValueError</span>
 <span class="sd">        If the frame has less than two views, its displacement is not set, a pairing is not a</span>
-<span class="sd">        stereo pairing of the frame, or ``normal_only`` is used with a 2D mesh.</span>
+<span class="sd">        stereo pairing of the frame, or ``normal_only`` is used with a mesh which is not a 3D</span>
+<span class="sd">        surface mesh.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -550,8 +552,11 @@
             <span class="sa">f</span><span class="s2">"The displacement of the frame </span><span class="si">{</span><span class="n">frame</span><span class="si">}</span><span class="s2"> is not set: set the initial guess before (e.g. "</span>
             <span class="sa">f</span><span class="s2">"analysis.set_zero_displacement(</span><span class="si">{</span><span class="n">frame</span><span class="si">}</span><span class="s2">))."</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">normal_only</span> <span class="ow">and</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Input 'normal_only' requires a 3D mesh (the normal of a 2D mesh is out of its plane)."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">normal_only</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">is_surface</span> <span class="ow">and</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span> <span class="o">==</span> <span class="mi">3</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"Input 'normal_only' requires a 3D surface mesh (K = 2, E = 3), whose vertices have a normal. Got "</span>
+            <span class="sa">f</span><span class="s2">"element type '</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">}</span><span class="s2">' (K=</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_topological_dimensions</span><span class="si">}</span><span class="s2">) with E=</span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">pairings</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">n_views</span> <span class="o">=</span> <span class="n">analysis</span><span class="o">.</span><span class="n">n_views</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
         <span class="n">pairings</span> <span class="o">=</span> <span class="p">[</span><span class="n">Pairing</span><span class="o">.</span><span class="n">stereo</span><span class="p">(</span><span class="n">frame</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_views</span><span class="p">)</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">n_views</span><span class="p">)]</span>

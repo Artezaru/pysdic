@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.fem.shape_functions &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.fem.shape_functions &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -367,7 +367,8 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_bool</span><span class="p">,</span> <span class="n">_validate_real</span><span class="p">,</span> <span class="n">_as_array</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._implemented_element_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._reference_element</span><span class="w"> </span><span class="kn">import</span> <span class="n">_inside_reference_element</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.element_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_element_type_properties</span><span class="p">,</span> <span class="n">list_element_types</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_element_type</span>
 
 
@@ -399,73 +400,6 @@
 
 
 <span class="c1"># =============================================================================</span>
-<span class="c1"># Internal helpers: reference domains</span>
-<span class="c1"># =============================================================================</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">_inside_hypercube</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Return a boolean mask of the points lying inside the reference hypercube</span>
-<span class="sd">    :math:`[-1, 1]^K` (segments for :math:`K=1`, quadrangles for :math:`K=2`).</span>
-
-<span class="sd">    .. important::</span>
-
-<span class="sd">        Internal use only.</span>
-
-<span class="sd">    A point is considered inside if all its natural coordinates satisfy</span>
-<span class="sd">    :math:`-1 - \text{tol} \leq \xi_k \leq 1 + \text{tol}`.</span>
-<span class="sd">    Points with NaN coordinates are considered outside.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: numpy.ndarray</span>
-<span class="sd">        Validated natural coordinates with shape :math:`(N_{p}, K)`.</span>
-
-<span class="sd">    tolerance: float</span>
-<span class="sd">        Non-negative tolerance enlarging the reference domain.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    numpy.ndarray</span>
-<span class="sd">        Boolean mask with shape :math:`(N_{p},)`, True for points inside the domain.</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">tolerance</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">_inside_simplex</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Return a boolean mask of the points lying inside the reference simplex</span>
-<span class="sd">    :math:`\{\xi_k \geq 0, \sum_k \xi_k \leq 1\}` (triangles for :math:`K=2`).</span>
-
-<span class="sd">    .. important::</span>
-
-<span class="sd">        Internal use only.</span>
-
-<span class="sd">    A point is considered inside if :math:`\xi_k \geq -\text{tol}` for all :math:`k`</span>
-<span class="sd">    and :math:`\sum_k \xi_k \leq 1 + \text{tol}`.</span>
-<span class="sd">    Points with NaN coordinates are considered outside.</span>
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: numpy.ndarray</span>
-<span class="sd">        Validated natural coordinates with shape :math:`(N_{p}, K)`.</span>
-
-<span class="sd">    tolerance: float</span>
-<span class="sd">        Non-negative tolerance enlarging the reference domain.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    numpy.ndarray</span>
-<span class="sd">        Boolean mask with shape :math:`(N_{p},)`, True for points inside the domain.</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">natural_coordinates</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">tolerance</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span>
-        <span class="n">numpy</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">tolerance</span>
-    <span class="p">)</span>
-
-
-<span class="c1"># =============================================================================</span>
 <span class="c1"># Internal helpers: element kernels</span>
 <span class="c1"># =============================================================================</span>
 <span class="c1"># Each kernel evaluates the shape functions (and optionally their derivatives) at</span>
@@ -479,8 +413,8 @@
 <span class="c1">#     - dN: derivatives with shape (N_p, N_vpe, K) if return_derivatives else None</span>
 <span class="c1">#           with the convention dN[p, j, k] = dN_j / dxi_k evaluated at point p.</span>
 <span class="c1">#</span>
-<span class="c1"># The node ordering and the formulas are documented in the docstrings of the</span>
-<span class="c1"># corresponding public functions ``compute_&lt;element_type&gt;_shape_functions``.</span>
+<span class="c1"># The node ordering is given by the registry (``nodes_natural_coordinates``) and the</span>
+<span class="c1"># formulas are documented in the element types page of the documentation.</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_constant_derivatives</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span> <span class="n">n_points</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
@@ -501,7 +435,7 @@
     <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Kernel of the 2-node segment (see :func:`compute_segment_2_shape_functions`).</span>
+<span class="sd">    Kernel of the 2-node segment (formulas in the element types documentation page).</span>
 
 <span class="sd">    .. important::</span>
 
@@ -535,7 +469,7 @@
     <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Kernel of the 3-node segment (see :func:`compute_segment_3_shape_functions`).</span>
+<span class="sd">    Kernel of the 3-node segment (formulas in the element types documentation page).</span>
 
 <span class="sd">    .. important::</span>
 
@@ -571,7 +505,7 @@
     <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Kernel of the 3-node triangle (see :func:`compute_triangle_3_shape_functions`).</span>
+<span class="sd">    Kernel of the 3-node triangle (formulas in the element types documentation page).</span>
 
 <span class="sd">    .. important::</span>
 
@@ -608,7 +542,7 @@
     <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Kernel of the 6-node triangle (see :func:`compute_triangle_6_shape_functions`).</span>
+<span class="sd">    Kernel of the 6-node triangle (formulas in the element types documentation page).</span>
 
 <span class="sd">    .. important::</span>
 
@@ -665,7 +599,7 @@
     <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Kernel of the 4-node quadrangle (see :func:`compute_quadrangle_4_shape_functions`).</span>
+<span class="sd">    Kernel of the 4-node quadrangle (formulas in the element types documentation page).</span>
 
 <span class="sd">    .. important::</span>
 
@@ -715,7 +649,7 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Kernel of the 8-node serendipity quadrangle</span>
-<span class="sd">    (see :func:`compute_quadrangle_8_shape_functions`).</span>
+<span class="sd">    (formulas in the element types documentation page).</span>
 
 <span class="sd">    .. important::</span>
 
@@ -772,36 +706,202 @@
     <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_quadrangle_9_kernel</span><span class="p">(</span>
+    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Kernel of the 9-node (Lagrange, biquadratic) quadrangle: :math:`N_j(\xi, \eta) =</span>
+<span class="sd">    L_{a_j}(\xi) L_{b_j}(\eta)` with :math:`(a_j, b_j) \in \{-1, 0, 1\}^2` the natural</span>
+<span class="sd">    coordinates of the node and :math:`L_{-1}(t) = t (t - 1) / 2`, :math:`L_0(t) = 1 - t^2`,</span>
+<span class="sd">    :math:`L_1(t) = t (t + 1) / 2`.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        Internal use only. No masking is applied.</span>
+
+<span class="sd">    """</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="s2">"quadrangle_9"</span><span class="p">)[</span><span class="s2">"nodes_natural_coordinates"</span><span class="p">])</span>
+    <span class="n">xi</span><span class="p">,</span> <span class="n">eta</span> <span class="o">=</span> <span class="n">natural_coordinates</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">natural_coordinates</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">lagrange</span><span class="p">(</span><span class="n">t</span><span class="p">):</span>
+        <span class="c1"># Values (N_p, 3) and derivatives (N_p, 3) of L_{-1}, L_0, L_1</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="mf">0.5</span> <span class="o">*</span> <span class="n">t</span> <span class="o">*</span> <span class="p">(</span><span class="n">t</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">),</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">t</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">t</span> <span class="o">*</span> <span class="p">(</span><span class="n">t</span> <span class="o">+</span> <span class="mf">1.0</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">t</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">t</span><span class="p">,</span> <span class="n">t</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">values</span><span class="p">,</span> <span class="n">derivatives</span>
+
+    <span class="p">(</span><span class="n">L_xi</span><span class="p">,</span> <span class="n">dL_xi</span><span class="p">),</span> <span class="p">(</span><span class="n">L_eta</span><span class="p">,</span> <span class="n">dL_eta</span><span class="p">)</span> <span class="o">=</span> <span class="n">lagrange</span><span class="p">(</span><span class="n">xi</span><span class="p">),</span> <span class="n">lagrange</span><span class="p">(</span><span class="n">eta</span><span class="p">)</span>
+    <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">nodes</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">nodes</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>  <span class="c1"># Index of the 1D function</span>
+    <span class="n">shape_functions</span> <span class="o">=</span> <span class="n">L_xi</span><span class="p">[:,</span> <span class="n">a</span><span class="p">]</span> <span class="o">*</span> <span class="n">L_eta</span><span class="p">[:,</span> <span class="n">b</span><span class="p">]</span>  <span class="c1"># (N_p, 9)</span>
+
+    <span class="n">derivatives</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">return_derivatives</span><span class="p">:</span>
+        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">dL_xi</span><span class="p">[:,</span> <span class="n">a</span><span class="p">]</span> <span class="o">*</span> <span class="n">L_eta</span><span class="p">[:,</span> <span class="n">b</span><span class="p">],</span> <span class="n">L_xi</span><span class="p">[:,</span> <span class="n">a</span><span class="p">]</span> <span class="o">*</span> <span class="n">dL_eta</span><span class="p">[:,</span> <span class="n">b</span><span class="p">]),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># (N_p, 9, 2)</span>
+    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span>
+
+
+<span class="c1"># Gradients of the barycentric coordinates (1 - xi - eta - zeta, xi, eta, zeta) of the tetrahedra</span>
+<span class="n">_TETRAHEDRON_BARYCENTRIC_GRADIENTS</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+    <span class="p">[[</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]]</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tetrahedron_barycentric</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="c1"># Barycentric coordinates (N_p, 4) of the points of a tetrahedron</span>
+    <span class="n">xi</span><span class="p">,</span> <span class="n">eta</span><span class="p">,</span> <span class="n">zeta</span> <span class="o">=</span> <span class="n">natural_coordinates</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">natural_coordinates</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">natural_coordinates</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">xi</span> <span class="o">-</span> <span class="n">eta</span> <span class="o">-</span> <span class="n">zeta</span><span class="p">,</span> <span class="n">xi</span><span class="p">,</span> <span class="n">eta</span><span class="p">,</span> <span class="n">zeta</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tetrahedron_4_kernel</span><span class="p">(</span>
+    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Kernel of the 4-node tetrahedron: the barycentric coordinates</span>
+<span class="sd">    :math:`(1 - \xi - \eta - \zeta, \xi, \eta, \zeta)`.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        Internal use only. No masking is applied.</span>
+
+<span class="sd">    """</span>
+    <span class="n">shape_functions</span> <span class="o">=</span> <span class="n">_tetrahedron_barycentric</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">)</span>  <span class="c1"># (N_p, 4)</span>
+    <span class="n">derivatives</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">return_derivatives</span><span class="p">:</span>
+        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">_constant_derivatives</span><span class="p">(</span><span class="n">_TETRAHEDRON_BARYCENTRIC_GRADIENTS</span><span class="p">,</span> <span class="n">natural_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tetrahedron_10_kernel</span><span class="p">(</span>
+    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Kernel of the 10-node (quadratic) tetrahedron, with the barycentric coordinates</span>
+<span class="sd">    :math:`L_i`: :math:`L_i (2 L_i - 1)` for the corner :math:`i` and :math:`4 L_i L_j` for the</span>
+<span class="sd">    middle of the edge :math:`(i, j)` (edges in the order of the nodes 4 to 9).</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        Internal use only. No masking is applied.</span>
+
+<span class="sd">    """</span>
+    <span class="n">L</span> <span class="o">=</span> <span class="n">_tetrahedron_barycentric</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">)</span>  <span class="c1"># (N_p, 4)</span>
+    <span class="n">G</span> <span class="o">=</span> <span class="n">_TETRAHEDRON_BARYCENTRIC_GRADIENTS</span>  <span class="c1"># (4, 3)</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="p">[</span><span class="n">edge</span><span class="p">[::</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">edge</span> <span class="ow">in</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="s2">"tetrahedron_10"</span><span class="p">)[</span><span class="s2">"edges"</span><span class="p">]]</span>  <span class="c1"># (i, j)</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="n">L</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">L</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">)]</span>
+    <span class="n">columns</span> <span class="o">+=</span> <span class="p">[</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">L</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">*</span> <span class="n">L</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">edges</span><span class="p">]</span>
+    <span class="n">shape_functions</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># (N_p, 10)</span>
+
+    <span class="n">derivatives</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">return_derivatives</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="p">[(</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">L</span><span class="p">[:,</span> <span class="n">i</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span> <span class="o">*</span> <span class="n">G</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">4</span><span class="p">)]</span>
+        <span class="n">rows</span> <span class="o">+=</span> <span class="p">[</span><span class="mf">4.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">L</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span> <span class="o">*</span> <span class="n">G</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">L</span><span class="p">[:,</span> <span class="n">i</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span> <span class="o">*</span> <span class="n">G</span><span class="p">[</span><span class="n">j</span><span class="p">])</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="n">edges</span><span class="p">]</span>
+        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># (N_p, 10, 3)</span>
+    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_hexahedron_8_kernel</span><span class="p">(</span>
+    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Kernel of the 8-node (trilinear) hexahedron: :math:`N_j = \frac{1}{8} \prod_k (1 + \xi_k</span>
+<span class="sd">    c_{j,k})` with :math:`c_j \in \{-1, 1\}^3` the natural coordinates of the node.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        Internal use only. No masking is applied.</span>
+
+<span class="sd">    """</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="s2">"hexahedron_8"</span><span class="p">)[</span><span class="s2">"nodes_natural_coordinates"</span><span class="p">])</span>
+    <span class="n">factors</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">natural_coordinates</span><span class="p">[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]</span> <span class="o">*</span> <span class="n">nodes</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span>  <span class="c1"># (N_p, 8, 3)</span>
+    <span class="n">shape_functions</span> <span class="o">=</span> <span class="mf">0.125</span> <span class="o">*</span> <span class="n">numpy</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">factors</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># (N_p, 8)</span>
+
+    <span class="n">derivatives</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">return_derivatives</span><span class="p">:</span>
+        <span class="n">derivatives</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">factors</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+            <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">l</span> <span class="k">for</span> <span class="n">l</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="k">if</span> <span class="n">l</span> <span class="o">!=</span> <span class="n">k</span><span class="p">]</span>
+            <span class="n">derivatives</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.125</span> <span class="o">*</span> <span class="n">nodes</span><span class="p">[:,</span> <span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="p">:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
+    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_hexahedron_20_kernel</span><span class="p">(</span>
+    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Kernel of the 20-node (serendipity) hexahedron, with :math:`c_j` the natural coordinates of</span>
+<span class="sd">    the node:</span>
+
+<span class="sd">    - corner nodes (:math:`c_j \in \{-1, 1\}^3`): :math:`\frac{1}{8} \prod_k (1 + \xi_k c_{j,k})</span>
+<span class="sd">      (\sum_k \xi_k c_{j,k} - 2)`;</span>
+<span class="sd">    - middle of an edge along the axis :math:`m` (:math:`c_{j,m} = 0`):</span>
+<span class="sd">      :math:`\frac{1}{4} (1 - \xi_m^2) \prod_{k \neq m} (1 + \xi_k c_{j,k})`.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        Internal use only. No masking is applied.</span>
+
+<span class="sd">    """</span>
+    <span class="n">nodes</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="s2">"hexahedron_20"</span><span class="p">)[</span><span class="s2">"nodes_natural_coordinates"</span><span class="p">])</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">natural_coordinates</span>  <span class="c1"># (N_p, 3)</span>
+    <span class="n">N_p</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">shape_functions</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">N_p</span><span class="p">,</span> <span class="mi">20</span><span class="p">))</span>
+    <span class="n">derivatives</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">N_p</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="k">if</span> <span class="n">return_derivatives</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">nodes</span><span class="p">):</span>
+        <span class="n">factors</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">x</span> <span class="o">*</span> <span class="n">c</span>  <span class="c1"># (N_p, 3)</span>
+        <span class="n">middle</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">c</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">middle</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># Corner node</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="n">c</span> <span class="o">-</span> <span class="mf">2.0</span>
+            <span class="n">product</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">factors</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">shape_functions</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.125</span> <span class="o">*</span> <span class="n">product</span> <span class="o">*</span> <span class="n">s</span>
+            <span class="k">if</span> <span class="n">return_derivatives</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+                    <span class="n">others</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">prod</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">delete</span><span class="p">(</span><span class="n">factors</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                    <span class="c1"># d/dxi_k [(1 + xi_k c_k) s] = c_k s + (1 + xi_k c_k) c_k</span>
+                    <span class="n">derivatives</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.125</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="n">others</span> <span class="o">*</span> <span class="p">(</span><span class="n">s</span> <span class="o">+</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">k</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>  <span class="c1"># Middle of an edge along the axis m</span>
+            <span class="n">m</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">middle</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="n">others</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="n">m</span><span class="p">]</span>
+            <span class="n">bubble</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">x</span><span class="p">[:,</span> <span class="n">m</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span>
+            <span class="n">shape_functions</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="n">bubble</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
+            <span class="k">if</span> <span class="n">return_derivatives</span><span class="p">:</span>
+                <span class="n">derivatives</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="n">m</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">x</span><span class="p">[:,</span> <span class="n">m</span><span class="p">])</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
+                <span class="n">derivatives</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="n">bubble</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span>
+                <span class="n">derivatives</span><span class="p">[:,</span> <span class="n">j</span><span class="p">,</span> <span class="n">others</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span> <span class="o">=</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="n">bubble</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="n">others</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span> <span class="o">*</span> <span class="n">factors</span><span class="p">[:,</span> <span class="n">others</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span>
+    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span>
+
+
 <span class="c1"># =============================================================================</span>
 <span class="c1"># Internal helpers: registry and generic evaluator</span>
 <span class="c1"># =============================================================================</span>
 <span class="n">_KernelType</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span>
     <span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">bool</span><span class="p">],</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Optional</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span>
 <span class="p">]</span>
-<span class="n">_InsideType</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
 
-<span class="c1"># element_type -&gt; (kernel, reference domain membership)</span>
+<span class="c1"># element_type -&gt; kernel (the reference domain is handled by _reference_element)</span>
 <span class="c1"># The topological dimension K and the number of nodes N_vpe are read from</span>
-<span class="c1"># _MAPPING_ELEMENT_TYPE_TO_PROPERTIES (single source of truth).</span>
-<span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">_KernelType</span><span class="p">,</span> <span class="n">_InsideType</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"segment_2"</span><span class="p">:</span> <span class="p">(</span><span class="n">_segment_2_kernel</span><span class="p">,</span> <span class="n">_inside_hypercube</span><span class="p">),</span>
-    <span class="s2">"segment_3"</span><span class="p">:</span> <span class="p">(</span><span class="n">_segment_3_kernel</span><span class="p">,</span> <span class="n">_inside_hypercube</span><span class="p">),</span>
-    <span class="s2">"triangle_3"</span><span class="p">:</span> <span class="p">(</span><span class="n">_triangle_3_kernel</span><span class="p">,</span> <span class="n">_inside_simplex</span><span class="p">),</span>
-    <span class="s2">"triangle_6"</span><span class="p">:</span> <span class="p">(</span><span class="n">_triangle_6_kernel</span><span class="p">,</span> <span class="n">_inside_simplex</span><span class="p">),</span>
-    <span class="s2">"quadrangle_4"</span><span class="p">:</span> <span class="p">(</span><span class="n">_quadrangle_4_kernel</span><span class="p">,</span> <span class="n">_inside_hypercube</span><span class="p">),</span>
-    <span class="s2">"quadrangle_8"</span><span class="p">:</span> <span class="p">(</span><span class="n">_quadrangle_8_kernel</span><span class="p">,</span> <span class="n">_inside_hypercube</span><span class="p">),</span>
+<span class="c1"># get_element_type_properties (single source of truth).</span>
+<span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_KernelType</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"segment_2"</span><span class="p">:</span> <span class="n">_segment_2_kernel</span><span class="p">,</span>
+    <span class="s2">"segment_3"</span><span class="p">:</span> <span class="n">_segment_3_kernel</span><span class="p">,</span>
+    <span class="s2">"triangle_3"</span><span class="p">:</span> <span class="n">_triangle_3_kernel</span><span class="p">,</span>
+    <span class="s2">"triangle_6"</span><span class="p">:</span> <span class="n">_triangle_6_kernel</span><span class="p">,</span>
+    <span class="s2">"quadrangle_4"</span><span class="p">:</span> <span class="n">_quadrangle_4_kernel</span><span class="p">,</span>
+    <span class="s2">"quadrangle_8"</span><span class="p">:</span> <span class="n">_quadrangle_8_kernel</span><span class="p">,</span>
+    <span class="s2">"quadrangle_9"</span><span class="p">:</span> <span class="n">_quadrangle_9_kernel</span><span class="p">,</span>
+    <span class="s2">"tetrahedron_4"</span><span class="p">:</span> <span class="n">_tetrahedron_4_kernel</span><span class="p">,</span>
+    <span class="s2">"tetrahedron_10"</span><span class="p">:</span> <span class="n">_tetrahedron_10_kernel</span><span class="p">,</span>
+    <span class="s2">"hexahedron_8"</span><span class="p">:</span> <span class="n">_hexahedron_8_kernel</span><span class="p">,</span>
+    <span class="s2">"hexahedron_20"</span><span class="p">:</span> <span class="n">_hexahedron_20_kernel</span><span class="p">,</span>
 <span class="p">}</span>
 
 <span class="c1"># Consistency checks at import time (not stripped by ``python -O`` unlike an assert)</span>
-<span class="k">if</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">!=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+<span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">set</span><span class="p">(</span><span class="n">list_element_types</span><span class="p">()):</span>
     <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
         <span class="s2">"[INTERNAL] The keys of _SHAPE_FUNCTIONS_REGISTRY must match the supported "</span>
-        <span class="s2">"element types defined in _MAPPING_ELEMENT_TYPE_TO_PROPERTIES. "</span>
-        <span class="sa">f</span><span class="s2">"Got </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">)</span><span class="si">}</span><span class="s2"> and "</span>
-        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
+        <span class="s2">"element types (list_element_types). "</span>
+        <span class="sa">f</span><span class="s2">"Got </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">)</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">list_element_types</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
     <span class="p">)</span>
-<span class="k">for</span> <span class="n">_element_type</span><span class="p">,</span> <span class="p">(</span><span class="n">_kernel</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">_properties</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">_element_type</span><span class="p">]</span>
+<span class="k">for</span> <span class="n">_element_type</span><span class="p">,</span> <span class="n">_kernel</span> <span class="ow">in</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">_properties</span> <span class="o">=</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">_element_type</span><span class="p">)</span>
     <span class="n">_K</span><span class="p">,</span> <span class="n">_N_vpe</span> <span class="o">=</span> <span class="n">_properties</span><span class="p">[</span><span class="s2">"expected_K"</span><span class="p">],</span> <span class="n">_properties</span><span class="p">[</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
     <span class="n">_N</span><span class="p">,</span> <span class="n">_dN</span> <span class="o">=</span> <span class="n">_kernel</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">_K</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">),</span> <span class="kc">True</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">_N</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_N_vpe</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_dN</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">_N_vpe</span><span class="p">,</span> <span class="n">_K</span><span class="p">):</span>
@@ -866,10 +966,8 @@
 <span class="sd">        ``return_derivatives`` is True.</span>
 
 <span class="sd">    """</span>
-    <span class="n">kernel</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">[</span><span class="n">element_type</span><span class="p">]</span>
-    <span class="n">topological_dimension</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">element_type</span><span class="p">][</span>
-        <span class="s2">"expected_K"</span>
-    <span class="p">]</span>
+    <span class="n">kernel</span> <span class="o">=</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">[</span><span class="n">element_type</span><span class="p">]</span>
+    <span class="n">topological_dimension</span> <span class="o">=</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">element_type</span><span class="p">)[</span><span class="s2">"expected_K"</span><span class="p">]</span>
 
     <span class="c1"># Input validation and conversion</span>
     <span class="n">return_derivatives</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">return_derivatives</span><span class="p">,</span> <span class="s2">"return_derivatives"</span><span class="p">)</span>
@@ -931,782 +1029,17 @@
 <span class="sd">        reference element enlarged by ``tolerance`` (False for NaN coordinates).</span>
 
 <span class="sd">    """</span>
-    <span class="n">kernel</span><span class="p">,</span> <span class="n">inside</span> <span class="o">=</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">[</span><span class="n">element_type</span><span class="p">]</span>
+    <span class="n">kernel</span> <span class="o">=</span> <span class="n">_SHAPE_FUNCTIONS_REGISTRY</span><span class="p">[</span><span class="n">element_type</span><span class="p">]</span>
     <span class="c1"># Points outside the domain (inf, overflow, ...) may raise floating point warnings,</span>
     <span class="c1"># their values are masked by the callers.</span>
     <span class="k">with</span> <span class="n">numpy</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="nb">all</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
         <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span> <span class="o">=</span> <span class="n">kernel</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span><span class="p">,</span> <span class="n">inside</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">shape_functions</span><span class="p">,</span> <span class="n">derivatives</span><span class="p">,</span> <span class="n">_inside_reference_element</span><span class="p">(</span><span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">tolerance</span><span class="p">)</span>
 
 
 <span class="c1"># =============================================================================</span>
 <span class="c1"># Public functions</span>
 <span class="c1"># =============================================================================</span>
-<div class="viewcode-block" id="compute_segment_2_shape_functions">
-<a class="viewcode-back" href="../../../api/fem/compute_segment_2_shape_functions.html#pysdic.fem.compute_segment_2_shape_functions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_segment_2_shape_functions</span><span class="p">(</span>
-    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">default</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the shape functions for a 2-node segment for given</span>
-<span class="sd">    ``natural_coordinates`` :math:`\xi`.</span>
-
-<span class="sd">    .. note::</span>
-
-<span class="sd">        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.</span>
-<span class="sd">        - Output arrays will be ``numpy.float64``.</span>
-
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: ArrayLike</span>
-<span class="sd">        Natural coordinates where to evaluate the shape functions. The array must have</span>
-<span class="sd">        shape :math:`(N_{p},)` or :math:`(N_{p}, 1)`, where :math:`N_{p}` is the</span>
-<span class="sd">        number of points to evaluate.</span>
-
-<span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the function will also return the first derivatives of the shape</span>
-<span class="sd">        functions with respect to the natural coordinates.</span>
-
-<span class="sd">    default: Optional[Real], optional (default: ``0.0``)</span>
-<span class="sd">        Default value to assign to shape functions (and derivatives) when the input</span>
-<span class="sd">        natural coordinates are out of the valid range (i.e., not in :math:`[-1, 1]`).</span>
-<span class="sd">        If None, no masking is applied and the shape functions are extrapolated</span>
-<span class="sd">        outside the element.</span>
-
-<span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        Non-negative tolerance enlarging the valid range to</span>
-<span class="sd">        :math:`[-1 - \text{tol}, 1 + \text{tol}]`. Useful for points located on the</span>
-<span class="sd">        boundary of the element up to rounding errors. Ignored if ``default`` is None.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    shape_functions: numpy.ndarray</span>
-<span class="sd">        Shape functions evaluated at the given natural coordinates. The returned array</span>
-<span class="sd">        has shape :math:`(N_{p}, 2)`, where each row corresponds to a point and each</span>
-<span class="sd">        column to a node.</span>
-
-<span class="sd">    shape_function_derivatives: numpy.ndarray</span>
-<span class="sd">        Only returned if ``return_derivatives`` is True. First derivatives of the</span>
-<span class="sd">        shape functions with respect to the natural coordinates, with shape</span>
-<span class="sd">        :math:`(N_{p}, 2, 1)` such that ``shape_function_derivatives[p, j, 0]``</span>
-<span class="sd">        is :math:`\frac{dN_j}{d\xi}` at point :math:`p`.</span>
-
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    A 2-node segment represented in the figure below has the following shape functions:</span>
-
-<span class="sd">    +----------+-----------------+-----------------------------------------+-----------------------------------------------------+</span>
-<span class="sd">    | Node No. | :math:`(\xi)`   | Shape Function :math:`N`                | First Derivative :math:`(\frac{dN}{d\xi})`          |</span>
-<span class="sd">    +==========+=================+=========================================+=====================================================+</span>
-<span class="sd">    | 1        | :math:`-1`      | :math:`N_1(\xi) = \frac{1}{2}(1 - \xi)` | :math:`-\frac{1}{2}`                                |</span>
-<span class="sd">    +----------+-----------------+-----------------------------------------+-----------------------------------------------------+</span>
-<span class="sd">    | 2        | :math:`1`       | :math:`N_2(\xi) = \frac{1}{2}(1 + \xi)` | :math:`\frac{1}{2}`                                 |</span>
-<span class="sd">    +----------+-----------------+-----------------------------------------+-----------------------------------------------------+</span>
-
-<span class="sd">    .. figure:: /_static/shape_functions/segment_2.png</span>
-<span class="sd">        :alt: 2-node segment element</span>
-<span class="sd">        :align: center</span>
-<span class="sd">        :width: 200px</span>
-
-
-<span class="sd">    See Also</span>
-<span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_segment_3_shape_functions:</span>
-<span class="sd">        Shape functions for 3-node segment 1D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_shape_functions:</span>
-<span class="sd">        Shape functions for any supported element type.</span>
-
-<span class="sd">    pysdic.fem.get_segment_2_gauss_points:</span>
-<span class="sd">        Gauss integration points for 2-node segment 1D-elements.</span>
-
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    Compute shape functions without derivatives for 3 valid points and 1 invalid point:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        import numpy</span>
-<span class="sd">        from pysdic.fem import compute_segment_2_shape_functions</span>
-
-<span class="sd">        coords = numpy.array([[-1.0], [0.0], [1.0], [1.5]])</span>
-<span class="sd">        shape_functions = compute_segment_2_shape_functions(coords)</span>
-<span class="sd">        print("Shape function values:")</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        Shape function values:</span>
-<span class="sd">        [[1.  0. ]</span>
-<span class="sd">         [0.5 0.5]</span>
-<span class="sd">         [0.  1. ]</span>
-<span class="sd">         [0.  0. ]]</span>
-
-<span class="sd">    Extrapolate the shape functions outside the element with ``default=None``:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        shape_functions = compute_segment_2_shape_functions([1.5], default=None)</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        [[-0.25  1.25]]</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_evaluate_shape_functions</span><span class="p">(</span>
-        <span class="n">natural_coordinates</span><span class="p">,</span> <span class="s2">"segment_2"</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">tolerance</span>
-    <span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="compute_segment_3_shape_functions">
-<a class="viewcode-back" href="../../../api/fem/compute_segment_3_shape_functions.html#pysdic.fem.compute_segment_3_shape_functions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_segment_3_shape_functions</span><span class="p">(</span>
-    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">default</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the shape functions for a 3-node segment for given</span>
-<span class="sd">    ``natural_coordinates`` :math:`\xi`.</span>
-
-<span class="sd">    .. note::</span>
-
-<span class="sd">        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.</span>
-<span class="sd">        - Output arrays will be ``numpy.float64``.</span>
-
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: ArrayLike</span>
-<span class="sd">        Natural coordinates where to evaluate the shape functions. The array must have</span>
-<span class="sd">        shape :math:`(N_{p},)` or :math:`(N_{p}, 1)`, where :math:`N_{p}` is the number</span>
-<span class="sd">        of points to evaluate.</span>
-
-<span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the function will also return the first derivatives of the shape</span>
-<span class="sd">        functions with respect to the natural coordinates.</span>
-
-<span class="sd">    default: Optional[Real], optional (default: ``0.0``)</span>
-<span class="sd">        Default value to assign to shape functions (and derivatives) when the input</span>
-<span class="sd">        natural coordinates are out of the valid range (i.e., not in :math:`[-1, 1]`).</span>
-<span class="sd">        If None, no masking is applied and the shape functions are extrapolated</span>
-<span class="sd">        outside the element.</span>
-
-<span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        Non-negative tolerance enlarging the valid range to</span>
-<span class="sd">        :math:`[-1 - \text{tol}, 1 + \text{tol}]`. Useful for points located on the</span>
-<span class="sd">        boundary of the element up to rounding errors. Ignored if ``default`` is None.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    shape_functions: numpy.ndarray</span>
-<span class="sd">        Shape functions evaluated at the given natural coordinates. The returned array</span>
-<span class="sd">        has shape :math:`(N_{p}, 3)`, where each row corresponds to a point and each</span>
-<span class="sd">        column to a node.</span>
-
-<span class="sd">    shape_function_derivatives: numpy.ndarray</span>
-<span class="sd">        Only returned if ``return_derivatives`` is True. First derivatives of the</span>
-<span class="sd">        shape functions with respect to the natural coordinates, with shape</span>
-<span class="sd">        :math:`(N_{p}, 3, 1)` such that ``shape_function_derivatives[p, j, 0]``</span>
-<span class="sd">        is :math:`\frac{dN_j}{d\xi}` at point :math:`p`.</span>
-
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    A 3-node segment represented in the figure below has the following shape functions:</span>
-
-<span class="sd">    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+</span>
-<span class="sd">    | Node No. | :math:`(\xi)`   | Shape Function :math:`N`                      | First Derivative :math:`(\frac{dN}{d\xi})`              |</span>
-<span class="sd">    +==========+=================+===============================================+=========================================================+</span>
-<span class="sd">    | 1        | :math:`-1`      | :math:`N_1(\xi) = \frac{1}{2}\xi(\xi - 1)`    | :math:`\xi - \frac{1}{2}`                               |</span>
-<span class="sd">    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+</span>
-<span class="sd">    | 2        | :math:`1`       | :math:`N_2(\xi) = \frac{1}{2}\xi(\xi + 1)`    | :math:`\xi + \frac{1}{2}`                               |</span>
-<span class="sd">    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+</span>
-<span class="sd">    | 3        | :math:`0`       | :math:`N_3(\xi) = 1 - \xi^2`                  | :math:`-2\xi`                                           |</span>
-<span class="sd">    +----------+-----------------+-----------------------------------------------+---------------------------------------------------------+</span>
-
-<span class="sd">    .. figure:: /_static/shape_functions/segment_3.png</span>
-<span class="sd">        :alt: 3-node segment element</span>
-<span class="sd">        :align: center</span>
-<span class="sd">        :width: 200px</span>
-
-
-<span class="sd">    See Also</span>
-<span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_segment_2_shape_functions:</span>
-<span class="sd">        Shape functions for 2-node segment 1D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_shape_functions:</span>
-<span class="sd">        Shape functions for any supported element type.</span>
-
-<span class="sd">    pysdic.fem.get_segment_3_gauss_points:</span>
-<span class="sd">        Gauss integration points for 3-node segment 1D-elements.</span>
-
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    Compute shape functions without derivatives for 3 valid points and 1 invalid point:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        import numpy</span>
-<span class="sd">        from pysdic.fem import compute_segment_3_shape_functions</span>
-
-<span class="sd">        coords = numpy.array([[-1.0], [0.0], [1.0], [1.5]])</span>
-<span class="sd">        shape_functions = compute_segment_3_shape_functions(coords)</span>
-<span class="sd">        print("Shape function values:")</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        Shape function values:</span>
-<span class="sd">        [[ 1. -0.  0.]</span>
-<span class="sd">         [-0.  0.  1.]</span>
-<span class="sd">         [ 0.  1.  0.]</span>
-<span class="sd">         [ 0.  0.  0.]]</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_evaluate_shape_functions</span><span class="p">(</span>
-        <span class="n">natural_coordinates</span><span class="p">,</span> <span class="s2">"segment_3"</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">tolerance</span>
-    <span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="compute_triangle_3_shape_functions">
-<a class="viewcode-back" href="../../../api/fem/compute_triangle_3_shape_functions.html#pysdic.fem.compute_triangle_3_shape_functions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_triangle_3_shape_functions</span><span class="p">(</span>
-    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">default</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the shape functions for a 3-node triangle for given</span>
-<span class="sd">    ``natural_coordinates`` :math:`(\xi, \eta)`.</span>
-
-<span class="sd">    .. note::</span>
-
-<span class="sd">        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.</span>
-<span class="sd">        - Output arrays will be ``numpy.float64``.</span>
-
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: ArrayLike</span>
-<span class="sd">        Natural coordinates where to evaluate the shape functions. The array must have</span>
-<span class="sd">        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to</span>
-<span class="sd">        evaluate.</span>
-
-<span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the function will also return the first derivatives of the shape</span>
-<span class="sd">        functions with respect to the natural coordinates.</span>
-
-<span class="sd">    default: Optional[Real], optional (default: ``0.0``)</span>
-<span class="sd">        Default value to assign to shape functions (and derivatives) when the input</span>
-<span class="sd">        natural coordinates are out of the valid range (i.e., not</span>
-<span class="sd">        :math:`\xi, \eta \geq 0` with :math:`\xi + \eta \leq 1`).</span>
-<span class="sd">        If None, no masking is applied and the shape functions are extrapolated</span>
-<span class="sd">        outside the element.</span>
-
-<span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        Non-negative tolerance enlarging the valid range to</span>
-<span class="sd">        :math:`\xi, \eta \geq -\text{tol}` with :math:`\xi + \eta \leq 1 + \text{tol}`.</span>
-<span class="sd">        Useful for points located on the boundary of the element up to rounding</span>
-<span class="sd">        errors. Ignored if ``default`` is None.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    shape_functions: numpy.ndarray</span>
-<span class="sd">        Shape functions evaluated at the given natural coordinates. The returned array</span>
-<span class="sd">        has shape :math:`(N_{p}, 3)`, where each row corresponds to a point and each</span>
-<span class="sd">        column to a node.</span>
-
-<span class="sd">    shape_function_derivatives: numpy.ndarray</span>
-<span class="sd">        Only returned if ``return_derivatives`` is True. First derivatives of the</span>
-<span class="sd">        shape functions with respect to the natural coordinates, with shape</span>
-<span class="sd">        :math:`(N_{p}, 3, 2)` such that ``shape_function_derivatives[p, j, k]``</span>
-<span class="sd">        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`</span>
-<span class="sd">        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).</span>
-
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    A 3-node triangle represented in the figure below has the following shape functions:</span>
-
-<span class="sd">    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+</span>
-<span class="sd">    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                      | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})` |</span>
-<span class="sd">    +==========+=======================+===============================================+==============================================================+</span>
-<span class="sd">    | 1        | :math:`(0, 0)`        | :math:`N_1(\xi, \eta) = 1 - \xi - \eta`       | :math:`(-1, -1)`                                             |</span>
-<span class="sd">    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+</span>
-<span class="sd">    | 2        | :math:`(1, 0)`        | :math:`N_2(\xi, \eta) = \xi`                  | :math:`(1, 0)`                                               |</span>
-<span class="sd">    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+</span>
-<span class="sd">    | 3        | :math:`(0, 1)`        | :math:`N_3(\xi, \eta) = \eta`                 | :math:`(0, 1)`                                               |</span>
-<span class="sd">    +----------+-----------------------+-----------------------------------------------+--------------------------------------------------------------+</span>
-
-<span class="sd">    .. figure:: /_static/shape_functions/triangle_3.png</span>
-<span class="sd">        :alt: 3-node triangle element</span>
-<span class="sd">        :align: center</span>
-<span class="sd">        :width: 200px</span>
-
-
-<span class="sd">    See Also</span>
-<span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_triangle_6_shape_functions:</span>
-<span class="sd">        Shape functions for 6-node triangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_shape_functions:</span>
-<span class="sd">        Shape functions for any supported element type.</span>
-
-<span class="sd">    pysdic.fem.get_triangle_3_gauss_points:</span>
-<span class="sd">        Gauss integration points for 3-node triangle 2D-elements.</span>
-
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    Compute shape functions without derivatives for 3 valid points and 1 invalid point:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        import numpy</span>
-<span class="sd">        from pysdic.fem import compute_triangle_3_shape_functions</span>
-
-<span class="sd">        coords = numpy.array([[0.0, 0.0], [0.5, 0.0], [0.0, 0.5], [0.7, 0.5]])</span>
-<span class="sd">        shape_functions = compute_triangle_3_shape_functions(coords)</span>
-<span class="sd">        print("Shape function values:")</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        Shape function values:</span>
-<span class="sd">        [[1.  0.  0. ]</span>
-<span class="sd">         [0.5 0.5 0. ]</span>
-<span class="sd">         [0.5 0.  0.5]</span>
-<span class="sd">         [0.  0.  0. ]]</span>
-
-<span class="sd">    A point on the edge :math:`\xi + \eta = 1` up to rounding errors is considered</span>
-<span class="sd">    outside without tolerance:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        coords = numpy.array([[0.7, 0.3 + 1e-15]])  # xi + eta = 1.000000000000001</span>
-<span class="sd">        print(compute_triangle_3_shape_functions(coords))</span>
-<span class="sd">        print(compute_triangle_3_shape_functions(coords, tolerance=1e-12))</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        [[0. 0. 0.]]</span>
-<span class="sd">        [[-9.43689571e-16  7.00000000e-01  3.00000000e-01]]</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_evaluate_shape_functions</span><span class="p">(</span>
-        <span class="n">natural_coordinates</span><span class="p">,</span> <span class="s2">"triangle_3"</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">tolerance</span>
-    <span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="compute_triangle_6_shape_functions">
-<a class="viewcode-back" href="../../../api/fem/compute_triangle_6_shape_functions.html#pysdic.fem.compute_triangle_6_shape_functions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_triangle_6_shape_functions</span><span class="p">(</span>
-    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">default</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the shape functions for a 6-node triangle for given</span>
-<span class="sd">    ``natural_coordinates`` :math:`(\xi, \eta)`.</span>
-
-<span class="sd">    .. note::</span>
-
-<span class="sd">        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.</span>
-<span class="sd">        - Output arrays will be ``numpy.float64``.</span>
-
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: ArrayLike</span>
-<span class="sd">        Natural coordinates where to evaluate the shape functions. The array must have</span>
-<span class="sd">        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to</span>
-<span class="sd">        evaluate.</span>
-
-<span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the function will also return the first derivatives of the shape</span>
-<span class="sd">        functions with respect to the natural coordinates.</span>
-
-<span class="sd">    default: Optional[Real], optional (default: ``0.0``)</span>
-<span class="sd">        Default value to assign to shape functions (and derivatives) when the input</span>
-<span class="sd">        natural coordinates are out of the valid range (i.e., not</span>
-<span class="sd">        :math:`\xi, \eta \geq 0` with :math:`\xi + \eta \leq 1`).</span>
-<span class="sd">        If None, no masking is applied and the shape functions are extrapolated</span>
-<span class="sd">        outside the element.</span>
-
-<span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        Non-negative tolerance enlarging the valid range to</span>
-<span class="sd">        :math:`\xi, \eta \geq -\text{tol}` with :math:`\xi + \eta \leq 1 + \text{tol}`.</span>
-<span class="sd">        Useful for points located on the boundary of the element up to rounding</span>
-<span class="sd">        errors. Ignored if ``default`` is None.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    shape_functions: numpy.ndarray</span>
-<span class="sd">        Shape functions evaluated at the given natural coordinates. The returned array</span>
-<span class="sd">        has shape :math:`(N_{p}, 6)`, where each row corresponds to a point and each</span>
-<span class="sd">        column to a node.</span>
-
-<span class="sd">    shape_function_derivatives: numpy.ndarray</span>
-<span class="sd">        Only returned if ``return_derivatives`` is True. First derivatives of the</span>
-<span class="sd">        shape functions with respect to the natural coordinates, with shape</span>
-<span class="sd">        :math:`(N_{p}, 6, 2)` such that ``shape_function_derivatives[p, j, k]``</span>
-<span class="sd">        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`</span>
-<span class="sd">        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).</span>
-
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    A 6-node triangle represented in the figure below has the following shape functions:</span>
-
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                                                             | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})`       |</span>
-<span class="sd">    +==========+=======================+======================================================================================+====================================================================+</span>
-<span class="sd">    | 1        | :math:`(0, 0)`        | :math:`N_1(\xi, \eta) = (1 - \xi - \eta)(1 - 2\xi - 2\eta)`                          | :math:`(-3 + 4\xi + 4\eta, -3 + 4\xi + 4\eta)`                     |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 2        | :math:`(1, 0)`        | :math:`N_2(\xi, \eta) = \xi(2\xi - 1)`                                               | :math:`(4\xi - 1, 0)`                                              |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 3        | :math:`(0, 1)`        | :math:`N_3(\xi, \eta) = \eta(2\eta - 1)`                                             | :math:`(0, 4\eta - 1)`                                             |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 4        | :math:`(0.5, 0)`      | :math:`N_4(\xi, \eta) = 4\xi(1 - \xi - \eta)`                                        | :math:`(4 - 8\xi - 4\eta, -4\xi)`                                  |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 5        | :math:`(0.5, 0.5)`    | :math:`N_5(\xi, \eta) = 4\xi\eta`                                                    | :math:`(4\eta, 4\xi)`                                              |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 6        | :math:`(0, 0.5)`      | :math:`N_6(\xi, \eta) = 4\eta(1 - \xi - \eta)`                                       | :math:`(-4\eta, 4 - 4\xi - 8\eta)`                                 |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------+--------------------------------------------------------------------+</span>
-
-<span class="sd">    .. figure:: /_static/shape_functions/triangle_6.png</span>
-<span class="sd">        :alt: 6-node triangle element</span>
-<span class="sd">        :align: center</span>
-<span class="sd">        :width: 200px</span>
-
-
-<span class="sd">    See Also</span>
-<span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_triangle_3_shape_functions:</span>
-<span class="sd">        Shape functions for 3-node triangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_shape_functions:</span>
-<span class="sd">        Shape functions for any supported element type.</span>
-
-<span class="sd">    pysdic.fem.get_triangle_6_gauss_points:</span>
-<span class="sd">        Gauss integration points for 6-node triangle 2D-elements.</span>
-
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    Compute shape functions without derivatives for 3 valid points and 1 invalid point:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        import numpy</span>
-<span class="sd">        from pysdic.fem import compute_triangle_6_shape_functions</span>
-
-<span class="sd">        coords = numpy.array([[0.0, 0.0], [0.5, 0.0], [0.0, 0.5], [0.7, 0.5]])</span>
-<span class="sd">        shape_functions = compute_triangle_6_shape_functions(coords)</span>
-<span class="sd">        print("Shape function values:")</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        Shape function values:</span>
-<span class="sd">        [[ 1. -0. -0.  0.  0.  0.]</span>
-<span class="sd">         [ 0.  0. -0.  1.  0.  0.]</span>
-<span class="sd">         [ 0. -0.  0.  0.  0.  1.]</span>
-<span class="sd">         [ 0.  0.  0.  0.  0.  0.]]</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_evaluate_shape_functions</span><span class="p">(</span>
-        <span class="n">natural_coordinates</span><span class="p">,</span> <span class="s2">"triangle_6"</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">tolerance</span>
-    <span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="compute_quadrangle_4_shape_functions">
-<a class="viewcode-back" href="../../../api/fem/compute_quadrangle_4_shape_functions.html#pysdic.fem.compute_quadrangle_4_shape_functions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_quadrangle_4_shape_functions</span><span class="p">(</span>
-    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">default</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the shape functions for a 4-node quadrangle for given</span>
-<span class="sd">    ``natural_coordinates`` :math:`(\xi, \eta)`.</span>
-
-<span class="sd">    .. note::</span>
-
-<span class="sd">        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.</span>
-<span class="sd">        - Output arrays will be ``numpy.float64``.</span>
-
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: ArrayLike</span>
-<span class="sd">        Natural coordinates where to evaluate the shape functions. The array must have</span>
-<span class="sd">        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to</span>
-<span class="sd">        evaluate.</span>
-
-<span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the function will also return the first derivatives of the shape</span>
-<span class="sd">        functions with respect to the natural coordinates.</span>
-
-<span class="sd">    default: Optional[Real], optional (default: ``0.0``)</span>
-<span class="sd">        Default value to assign to shape functions (and derivatives) when the input</span>
-<span class="sd">        natural coordinates are out of the valid range (i.e., not in</span>
-<span class="sd">        :math:`\xi, \eta \in [-1, 1]`).</span>
-<span class="sd">        If None, no masking is applied and the shape functions are extrapolated</span>
-<span class="sd">        outside the element.</span>
-
-<span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        Non-negative tolerance enlarging the valid range to</span>
-<span class="sd">        :math:`\xi, \eta \in [-1 - \text{tol}, 1 + \text{tol}]`. Useful for points</span>
-<span class="sd">        located on the boundary of the element up to rounding errors.</span>
-<span class="sd">        Ignored if ``default`` is None.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    shape_functions: numpy.ndarray</span>
-<span class="sd">        Shape functions evaluated at the given natural coordinates. The returned array</span>
-<span class="sd">        has shape :math:`(N_{p}, 4)`, where each row corresponds to a point and each</span>
-<span class="sd">        column to a node.</span>
-
-<span class="sd">    shape_function_derivatives: numpy.ndarray</span>
-<span class="sd">        Only returned if ``return_derivatives`` is True. First derivatives of the</span>
-<span class="sd">        shape functions with respect to the natural coordinates, with shape</span>
-<span class="sd">        :math:`(N_{p}, 4, 2)` such that ``shape_function_derivatives[p, j, k]``</span>
-<span class="sd">        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`</span>
-<span class="sd">        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).</span>
-
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    A 4-node quadrangle represented in the figure below has the following shape</span>
-<span class="sd">    functions:</span>
-
-<span class="sd">    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                                      | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})`       |</span>
-<span class="sd">    +==========+=======================+===============================================================+====================================================================+</span>
-<span class="sd">    | 1        | :math:`(-1, -1)`      | :math:`N_1(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 - \eta)`       | :math:`(\frac{1}{4}(\eta - 1), \frac{1}{4}(\xi - 1))`              |</span>
-<span class="sd">    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 2        | :math:`(1, -1)`       | :math:`N_2(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 - \eta)`       | :math:`(\frac{1}{4}(1 - \eta), -\frac{1}{4}(1 + \xi))`             |</span>
-<span class="sd">    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 3        | :math:`(1, 1)`        | :math:`N_3(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 + \eta)`       | :math:`(\frac{1}{4}(1 + \eta), \frac{1}{4}(1 + \xi))`              |</span>
-<span class="sd">    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+</span>
-<span class="sd">    | 4        | :math:`(-1, 1)`       | :math:`N_4(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 + \eta)`       | :math:`(-\frac{1}{4}(1 + \eta), \frac{1}{4}(1 - \xi))`             |</span>
-<span class="sd">    +----------+-----------------------+---------------------------------------------------------------+--------------------------------------------------------------------+</span>
-
-<span class="sd">    .. figure:: /_static/shape_functions/quadrangle_4.png</span>
-<span class="sd">        :alt: 4-node quadrangle element</span>
-<span class="sd">        :align: center</span>
-<span class="sd">        :width: 200px</span>
-
-
-<span class="sd">    See Also</span>
-<span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_quadrangle_8_shape_functions:</span>
-<span class="sd">        Shape functions for 8-node quadrangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_shape_functions:</span>
-<span class="sd">        Shape functions for any supported element type.</span>
-
-<span class="sd">    pysdic.fem.get_quadrangle_4_gauss_points:</span>
-<span class="sd">        Gauss integration points for 4-node quadrangle 2D-elements.</span>
-
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    Compute shape functions without derivatives for 3 valid points and 1 invalid point:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        import numpy</span>
-<span class="sd">        from pysdic.fem import compute_quadrangle_4_shape_functions</span>
-
-<span class="sd">        coords = numpy.array([[-1.0, -1.0], [0.0, -1.0], [1.0, 0.0], [1.5, 0.5]])</span>
-<span class="sd">        shape_functions = compute_quadrangle_4_shape_functions(coords)</span>
-<span class="sd">        print("Shape function values:")</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        Shape function values:</span>
-<span class="sd">        [[1.  0.  0.  0. ]</span>
-<span class="sd">         [0.5 0.5 0.  0. ]</span>
-<span class="sd">         [0.  0.5 0.5 0. ]</span>
-<span class="sd">         [0.  0.  0.  0. ]]</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_evaluate_shape_functions</span><span class="p">(</span>
-        <span class="n">natural_coordinates</span><span class="p">,</span> <span class="s2">"quadrangle_4"</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">tolerance</span>
-    <span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="compute_quadrangle_8_shape_functions">
-<a class="viewcode-back" href="../../../api/fem/compute_quadrangle_8_shape_functions.html#pysdic.fem.compute_quadrangle_8_shape_functions">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">compute_quadrangle_8_shape_functions</span><span class="p">(</span>
-    <span class="n">natural_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
-    <span class="o">*</span><span class="p">,</span>
-    <span class="n">return_derivatives</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">default</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="n">tolerance</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Union</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]:</span>
-<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the shape functions for an 8-node (serendipity) quadrangle for given</span>
-<span class="sd">    ``natural_coordinates`` :math:`(\xi, \eta)`.</span>
-
-<span class="sd">    .. note::</span>
-
-<span class="sd">        - Input ``natural_coordinates`` will be converted to ``numpy.float64``.</span>
-<span class="sd">        - Output arrays will be ``numpy.float64``.</span>
-
-
-<span class="sd">    Parameters</span>
-<span class="sd">    ----------</span>
-<span class="sd">    natural_coordinates: ArrayLike</span>
-<span class="sd">        Natural coordinates where to evaluate the shape functions. The array must have</span>
-<span class="sd">        shape :math:`(N_{p}, 2)`, where :math:`N_{p}` is the number of points to</span>
-<span class="sd">        evaluate.</span>
-
-<span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the function will also return the first derivatives of the shape</span>
-<span class="sd">        functions with respect to the natural coordinates.</span>
-
-<span class="sd">    default: Optional[Real], optional (default: ``0.0``)</span>
-<span class="sd">        Default value to assign to shape functions (and derivatives) when the input</span>
-<span class="sd">        natural coordinates are out of the valid range (i.e., not in</span>
-<span class="sd">        :math:`\xi, \eta \in [-1, 1]`).</span>
-<span class="sd">        If None, no masking is applied and the shape functions are extrapolated</span>
-<span class="sd">        outside the element.</span>
-
-<span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        Non-negative tolerance enlarging the valid range to</span>
-<span class="sd">        :math:`\xi, \eta \in [-1 - \text{tol}, 1 + \text{tol}]`. Useful for points</span>
-<span class="sd">        located on the boundary of the element up to rounding errors.</span>
-<span class="sd">        Ignored if ``default`` is None.</span>
-
-
-<span class="sd">    Returns</span>
-<span class="sd">    -------</span>
-<span class="sd">    shape_functions: numpy.ndarray</span>
-<span class="sd">        Shape functions evaluated at the given natural coordinates. The returned array</span>
-<span class="sd">        has shape :math:`(N_{p}, 8)`, where each row corresponds to a point and each</span>
-<span class="sd">        column to a node.</span>
-
-<span class="sd">    shape_function_derivatives: numpy.ndarray</span>
-<span class="sd">        Only returned if ``return_derivatives`` is True. First derivatives of the</span>
-<span class="sd">        shape functions with respect to the natural coordinates, with shape</span>
-<span class="sd">        :math:`(N_{p}, 8, 2)` such that ``shape_function_derivatives[p, j, k]``</span>
-<span class="sd">        is :math:`\frac{\partial N_j}{\partial \xi_k}` at point :math:`p`</span>
-<span class="sd">        (with :math:`\xi_0 = \xi` and :math:`\xi_1 = \eta`).</span>
-
-
-<span class="sd">    Notes</span>
-<span class="sd">    -----</span>
-<span class="sd">    An 8-node serendipity quadrangle represented in the figure below has the</span>
-<span class="sd">    following shape functions:</span>
-
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | Node No. | :math:`(\xi, \eta)`   | Shape Function :math:`N`                                                                   | First Derivative :math:`(\frac{dN}{d\xi}, \frac{dN}{d\eta})`                                 |</span>
-<span class="sd">    +==========+=======================+============================================================================================+==============================================================================================+</span>
-<span class="sd">    | 1        | :math:`(-1, -1)`      | :math:`N_1(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 - \eta)(- \xi - \eta - 1)`                  | :math:`(\frac{1}{4}(1 - \eta)(2\xi + \eta), \frac{1}{4}(1 - \xi)(\xi + 2\eta))`              |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 2        | :math:`(1, -1)`       | :math:`N_2(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 - \eta)(\xi - \eta - 1)`                    | :math:`(\frac{1}{4}(1 - \eta)(2\xi - \eta), -\frac{1}{4}(1 + \xi)(\xi - 2\eta))`             |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 3        | :math:`(1, 1)`        | :math:`N_3(\xi, \eta) = \frac{1}{4}(1 + \xi)(1 + \eta)(\xi + \eta - 1)`                    | :math:`(\frac{1}{4}(1 + \eta)(2\xi + \eta), \frac{1}{4}(1 + \xi)(\xi + 2\eta))`              |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 4        | :math:`(-1, 1)`       | :math:`N_4(\xi, \eta) = \frac{1}{4}(1 - \xi)(1 + \eta)(- \xi + \eta - 1)`                  | :math:`(\frac{1}{4}(1 + \eta)(2\xi - \eta), \frac{1}{4}(1 - \xi)(- \xi + 2\eta))`            |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 5        | :math:`(0, -1)`       | :math:`N_5(\xi, \eta) = \frac{1}{2}(1 - \xi^2)(1 - \eta)`                                  | :math:`(-\xi(1 - \eta), -\frac{1}{2}(1 - \xi^2))`                                            |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 6        | :math:`(1, 0)`        | :math:`N_6(\xi, \eta) = \frac{1}{2}(1 + \xi)(1 - \eta^2)`                                  | :math:`(\frac{1}{2}(1 - \eta^2), -\eta(1 + \xi))`                                            |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 7        | :math:`(0, 1)`        | :math:`N_7(\xi, \eta) = \frac{1}{2}(1 - \xi^2)(1 + \eta)`                                  | :math:`(-\xi(1 + \eta), \frac{1}{2}(1 - \xi^2))`                                             |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-<span class="sd">    | 8        | :math:`(-1, 0)`       | :math:`N_8(\xi, \eta) = \frac{1}{2}(1 - \xi)(1 - \eta^2)`                                  | :math:`(-\frac{1}{2}(1 - \eta^2), -\eta(1 - \xi))`                                           |</span>
-<span class="sd">    +----------+-----------------------+--------------------------------------------------------------------------------------------+----------------------------------------------------------------------------------------------+</span>
-
-<span class="sd">    .. figure:: /_static/shape_functions/quadrangle_8.png</span>
-<span class="sd">        :alt: 8-node quadrangle element</span>
-<span class="sd">        :align: center</span>
-<span class="sd">        :width: 200px</span>
-
-
-<span class="sd">    See Also</span>
-<span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_quadrangle_4_shape_functions:</span>
-<span class="sd">        Shape functions for 4-node quadrangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_shape_functions:</span>
-<span class="sd">        Shape functions for any supported element type.</span>
-
-<span class="sd">    pysdic.fem.get_quadrangle_8_gauss_points:</span>
-<span class="sd">        Gauss integration points for 8-node quadrangle 2D-elements.</span>
-
-
-<span class="sd">    Examples</span>
-<span class="sd">    --------</span>
-<span class="sd">    Compute shape functions without derivatives for 3 valid points and 1 invalid point:</span>
-
-<span class="sd">    .. code-block:: python</span>
-<span class="sd">        :linenos:</span>
-
-<span class="sd">        import numpy</span>
-<span class="sd">        from pysdic.fem import compute_quadrangle_8_shape_functions</span>
-
-<span class="sd">        coords = numpy.array([[-1.0, -1.0], [0.0, -1.0], [1.0, 0.0], [1.5, 0.5]])</span>
-<span class="sd">        shape_functions = compute_quadrangle_8_shape_functions(coords)</span>
-<span class="sd">        print("Shape function values:")</span>
-<span class="sd">        print(shape_functions)</span>
-
-<span class="sd">    .. code-block:: console</span>
-
-<span class="sd">        Shape function values:</span>
-<span class="sd">        [[ 1. -0. -0. -0.  0.  0.  0.  0.]</span>
-<span class="sd">         [ 0.  0. -0. -0.  1.  0.  0.  0.]</span>
-<span class="sd">         [-0.  0.  0. -0.  0.  1.  0.  0.]</span>
-<span class="sd">         [ 0.  0.  0.  0.  0.  0.  0.  0.]]</span>
-
-<span class="sd">    """</span>
-    <span class="k">return</span> <span class="n">_evaluate_shape_functions</span><span class="p">(</span>
-        <span class="n">natural_coordinates</span><span class="p">,</span> <span class="s2">"quadrangle_8"</span><span class="p">,</span> <span class="n">return_derivatives</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">tolerance</span>
-    <span class="p">)</span></div>
-
-
-
 <div class="viewcode-block" id="compute_shape_functions">
 <a class="viewcode-back" href="../../../api/fem/compute_shape_functions.html#pysdic.fem.compute_shape_functions">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_shape_functions</span><span class="p">(</span>
@@ -1735,14 +1068,8 @@
 <span class="sd">        For 1D-elements (:math:`K = 1`), the shape :math:`(N_{p},)` is also accepted.</span>
 
 <span class="sd">    element_type: str</span>
-<span class="sd">        Type of the finite element (case insensitive). Supported types are:</span>
-
-<span class="sd">        - ``'segment_2'``: 2-node segment element.</span>
-<span class="sd">        - ``'segment_3'``: 3-node segment element.</span>
-<span class="sd">        - ``'triangle_3'``: 3-node triangle element.</span>
-<span class="sd">        - ``'triangle_6'``: 6-node triangle element.</span>
-<span class="sd">        - ``'quadrangle_4'``: 4-node quadrangle element.</span>
-<span class="sd">        - ``'quadrangle_8'``: 8-node (serendipity) quadrangle element.</span>
+<span class="sd">        Type of the finite element (case insensitive), see :func:`list_element_types`.</span>
+<span class="sd">        The shape functions of each type are given in :doc:`element_types`.</span>
 
 <span class="sd">    return_derivatives: bool, optional (default: ``False``)</span>
 <span class="sd">        If True, the function will also return the first derivatives of the shape</span>
@@ -1777,23 +1104,11 @@
 
 <span class="sd">    See Also</span>
 <span class="sd">    --------</span>
-<span class="sd">    pysdic.fem.compute_segment_2_shape_functions:</span>
-<span class="sd">        Shape functions for 2-node segment 1D-elements.</span>
+<span class="sd">    pysdic.fem.get_element_type_properties:</span>
+<span class="sd">        Properties of an element type (nodes, edges, reference domain, ...).</span>
 
-<span class="sd">    pysdic.fem.compute_segment_3_shape_functions:</span>
-<span class="sd">        Shape functions for 3-node segment 1D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_triangle_3_shape_functions:</span>
-<span class="sd">        Shape functions for 3-node triangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_triangle_6_shape_functions:</span>
-<span class="sd">        Shape functions for 6-node triangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_quadrangle_4_shape_functions:</span>
-<span class="sd">        Shape functions for 4-node quadrangle 2D-elements.</span>
-
-<span class="sd">    pysdic.fem.compute_quadrangle_8_shape_functions:</span>
-<span class="sd">        Shape functions for 8-node quadrangle 2D-elements.</span>
+<span class="sd">    pysdic.fem.get_gauss_points:</span>
+<span class="sd">        Gauss quadrature points of an element type.</span>
 
 
 <span class="sd">    Examples</span>

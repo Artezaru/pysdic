@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.create_2D_surface_meshes &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.create_2D_surface_meshes &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -368,7 +368,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_bool</span><span class="p">,</span> <span class="n">_validate_real</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_bool</span><span class="p">,</span> <span class="n">_validate_choice</span><span class="p">,</span> <span class="n">_validate_real</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.mesh_conversion</span><span class="w"> </span><span class="kn">import</span> <span class="n">quadrangle_4_to_triangle_3</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.grid_meshes</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -378,7 +378,6 @@
     <span class="n">_check_angle_span</span><span class="p">,</span>
     <span class="n">_grid_axis</span><span class="p">,</span>
     <span class="n">_uv_fractions</span><span class="p">,</span>
-    <span class="n">_validate_uv_mode</span><span class="p">,</span>
 <span class="p">)</span>
 
 
@@ -398,7 +397,7 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_rectangle_mesh</span><span class="p">(</span><span class="n">x_bounds</span><span class="p">,</span> <span class="n">y_bounds</span><span class="p">,</span> <span class="n">x_array</span><span class="p">,</span> <span class="n">y_array</span><span class="p">,</span> <span class="n">n_x</span><span class="p">,</span> <span class="n">n_y</span><span class="p">,</span> <span class="n">direct</span><span class="p">,</span> <span class="n">uv_layout</span><span class="p">,</span> <span class="n">uv_mode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
     <span class="c1"># quadrangle_4 mesh of a rectangular grid (n_x, n_y)</span>
-    <span class="n">uv_mode</span> <span class="o">=</span> <span class="n">_validate_uv_mode</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">,</span> <span class="n">_UV_MODES</span><span class="p">)</span>
+    <span class="n">uv_mode</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">,</span> <span class="s2">"uv_mode"</span><span class="p">,</span> <span class="n">_UV_MODES</span><span class="p">)</span>
     <span class="n">x</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">x_bounds</span><span class="p">,</span> <span class="n">x_array</span><span class="p">,</span> <span class="n">n_x</span><span class="p">,</span> <span class="p">(</span><span class="s2">"x_bounds"</span><span class="p">,</span> <span class="s2">"x_array"</span><span class="p">,</span> <span class="s2">"n_x"</span><span class="p">))</span>
     <span class="n">y</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">y_bounds</span><span class="p">,</span> <span class="n">y_array</span><span class="p">,</span> <span class="n">n_y</span><span class="p">,</span> <span class="p">(</span><span class="s2">"y_bounds"</span><span class="p">,</span> <span class="s2">"y_array"</span><span class="p">,</span> <span class="s2">"n_y"</span><span class="p">))</span>
     <span class="n">x_grid</span><span class="p">,</span> <span class="n">y_grid</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">)</span>  <span class="c1"># (n_x, n_y)</span>
@@ -415,7 +414,7 @@
     <span class="c1"># quadrangle_4 mesh of a polar grid (n_r, n_t) and its radii (n_r,). The radius is the first axis of the</span>
     <span class="c1"># grid, so that the elements are counterclockwise in the plane (positive Jacobian)</span>
     <span class="n">close</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">close</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">)</span>
-    <span class="n">uv_mode</span> <span class="o">=</span> <span class="n">_validate_uv_mode</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">,</span> <span class="n">_UV_MODES_ANGLE</span><span class="p">)</span>
+    <span class="n">uv_mode</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">uv_mode</span><span class="p">,</span> <span class="s2">"uv_mode"</span><span class="p">,</span> <span class="n">_UV_MODES_ANGLE</span><span class="p">)</span>
     <span class="n">r</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">r_bounds</span><span class="p">,</span> <span class="n">r_array</span><span class="p">,</span> <span class="n">n_r</span><span class="p">,</span> <span class="p">(</span><span class="s2">"r_bounds"</span><span class="p">,</span> <span class="s2">"r_array"</span><span class="p">,</span> <span class="s2">"n_r"</span><span class="p">))</span>
     <span class="n">t</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">t_bounds</span><span class="p">,</span> <span class="n">t_array</span><span class="p">,</span> <span class="n">n_t</span><span class="p">,</span> <span class="p">(</span><span class="s2">"t_bounds"</span><span class="p">,</span> <span class="s2">"t_array"</span><span class="p">,</span> <span class="s2">"n_t"</span><span class="p">))</span>
     <span class="n">_check_angle_span</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">close</span><span class="p">,</span> <span class="s2">"theta (t_bounds or t_array)"</span><span class="p">)</span>

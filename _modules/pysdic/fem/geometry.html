@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.fem.geometry &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.fem.geometry &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -361,23 +361,25 @@
 <span class="sd">"""</span>
 
 <span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">Geometric and mechanical quantities of the elements of a mesh: centers of the elements,</span>
-<span class="sd">areas and normals of surface elements (:math:`K = 2`), and strains.</span>
+<span class="sd">Geometric and mechanical quantities of the elements of a mesh: centers, lengths</span>
+<span class="sd">(:math:`K = 1`), areas (:math:`K = 2`) and volumes (:math:`K = 3`) of the elements, normals of</span>
+<span class="sd">3D surfaces, and strains.</span>
 
 <span class="sd">All the quantities are computed from the Jacobian matrices</span>
 <span class="sd">:math:`J = \frac{\partial X}{\partial \Xi}` of the elements (see</span>
-<span class="sd">:func:`pysdic.fem.compute_jacobian_matrix`), so the same functions work for every</span>
-<span class="sd">element type (linear or quadratic, triangles or quadrangles).</span>
+<span class="sd">:func:`pysdic.fem.compute_jacobian_matrix`), so the same functions work for every element type</span>
+<span class="sd">of their scope (linear or quadratic).</span>
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">Real</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_as_array</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._implemented_element_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_connectivity</span><span class="p">,</span> <span class="n">_validate_element_type</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.element_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_element_type_properties</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check_scope</span><span class="p">,</span> <span class="n">_validate_connectivity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.gauss_points</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_gauss_points</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.operations</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">compute_jacobian_matrix</span><span class="p">,</span>
@@ -389,33 +391,26 @@
 <span class="c1"># =============================================================================</span>
 <span class="c1"># Internal helpers</span>
 <span class="c1"># =============================================================================</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">_validate_surface_inputs</span><span class="p">(</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_mesh_inputs</span><span class="p">(</span>
+    <span class="n">feature</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">vertices_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
     <span class="n">connectivity_array</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
     <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="o">*</span><span class="p">,</span>
-    <span class="n">require_3d</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-<span class="p">):</span>
-    <span class="c1"># Validate the inputs of a surface computation (K = 2, and E = 3 if required)</span>
-    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
-    <span class="n">properties</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">element_type</span><span class="p">]</span>
-    <span class="k">if</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"expected_K"</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Only surface elements (K = 2) are supported. Got element type "</span>
-            <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">element_type</span><span class="si">}</span><span class="s2">' with K=</span><span class="si">{</span><span class="n">properties</span><span class="p">[</span><span class="s1">'expected_K'</span><span class="p">]</span><span class="si">}</span><span class="s2">."</span>
-        <span class="p">)</span>
+    <span class="n">K</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">E</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+    <span class="c1"># Validate the vertices (N_v, E), the connectivity (N_e, N_vpe) and the element type, and</span>
+    <span class="c1"># check that 'feature' is defined for them (see _check_scope: E &gt;= K always)</span>
     <span class="n">vertices_coordinates</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span>
         <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="s2">"vertices_coordinates"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
-        <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span> <span class="k">if</span> <span class="n">require_3d</span> <span class="k">else</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-        <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(N_v, 3)"</span> <span class="k">if</span> <span class="n">require_3d</span> <span class="k">else</span> <span class="s2">"(N_v, E)"</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(N_v, E)"</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">require_3d</span> <span class="ow">and</span> <span class="n">vertices_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"Input 'vertices_coordinates' must have E &gt;= 2 for surface elements. "</span>
-            <span class="sa">f</span><span class="s2">"Got shape </span><span class="si">{</span><span class="n">vertices_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">."</span>
-        <span class="p">)</span>
+    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_check_scope</span><span class="p">(</span><span class="n">feature</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">K</span><span class="o">=</span><span class="n">K</span><span class="p">,</span> <span class="n">E</span><span class="o">=</span><span class="n">E</span><span class="p">)</span>
     <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_validate_connectivity</span><span class="p">(</span>
-        <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
+        <span class="n">connectivity_array</span><span class="p">,</span>
+        <span class="n">vertices_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">element_type</span><span class="p">)[</span><span class="s2">"expected_N_vpe"</span><span class="p">],</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span>
 
@@ -429,11 +424,32 @@
     <span class="k">return</span> <span class="n">unit</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_elements_centers</span><span class="p">(</span><span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
-    <span class="c1"># Natural coordinates of the center of each element (mean of the Gauss points)</span>
-    <span class="n">gauss_points</span> <span class="o">=</span> <span class="n">get_gauss_points</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
-    <span class="n">center</span> <span class="o">=</span> <span class="n">gauss_points</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># (1, K)</span>
-    <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">center</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_elements</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_elements_centers</span><span class="p">(</span><span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+    <span class="c1"># Natural coordinates (N_e, K) of the center of the reference element, for each element</span>
+    <span class="n">center</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">element_type</span><span class="p">)[</span><span class="s2">"reference_center"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">center</span><span class="p">,</span> <span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_elements</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_elements_measures</span><span class="p">(</span>
+    <span class="n">vertices_coordinates</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="c1"># Measure (length, area or volume) of each element (validated inputs, K &lt;= E):</span>
+    <span class="c1"># sum over the Gauss points of w_g sqrt(det(J^T J)), with J the (E, K) Jacobian</span>
+    <span class="n">N_e</span> <span class="o">=</span> <span class="n">connectivity_array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">gauss_points</span><span class="p">,</span> <span class="n">gauss_weights</span> <span class="o">=</span> <span class="n">get_gauss_points</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">return_weights</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">G</span> <span class="o">=</span> <span class="n">gauss_points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">N_e</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">jacobians</span> <span class="o">=</span> <span class="n">compute_jacobian_matrix</span><span class="p">(</span>
+        <span class="n">vertices_coordinates</span><span class="p">,</span>
+        <span class="n">connectivity_array</span><span class="p">,</span>
+        <span class="n">element_type</span><span class="p">,</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">gauss_points</span><span class="p">,</span> <span class="p">(</span><span class="n">N_e</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
+        <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N_e</span><span class="p">),</span> <span class="n">G</span><span class="p">),</span>
+    <span class="p">)</span>  <span class="c1"># (N_e * G, E, K)</span>
+    <span class="n">metric</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"pek,pel-&gt;pkl"</span><span class="p">,</span> <span class="n">jacobians</span><span class="p">,</span> <span class="n">jacobians</span><span class="p">)</span>  <span class="c1"># J^T J, (N_e * G, K, K)</span>
+    <span class="n">measures</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">det</span><span class="p">(</span><span class="n">metric</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>  <span class="c1"># Rounding errors &lt; 0</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">measures</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">N_e</span><span class="p">,</span> <span class="n">G</span><span class="p">)</span> <span class="o">*</span> <span class="n">gauss_weights</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 
 <span class="c1"># =============================================================================</span>
@@ -449,13 +465,13 @@
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Compute the center of each element of a mesh.</span>
 
-<span class="sd">    The center of an element is the image :math:`X(\Xi_c)` of the center</span>
-<span class="sd">    :math:`\Xi_c` of the reference element, the mean of the Gauss points of the element</span>
-<span class="sd">    type (e.g. :math:`(\frac{1}{3}, \frac{1}{3})` for the triangles and :math:`(0, 0)`</span>
-<span class="sd">    for the quadrangles). For linear elements, it is the mean of the vertices of the</span>
-<span class="sd">    element (centroid of the triangles, mean of the 4 vertices of the quadrangles).</span>
+<span class="sd">    The center of an element is the image :math:`X(\Xi_c)` of the center :math:`\Xi_c` of</span>
+<span class="sd">    the reference element (``reference_center``, see</span>
+<span class="sd">    :func:`pysdic.fem.get_element_type_properties`), e.g. :math:`(\frac{1}{3}, \frac{1}{3})`</span>
+<span class="sd">    for the triangles and :math:`(0, 0)` for the quadrangles. For the linear elements, it is</span>
+<span class="sd">    the mean of the vertices of the element.</span>
 
-<span class="sd">    Any element type is supported.</span>
+<span class="sd">    Any element type, in a space of any dimension :math:`E \geq K`.</span>
 
 <span class="sd">    .. note::</span>
 
@@ -499,15 +515,8 @@
 <span class="sd">         [2. 2. 1.]]</span>
 
 <span class="sd">    """</span>
-    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
-    <span class="n">vertices_coordinates</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span>
-        <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="s2">"vertices_coordinates"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span>
-        <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(N_v, E)"</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_validate_connectivity</span><span class="p">(</span>
-        <span class="n">connectivity_array</span><span class="p">,</span>
-        <span class="n">vertices_coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">element_type</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">],</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_elements_centers"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span>
     <span class="p">)</span>
     <span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">element_indices</span> <span class="o">=</span> <span class="n">_elements_centers</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">compute_property_interpolation</span><span class="p">(</span>
@@ -517,8 +526,87 @@
 
 
 <span class="c1"># =============================================================================</span>
-<span class="c1"># Areas</span>
+<span class="c1"># Lengths, areas and volumes</span>
 <span class="c1"># =============================================================================</span>
+<div class="viewcode-block" id="compute_elements_lengths">
+<a class="viewcode-back" href="../../../api/fem/compute_elements_lengths.html#pysdic.fem.compute_elements_lengths">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_elements_lengths</span><span class="p">(</span>
+    <span class="n">vertices_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
+    <span class="n">connectivity_array</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
+    <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Compute the length of each line element (:math:`K = 1`) of a mesh, in a space of any</span>
+<span class="sd">    dimension :math:`E \geq 1`.</span>
+
+<span class="sd">    The length is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g` of the</span>
+<span class="sd">    element type (see :func:`pysdic.fem.get_gauss_points`):</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">        L = \int_{\hat{\Omega}} \sqrt{\det(J^T J)} \, d\Xi</span>
+<span class="sd">          \approx \sum_{g} w_g \sqrt{\det(J(\Xi_g)^T J(\Xi_g))}</span>
+
+<span class="sd">    where :math:`J` is the Jacobian matrix of shape :math:`(E, 1)` of the</span>
+<span class="sd">    element (:math:`\sqrt{\det(J^T J)} = \| \frac{\partial X}{\partial \xi} \|`).</span>
+<span class="sd">    The length is exact for the elements with a constant Jacobian</span>
+<span class="sd">    (``segment_2``) and approximated by the</span>
+<span class="sd">    quadrature otherwise.</span>
+
+<span class="sd">    .. note::</span>
+
+<span class="sd">        - Input ``vertices_coordinates`` will be converted to ``numpy.float64``.</span>
+<span class="sd">        - Input ``connectivity_array`` will be converted to ``numpy.int64``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    vertices_coordinates: ArrayLike</span>
+<span class="sd">        An array of shape :math:`(N_v, E)` with the coordinates of the vertices.</span>
+
+<span class="sd">    connectivity_array: ArrayLike</span>
+<span class="sd">        An array of shape :math:`(N_e, N_{vpe})` with the vertex indices of each</span>
+<span class="sd">        element.</span>
+
+<span class="sd">    element_type: str</span>
+<span class="sd">        The type of the elements (case insensitive), a line element type (:math:`K = 1`).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    lengths: numpy.ndarray</span>
+<span class="sd">        An array of shape :math:`(N_e,)` with the length of each element (NaN for the</span>
+<span class="sd">        elements with non-finite vertices).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the elements are not line elements, or an input has a wrong shape or value.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        import numpy</span>
+<span class="sd">        from pysdic.fem import compute_elements_lengths</span>
+
+<span class="sd">        vertices_coordinates = numpy.array([[0, 0, 0], [3, 4, 0], [3, 4, 12]])</span>
+<span class="sd">        connectivity_array = numpy.array([[0, 1], [1, 2]])</span>
+
+<span class="sd">        lengths = compute_elements_lengths(vertices_coordinates, connectivity_array, "segment_2")</span>
+<span class="sd">        print(lengths)</span>
+
+<span class="sd">    .. code-block:: console</span>
+
+<span class="sd">        [ 5. 12.]</span>
+
+<span class="sd">    """</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_elements_lengths"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">_elements_measures</span><span class="p">(</span><span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="compute_elements_areas">
 <a class="viewcode-back" href="../../../api/fem/compute_elements_areas.html#pysdic.fem.compute_elements_areas">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">compute_elements_areas</span><span class="p">(</span>
@@ -527,19 +615,22 @@
     <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
-<span class="sd">    Compute the area of each surface element (:math:`K = 2`) of a mesh.</span>
+<span class="sd">    Compute the area of each surface element (:math:`K = 2`) of a mesh, in a space of any</span>
+<span class="sd">    dimension :math:`E \geq 2`.</span>
 
-<span class="sd">    The area is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g`</span>
-<span class="sd">    of the element type (see :func:`pysdic.fem.get_gauss_points`):</span>
+<span class="sd">    The area is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g` of the</span>
+<span class="sd">    element type (see :func:`pysdic.fem.get_gauss_points`):</span>
 
 <span class="sd">    .. math::</span>
 
 <span class="sd">        A = \int_{\hat{\Omega}} \sqrt{\det(J^T J)} \, d\Xi</span>
 <span class="sd">          \approx \sum_{g} w_g \sqrt{\det(J(\Xi_g)^T J(\Xi_g))}</span>
 
-<span class="sd">    where :math:`J` is the Jacobian matrix of shape :math:`(E, 2)` of the element. The</span>
-<span class="sd">    area is exact for the elements with a constant Jacobian (``triangle_3``,</span>
-<span class="sd">    parallelogram ``quadrangle_4``) and approximated by the quadrature otherwise.</span>
+<span class="sd">    where :math:`J` is the Jacobian matrix of shape :math:`(E, 2)` of the</span>
+<span class="sd">    element (for :math:`E = 2`, :math:`\sqrt{\det(J^T J)} = |\det J|`).</span>
+<span class="sd">    The area is exact for the elements with a constant Jacobian</span>
+<span class="sd">    (``triangle_3``, parallelogram ``quadrangle_4``) and approximated by the</span>
+<span class="sd">    quadrature otherwise.</span>
 
 <span class="sd">    .. note::</span>
 
@@ -557,14 +648,18 @@
 <span class="sd">        element.</span>
 
 <span class="sd">    element_type: str</span>
-<span class="sd">        The type of the elements (case insensitive), a surface element type</span>
-<span class="sd">        (``'triangle_3'``, ``'triangle_6'``, ``'quadrangle_4'`` or ``'quadrangle_8'``).</span>
+<span class="sd">        The type of the elements (case insensitive), a surface element type (:math:`K = 2`).</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    areas: numpy.ndarray</span>
 <span class="sd">        An array of shape :math:`(N_e,)` with the area of each element (NaN for the</span>
 <span class="sd">        elements with non-finite vertices).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the elements are not surface elements, or an input has a wrong shape or value.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -585,24 +680,92 @@
 <span class="sd">        [0.5       0.5       0.5       0.8660254]</span>
 
 <span class="sd">    """</span>
-    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_surface_inputs</span><span class="p">(</span>
-        <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">False</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_elements_areas"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,)</span>
     <span class="p">)</span>
-    <span class="n">N_e</span> <span class="o">=</span> <span class="n">connectivity_array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-    <span class="n">gauss_points</span><span class="p">,</span> <span class="n">gauss_weights</span> <span class="o">=</span> <span class="n">get_gauss_points</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">return_weights</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-    <span class="n">G</span> <span class="o">=</span> <span class="n">gauss_points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">_elements_measures</span><span class="p">(</span><span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">)</span></div>
 
-    <span class="n">jacobians</span> <span class="o">=</span> <span class="n">compute_jacobian_matrix</span><span class="p">(</span>
-        <span class="n">vertices_coordinates</span><span class="p">,</span>
-        <span class="n">connectivity_array</span><span class="p">,</span>
-        <span class="n">element_type</span><span class="p">,</span>
-        <span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">gauss_points</span><span class="p">,</span> <span class="p">(</span><span class="n">N_e</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
-        <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N_e</span><span class="p">),</span> <span class="n">G</span><span class="p">),</span>
-    <span class="p">)</span>  <span class="c1"># (N_e * G, E, 2)</span>
-    <span class="n">metric</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"pek,pel-&gt;pkl"</span><span class="p">,</span> <span class="n">jacobians</span><span class="p">,</span> <span class="n">jacobians</span><span class="p">)</span>  <span class="c1"># J^T J, (N_e * G, 2, 2)</span>
-    <span class="n">determinants</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">det</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span> <span class="k">if</span> <span class="n">N_e</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-    <span class="n">surface_elements</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">determinants</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>  <span class="c1"># Rounding errors &lt; 0</span>
-    <span class="k">return</span> <span class="p">(</span><span class="n">surface_elements</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">N_e</span><span class="p">,</span> <span class="n">G</span><span class="p">)</span> <span class="o">*</span> <span class="n">gauss_weights</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="compute_elements_volumes">
+<a class="viewcode-back" href="../../../api/fem/compute_elements_volumes.html#pysdic.fem.compute_elements_volumes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_elements_volumes</span><span class="p">(</span>
+    <span class="n">vertices_coordinates</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
+    <span class="n">connectivity_array</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
+    <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Compute the volume of each volume element (:math:`K = 3`) of a mesh, in a space of</span>
+<span class="sd">    dimension :math:`E \geq 3`.</span>
+
+<span class="sd">    The volume is integrated with the Gauss points :math:`\Xi_g` and weights :math:`w_g` of the</span>
+<span class="sd">    element type (see :func:`pysdic.fem.get_gauss_points`):</span>
+
+<span class="sd">    .. math::</span>
+
+<span class="sd">        V = \int_{\hat{\Omega}} \sqrt{\det(J^T J)} \, d\Xi</span>
+<span class="sd">          \approx \sum_{g} w_g \sqrt{\det(J(\Xi_g)^T J(\Xi_g))}</span>
+
+<span class="sd">    where :math:`J` is the Jacobian matrix of shape :math:`(E, 3)` of the</span>
+<span class="sd">    element (for :math:`E = 3`, :math:`\sqrt{\det(J^T J)} = |\det J|`).</span>
+<span class="sd">    The volume is exact for the elements with a constant Jacobian</span>
+<span class="sd">    (``tetrahedron_4``, parallelepiped ``hexahedron_8``) and approximated by the</span>
+<span class="sd">    quadrature otherwise.</span>
+
+<span class="sd">    The volume is always positive (an inverted element has a positive volume too).</span>
+
+<span class="sd">    .. note::</span>
+
+<span class="sd">        - Input ``vertices_coordinates`` will be converted to ``numpy.float64``.</span>
+<span class="sd">        - Input ``connectivity_array`` will be converted to ``numpy.int64``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    vertices_coordinates: ArrayLike</span>
+<span class="sd">        An array of shape :math:`(N_v, E)` with the coordinates of the vertices</span>
+<span class="sd">        (:math:`E \geq 3`).</span>
+
+<span class="sd">    connectivity_array: ArrayLike</span>
+<span class="sd">        An array of shape :math:`(N_e, N_{vpe})` with the vertex indices of each</span>
+<span class="sd">        element.</span>
+
+<span class="sd">    element_type: str</span>
+<span class="sd">        The type of the elements (case insensitive), a volume element type (:math:`K = 3`).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    volumes: numpy.ndarray</span>
+<span class="sd">        An array of shape :math:`(N_e,)` with the volume of each element (NaN for the</span>
+<span class="sd">        elements with non-finite vertices).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If the elements are not volume elements, or an input has a wrong shape or value.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        import numpy</span>
+<span class="sd">        from pysdic.fem import compute_elements_volumes</span>
+
+<span class="sd">        vertices_coordinates = numpy.array([[0, 0, 0], [2, 0, 0], [0, 3, 0], [0, 0, 1]])</span>
+<span class="sd">        connectivity_array = numpy.array([[0, 1, 2, 3]])</span>
+
+<span class="sd">        volumes = compute_elements_volumes(vertices_coordinates, connectivity_array, "tetrahedron_4")</span>
+<span class="sd">        print(volumes)</span>
+
+<span class="sd">    .. code-block:: console</span>
+
+<span class="sd">        [1.]</span>
+
+<span class="sd">    """</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_elements_volumes"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">_elements_measures</span><span class="p">(</span><span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">)</span></div>
 
 
 
@@ -661,11 +824,16 @@
 <span class="sd">        An array of shape :math:`(N_p,)` with the element index of each point.</span>
 
 <span class="sd">    allow_unlocated_points: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the points with element index ``-1`` get NaN normals. Otherwise, they</span>
-<span class="sd">        raise an error.</span>
+<span class="sd">        If False (default), any negative element index raises an ``IndexError``.</span>
+<span class="sd">        If True, the element index ``-1`` marks a point not located in any element</span>
+<span class="sd">        of the mesh, and such a point gets a NaN normal. Other negative indices always</span>
+<span class="sd">        raise an ``IndexError``.</span>
 
 <span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        The tolerance to decide if a point is inside the reference element.</span>
+<span class="sd">        Non-negative tolerance enlarging the reference element when checking whether</span>
+<span class="sd">        the natural coordinates of a point are inside its element (see</span>
+<span class="sd">        :func:`pysdic.fem.compute_shape_functions`). A located point outside its</span>
+<span class="sd">        element (enlarged by ``tolerance``) raises a ``ValueError``.</span>
 
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
@@ -673,6 +841,15 @@
 <span class="sd">        An array of shape :math:`(N_p, 3)` with the unit normals. The normal is NaN for</span>
 <span class="sd">        the unlocated points and where the element is degenerated</span>
 <span class="sd">        (:math:`\frac{\partial X}{\partial \xi} \times \frac{\partial X}{\partial \eta} = 0`).</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    IndexError</span>
+<span class="sd">        If an element index is negative (other than ``-1`` with</span>
+<span class="sd">        ``allow_unlocated_points=True``) or not lower than the number of elements.</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If a located point is outside its element (enlarged by ``tolerance``), or an</span>
+<span class="sd">        input has a wrong shape or value.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -696,8 +873,9 @@
 <span class="sd">        [[ 0.         -0.4472136   0.89442719]]</span>
 
 <span class="sd">    """</span>
-    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_surface_inputs</span><span class="p">(</span>
-        <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_integration_points_normals"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span>
+        <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,),</span>
     <span class="p">)</span>
     <span class="n">jacobians</span> <span class="o">=</span> <span class="n">compute_jacobian_matrix</span><span class="p">(</span>
         <span class="n">vertices_coordinates</span><span class="p">,</span>
@@ -774,8 +952,9 @@
 <span class="sd">         [ 0.57735027  0.57735027  0.57735027]]</span>
 
 <span class="sd">    """</span>
-    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_surface_inputs</span><span class="p">(</span>
-        <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_elements_normals"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span>
+        <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,),</span>
     <span class="p">)</span>
     <span class="n">natural_coordinates</span><span class="p">,</span> <span class="n">element_indices</span> <span class="o">=</span> <span class="n">_elements_centers</span><span class="p">(</span>
         <span class="n">element_type</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -854,8 +1033,9 @@
 <span class="sd">         [ 0.89442719  0.          0.4472136 ]]</span>
 
 <span class="sd">    """</span>
-    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_surface_inputs</span><span class="p">(</span>
-        <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">require_3d</span><span class="o">=</span><span class="kc">True</span>
+    <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_mesh_inputs</span><span class="p">(</span>
+        <span class="s2">"pysdic.fem.compute_vertices_normals"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span>
+        <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">E</span><span class="o">=</span><span class="p">(</span><span class="mi">3</span><span class="p">,),</span>
     <span class="p">)</span>
     <span class="n">N_vpe</span> <span class="o">=</span> <span class="n">connectivity_array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">areas</span> <span class="o">=</span> <span class="n">compute_elements_areas</span><span class="p">(</span><span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">)</span>
@@ -903,7 +1083,7 @@
 <span class="sd">    :func:`pysdic.fem.compute_property_derivative`). For a surface embedded in 3D</span>
 <span class="sd">    (:math:`K &lt; E`), it is the tangential gradient.</span>
 
-<span class="sd">    Any element type is supported.</span>
+<span class="sd">    Any element type, in a space of any dimension :math:`E \geq K`.</span>
 
 <span class="sd">    .. note::</span>
 
@@ -934,11 +1114,16 @@
 <span class="sd">        An array of shape :math:`(N_p,)` with the element index of each point.</span>
 
 <span class="sd">    allow_unlocated_points: bool, optional (default: ``False``)</span>
-<span class="sd">        If True, the points with element index ``-1`` get the value ``default``.</span>
-<span class="sd">        Otherwise, they raise an error.</span>
+<span class="sd">        If False (default), any negative element index raises an ``IndexError``.</span>
+<span class="sd">        If True, the element index ``-1`` marks a point not located in any element</span>
+<span class="sd">        of the mesh, and such a point gets the value ``default``. Other negative indices always</span>
+<span class="sd">        raise an ``IndexError``.</span>
 
 <span class="sd">    tolerance: Real, optional (default: ``0.0``)</span>
-<span class="sd">        The tolerance to decide if a point is inside the reference element.</span>
+<span class="sd">        Non-negative tolerance enlarging the reference element when checking whether</span>
+<span class="sd">        the natural coordinates of a point are inside its element (see</span>
+<span class="sd">        :func:`pysdic.fem.compute_shape_functions`). A located point outside its</span>
+<span class="sd">        element (enlarged by ``tolerance``) raises a ``ValueError``.</span>
 
 <span class="sd">    default: Real, optional (default: ``numpy.nan``)</span>
 <span class="sd">        The value of the unlocated points.</span>
@@ -947,6 +1132,15 @@
 <span class="sd">    -------</span>
 <span class="sd">    strains: numpy.ndarray</span>
 <span class="sd">        An array of shape :math:`(N_p, E, E)` with the strain tensor at each point.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    IndexError</span>
+<span class="sd">        If an element index is negative (other than ``-1`` with</span>
+<span class="sd">        ``allow_unlocated_points=True``) or not lower than the number of elements.</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If a located point is outside its element (enlarged by ``tolerance``), or an</span>
+<span class="sd">        input has a wrong shape or value.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -976,6 +1170,7 @@
 <span class="sd">         [0.  0.  0. ]]</span>
 
 <span class="sd">    """</span>
+    <span class="n">_validate_mesh_inputs</span><span class="p">(</span><span class="s2">"pysdic.fem.compute_strains"</span><span class="p">,</span> <span class="n">vertices_coordinates</span><span class="p">,</span> <span class="n">connectivity_array</span><span class="p">,</span> <span class="n">element_type</span><span class="p">)</span>
     <span class="n">gradients</span> <span class="o">=</span> <span class="n">compute_property_derivative</span><span class="p">(</span>
         <span class="n">displacements</span><span class="p">,</span>
         <span class="n">vertices_coordinates</span><span class="p">,</span>

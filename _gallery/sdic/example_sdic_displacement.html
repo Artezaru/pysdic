@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Measuring a displacement with the SDIC &#8212; pysdic 3.0.0 documentation</title>
+    <title>Measuring a displacement with the SDIC &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -128,7 +128,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -326,6 +326,7 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="../imaging/index.html">Imaging</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="../imaging/example_camera_projection.html">Projection of meshes with a camera</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../imaging/example_image_plotter.html">Drawing on images with the ImagePlotter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../imaging/example_mesh_projection_functions.html">Projection of a mesh on a camera</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../imaging/example_synthetic_cylinder.html">Synthetic stereo images of an inflated cylinder</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../imaging/example_view_image_projection.html">Gray levels of a view</a></li>
 </ul>
@@ -337,7 +338,9 @@
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../workflows/index.html">Workflows</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_camera_calibration.html">Calibrating a camera from 3D - 2D correspondences</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_displacement_tools.html">Interpolating and filtering displacements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_image_quality.html">Checking the quality of the images</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_integration_points.html">Preparing the integration points</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_optical_flow.html">Initializing a displacement by optical flow</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_quality_control.html">Controlling the quality of a measure</a></li>
@@ -469,7 +472,7 @@ a Gaussian noise of 1 gray level on 8 bits.</p>
 </span><span class="w">
 </span><span class="k">def</span><span class="w"> </span><span class="nf">acquire</span><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/imaging/Camera.html#pysdic.Camera" title="pysdic.Camera"><span class="n">camera</span></a><span class="p">:</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class reference internal" href="../../api/imaging/Camera.html#pysdic.Camera" title="pysdic.Camera"><span class="n">Camera</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">frame</span></a><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-</span><span class="o">&gt;</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span></a><span class="p">:</span><span class="w">
 </span>    <span class="n">gain</span><span class="p">,</span> <span class="n">offset</span> <span class="o">=</span> <span class="p">(</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span><span class="p">,</span> <span class="p">(</span><span class="mf">1.3</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">)</span><span class="p">)</span><span class="p">[</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">frame</span></a><span class="p">]</span><span class="w">
-</span>    <span class="n">rendered</span> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/generate_synthetic_image.html#pysdic.generate_synthetic_image" title="pysdic.generate_synthetic_image"><span class="n">generate_synthetic_image</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/imaging/Camera.html#pysdic.Camera" title="pysdic.Camera"><span class="n">camera</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">plate</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">texture</span></a><span class="p">,</span> <span class="n">displacement</span><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">frame</span></a> <span class="o">*</span> <span class="n">true_displacement</span><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-property reference internal" href="../../api/geometry/_generated/pysdic.Mesh.coordinates.html#pysdic.Mesh.coordinates" title="pysdic.Mesh.coordinates"><span class="n">plate</span><span class="o">.</span><span class="n">coordinates</span></a><span class="p">)</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span><span class="w">
+</span>    <span class="n">rendered</span> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/generate_synthetic_image.html#pysdic.generate_synthetic_image" title="pysdic.generate_synthetic_image"><span class="n">generate_synthetic_image</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">plate</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/imaging/Camera.html#pysdic.Camera" title="pysdic.Camera"><span class="n">camera</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">texture</span></a><span class="p">,</span> <span class="n">displacement</span><span class="o">=</span><a class="sphx-glr-backref-module-builtins sphx-glr-backref-type-py-class sphx-glr-backref-instance reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="int"><span class="n">frame</span></a> <span class="o">*</span> <span class="n">true_displacement</span><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-property reference internal" href="../../api/geometry/_generated/pysdic.Mesh.coordinates.html#pysdic.Mesh.coordinates" title="pysdic.Mesh.coordinates"><span class="n">plate</span><span class="o">.</span><span class="n">coordinates</span></a><span class="p">)</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span><span class="w">
 </span>    <span class="k">return</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/quantize_image.html#pysdic.quantize_image" title="pysdic.quantize_image"><span class="n">quantize_image</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/add_gaussian_noise.html#pysdic.add_gaussian_noise" title="pysdic.add_gaussian_noise"><span class="n">add_gaussian_noise</span></a><span class="p">(</span><span class="n">gain</span> <span class="o">*</span> <span class="n">rendered</span><span class="p">[</span><span class="o">.</span><span class="o">.</span><span class="o">.</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">offset</span><span class="p">,</span> <span class="n">std</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span><span class="p">,</span> <span class="n">bit_depth</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 </section>
@@ -594,9 +597,9 @@ change of lighting.</p>
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>SDICUnknowns(optimized_frames=[1], optimized_transformations=[])
 SDICCorrelationTerm(mode='rJ', 3 pairings, SDICUnknowns(optimized_frames=[1], optimized_transformations=[]), 864 integration points, sparse=True, use_cache=True)
-RMS residuals before: 142.3, 120.1, 31.4 gray levels
-RMS residuals after:  34.5, 34.7, 7.3 gray levels (30 iterations)
-Maximum error on the displacement: 2.10e-02 (initial) -&gt; 7.02e-03 (measured)
+RMS residuals before: 140.5, 118.1, 31.2 gray levels
+RMS residuals after:  32.2, 32.3, 7.1 gray levels (30 iterations)
+Maximum error on the displacement: 2.10e-02 (initial) -&gt; 5.94e-03 (measured)
 </pre></div>
 </div>
 </section>
@@ -615,13 +618,13 @@ temporal pairing keep the change of lighting between the frames.</p>
 </span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/sdic/display_residual_maps.html#pysdic.display_residual_maps" title="pysdic.display_residual_maps"><span class="n">display_residual_maps</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/sdic/SDICAnalysis.html#pysdic.SDICAnalysis" title="pysdic.SDICAnalysis"><span class="n">analysis</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/sdic/PairingResiduals.html#pysdic.PairingResiduals" title="pysdic.PairingResiduals"><span class="n">raw_residuals</span></a><span class="p">,</span> <span class="n">fill_radius</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">&quot;</span><span class="s2">Temporal pairing of the view 0 without correction</span><span class="s2">&quot;</span><span class="p">)</span><span class="w">
 </span></pre></div></div>
 <ul class="sphx-glr-horizontal">
-<li><img src="../../_images/sphx_glr_example_sdic_displacement_002.png" srcset="../../_images/sphx_glr_example_sdic_displacement_002.png" alt="Stereo pairing at the frame 1 (ZNSSD), Frame 1, view 0, Frame 1, view 1, 864 points: mean = -8.68e-14, RMS = 7.31" class = "sphx-glr-multi-img"/></li>
-<li><img src="../../_images/sphx_glr_example_sdic_displacement_003.png" srcset="../../_images/sphx_glr_example_sdic_displacement_003.png" alt="Temporal pairing of the view 0 without correction, Frame 0, view 0, Frame 1, view 0, 864 points: mean = 43.7, RMS = 45.6" class = "sphx-glr-multi-img"/></li>
+<li><img src="../../_images/sphx_glr_example_sdic_displacement_002.png" srcset="../../_images/sphx_glr_example_sdic_displacement_002.png" alt="Stereo pairing at the frame 1 (ZNSSD), Frame 1, view 0, Frame 1, view 1, 864 points: mean = 1.3e-13, RMS = 7.11" class = "sphx-glr-multi-img"/></li>
+<li><img src="../../_images/sphx_glr_example_sdic_displacement_003.png" srcset="../../_images/sphx_glr_example_sdic_displacement_003.png" alt="Temporal pairing of the view 0 without correction, Frame 0, view 0, Frame 1, view 0, 864 points: mean = 44.3, RMS = 46.3" class = "sphx-glr-multi-img"/></li>
 </ul>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>&lt;Figure size 1800x600 with 5 Axes&gt;
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 2.982 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 2.183 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-gallery-sdic-example-sdic-displacement-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/06f9e3776c55e8e7f672332f585a091f/example_sdic_displacement.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">example_sdic_displacement.ipynb</span></code></a></p>

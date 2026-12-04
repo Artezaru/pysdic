@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.imaging.image_plotter &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.imaging.image_plotter &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -375,6 +375,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.patches</span><span class="w"> </span><span class="kn">import</span> <span class="n">Rectangle</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">..</span><span class="w"> </span><span class="kn">import</span> <span class="n">fem</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..fem._reference_element</span><span class="w"> </span><span class="kn">import</span> <span class="n">_map_reference_points</span><span class="p">,</span> <span class="n">_sample_reference_edges</span><span class="p">,</span> <span class="n">_subdivide_reference_element</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..geometry.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..geometry.point_cloud</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointCloud</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..geometry.integration_points</span><span class="w"> </span><span class="kn">import</span> <span class="n">IntegrationPoints</span>
@@ -393,16 +394,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.view</span><span class="w"> </span><span class="kn">import</span> <span class="n">View</span>
 
-
-<span class="c1"># Order of the nodes along the contour of each element type (corner and mid-edge nodes)</span>
-<span class="n">_CONTOUR_NODES</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"segment_2"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-    <span class="s2">"segment_3"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-    <span class="s2">"triangle_3"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
-    <span class="s2">"triangle_6"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span>
-    <span class="s2">"quadrangle_4"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
-    <span class="s2">"quadrangle_8"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">7</span><span class="p">),</span>
-<span class="p">}</span>
 
 <span class="n">Color</span> <span class="o">=</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span>
 
@@ -428,17 +419,17 @@
         <span class="k">return</span> <span class="n">image</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_validate_clim</span><span class="p">(</span><span class="n">clim</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]],</span> <span class="n">data</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_clim</span><span class="p">(</span><span class="n">clim</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]],</span> <span class="n">data</span><span class="p">:</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"clim"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
     <span class="c1"># Color limits (vmin, vmax) given by the user, or the extrema of the finite values of 'data'</span>
     <span class="k">if</span> <span class="n">clim</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">finite</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">data</span><span class="p">)]</span> <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">floating</span><span class="p">)</span> <span class="k">else</span> <span class="n">data</span>
         <span class="k">if</span> <span class="n">finite</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"The image has no finite value: give 'clim' explicitly."</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The values have no finite value: give '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">' explicitly."</span><span class="p">)</span>
         <span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">finite</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">finite</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
         <span class="k">return</span> <span class="p">(</span><span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span><span class="p">)</span> <span class="k">if</span> <span class="n">vmax</span> <span class="o">&gt;</span> <span class="n">vmin</span> <span class="k">else</span> <span class="p">(</span><span class="n">vmin</span><span class="p">,</span> <span class="n">vmin</span> <span class="o">+</span> <span class="mf">1.0</span><span class="p">)</span>
-    <span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span><span class="n">clim</span><span class="p">,</span> <span class="s2">"clim"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">finite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span><span class="n">clim</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">finite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">vmax</span> <span class="o">&gt;</span> <span class="n">vmin</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'clim' must satisfy min &lt; max. Got (</span><span class="si">{</span><span class="n">vmin</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">vmax</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input '</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">' must satisfy min &lt; max. Got (</span><span class="si">{</span><span class="n">vmin</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">vmax</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">vmin</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">vmax</span><span class="p">)</span>
 
 
@@ -461,10 +452,8 @@
     <span class="n">colormap</span> <span class="o">=</span> <span class="n">colormap</span><span class="o">.</span><span class="n">with_extremes</span><span class="p">(</span><span class="n">under</span><span class="o">=</span><span class="n">below_color</span><span class="p">,</span> <span class="n">over</span><span class="o">=</span><span class="n">above_color</span><span class="p">)</span>
     <span class="n">kwargs</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"cmap"</span><span class="p">:</span> <span class="n">colormap</span><span class="p">}</span>
     <span class="k">if</span> <span class="n">clim</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span><span class="n">clim</span><span class="p">,</span> <span class="s2">"property_clim"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,),</span> <span class="n">finite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">vmax</span> <span class="o">&gt;</span> <span class="n">vmin</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'property_clim' must satisfy min &lt; max. Got (</span><span class="si">{</span><span class="n">vmin</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">vmax</span><span class="si">}</span><span class="s2">)."</span><span class="p">)</span>
-        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"norm"</span><span class="p">]</span> <span class="o">=</span> <span class="n">matplotlib</span><span class="o">.</span><span class="n">colors</span><span class="o">.</span><span class="n">Normalize</span><span class="p">(</span><span class="n">vmin</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">vmin</span><span class="p">),</span> <span class="n">vmax</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">vmax</span><span class="p">))</span>
+        <span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">=</span> <span class="n">_validate_clim</span><span class="p">(</span><span class="n">clim</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="s2">"property_clim"</span><span class="p">)</span>
+        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"norm"</span><span class="p">]</span> <span class="o">=</span> <span class="n">matplotlib</span><span class="o">.</span><span class="n">colors</span><span class="o">.</span><span class="n">Normalize</span><span class="p">(</span><span class="n">vmin</span><span class="o">=</span><span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="n">vmax</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">values_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">kwargs</span><span class="p">[</span><span class="n">values_key</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span> <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">values</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">kwargs</span>
@@ -1348,6 +1337,7 @@
         <span class="n">face_opacity</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
         <span class="n">face_mask</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">show_faces</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">n_subdivisions</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">vertex_property</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">element_property</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">property_axis</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -1371,11 +1361,22 @@
 <span class="sd">        Add a mesh to the plotter (projected or drawn in image points, see</span>
 <span class="sd">        :class:`pysdic.ImagePlotter`).</span>
 
-<span class="sd">        The element type of the mesh must be set. The faces are the polygons through the</span>
-<span class="sd">        nodes of the contour of the elements (corner and mid-edge nodes). The segment</span>
-<span class="sd">        elements are drawn as edges only (no faces). The faces are displayed if they are</span>
-<span class="sd">        selected by ``face_mask`` and all their vertices are finite (after projection).</span>
-<span class="sd">        The vertices are displayed if they are selected by ``vertex_mask`` and finite.</span>
+<span class="sd">        **Edges.** The edges of the elements (see</span>
+<span class="sd">        :func:`pysdic.fem.get_element_type_properties`) are drawn once each, as the curves</span>
+<span class="sd">        through ``n_subdivisions + 1`` points mapped with the shape functions and projected:</span>
+<span class="sd">        the curved edges of the quadratic elements and the distortion of the camera are</span>
+<span class="sd">        followed. All the edges are drawn, also for a volume mesh (:math:`K = 3`), visible or</span>
+<span class="sd">        hidden.</span>
+
+<span class="sd">        **Faces.** Only the surface elements (:math:`K = 2`) have faces, bounded by their</span>
+<span class="sd">        sampled edges. With ``vertex_property``, each face is split into the triangles of the</span>
+<span class="sd">        regular subdivision of its reference element (``n_subdivisions`` segments per edge),</span>
+<span class="sd">        where the property is interpolated with the shape functions (only the edges of the</span>
+<span class="sd">        elements are drawn, not the ones of these triangles).</span>
+
+<span class="sd">        An element is displayed if it is selected by ``face_mask`` and all its sampled points</span>
+<span class="sd">        are finite (after projection). The vertices are displayed if they are selected by</span>
+<span class="sd">        ``vertex_mask`` and finite.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1421,20 +1422,28 @@
 <span class="sd">            The opacity of the faces, in :math:`[0, 1]`.</span>
 
 <span class="sd">        face_mask: Optional[ArrayLike], optional</span>
-<span class="sd">            A boolean array of shape :math:`(N_e,)`, True for the faces to display.</span>
+<span class="sd">            A boolean array of shape :math:`(N_e,)`, True for the elements to display (faces</span>
+<span class="sd">            and edges).</span>
 
 <span class="sd">        show_faces: bool, optional (default: ``True``)</span>
-<span class="sd">            Whether to show the faces.</span>
+<span class="sd">            Whether to show the faces (surface elements only).</span>
+
+<span class="sd">        n_subdivisions: Optional[Integral], optional</span>
+<span class="sd">            The number of segments used to draw each edge and to split each face with</span>
+<span class="sd">            ``vertex_property`` (:math:`\geq 1`). By default, the order of the element (1 for</span>
+<span class="sd">            the linear elements, 2 for the quadratic ones). Increase it for a camera with a</span>
+<span class="sd">            strong distortion or for curved elements.</span>
 
 <span class="sd">        vertex_property: Optional[Union[str, ArrayLike]], optional</span>
-<span class="sd">            The property used to color the faces (interpolated between the nodes of the</span>
-<span class="sd">            contour): the name of a vertex property, or an array of shape :math:`(N_v,)`</span>
-<span class="sd">            or :math:`(N_v, A)`.</span>
+<span class="sd">            The property used to color the faces (interpolated with the shape functions):</span>
+<span class="sd">            the name of a vertex property, or an array of shape :math:`(N_v,)` or</span>
+<span class="sd">            :math:`(N_v, A)`. Surface meshes only.</span>
 
 <span class="sd">        element_property: Optional[Union[str, ArrayLike]], optional</span>
 <span class="sd">            The property used to color the faces (one color per face): the name of an</span>
 <span class="sd">            element property, or an array of shape :math:`(N_e,)` or :math:`(N_e, A)`.</span>
-<span class="sd">            Only one of ``vertex_property`` and ``element_property`` can be given.</span>
+<span class="sd">            Only one of ``vertex_property`` and ``element_property`` can be given. Surface</span>
+<span class="sd">            meshes only.</span>
 
 <span class="sd">        property_axis, property_clim, property_cmap, property_below_color, property_above_color, show_bar, bar:</span>
 <span class="sd">            See :meth:`add_point_cloud`.</span>
@@ -1484,9 +1493,10 @@
 <span class="sd">            :class:`pysdic.Camera`.</span>
 
 <span class="sd">        ValueError</span>
-<span class="sd">            If the mesh is empty or has no element type, if the vertices cannot be</span>
-<span class="sd">            projected or drawn, if an input has a wrong shape, if the sensor size of</span>
-<span class="sd">            ``camera`` does not match the plotter, or if nothing can be displayed.</span>
+<span class="sd">            If the mesh is empty, if a property is given for a mesh which is not a surface</span>
+<span class="sd">            mesh, if the vertices cannot be projected or drawn, if an input has a wrong</span>
+<span class="sd">            shape, if the sensor size of ``camera`` does not match the plotter, or if nothing</span>
+<span class="sd">            can be displayed.</span>
 
 <span class="sd">        IndexError</span>
 <span class="sd">            If ``property_axis`` is out of range.</span>
@@ -1496,62 +1506,81 @@
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must be a Mesh. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_vertices</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot visualize an empty mesh."</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_CONTOUR_NODES</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Cannot visualize a mesh with element type </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">!r}</span><span class="s2">. "</span>
-                <span class="s2">"Set 'mesh.element_type' first."</span>
-            <span class="p">)</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="s2">"pysdic.ImagePlotter.add_mesh"</span><span class="p">)</span>
+        <span class="n">properties</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
         <span class="n">show_vertices</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_vertices</span><span class="p">,</span> <span class="s2">"show_vertices"</span><span class="p">)</span>
         <span class="n">show_edges</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_edges</span><span class="p">,</span> <span class="s2">"show_edges"</span><span class="p">)</span>
-        <span class="n">show_faces</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_faces</span><span class="p">,</span> <span class="s2">"show_faces"</span><span class="p">)</span>
+        <span class="n">show_faces</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_faces</span><span class="p">,</span> <span class="s2">"show_faces"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"expected_K"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span>
         <span class="n">show_bar</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_bar</span><span class="p">,</span> <span class="s2">"show_bar"</span><span class="p">)</span>
         <span class="n">bar</span> <span class="o">=</span> <span class="n">_validate_kwargs</span><span class="p">(</span><span class="n">bar</span><span class="p">,</span> <span class="s2">"bar"</span><span class="p">)</span>
         <span class="n">show_vertices_index</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_vertices_index</span><span class="p">,</span> <span class="s2">"show_vertices_index"</span><span class="p">)</span>
         <span class="n">show_elements_index</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">show_elements_index</span><span class="p">,</span> <span class="s2">"show_elements_index"</span><span class="p">)</span>
+        <span class="n">n_subdivisions</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span><span class="n">n_subdivisions</span><span class="p">,</span> <span class="s2">"n_subdivisions"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">allow_none</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n_subdivisions</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">n_subdivisions</span> <span class="o">=</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"order"</span><span class="p">]</span>
         <span class="n">camera</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_camera</span><span class="p">(</span><span class="n">camera</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">vertex_property</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">element_property</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Only one of 'vertex_property' and 'element_property' can be given."</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">vertex_property</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">element_property</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"expected_K"</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"The properties are drawn on the faces: 'vertex_property' and 'element_property' are only "</span>
+                <span class="sa">f</span><span class="s2">"available for a surface mesh (K = 2). Got element type '</span><span class="si">{</span><span class="n">element_type</span><span class="si">}</span><span class="s2">'."</span>
+            <span class="p">)</span>
         <span class="k">if</span> <span class="n">vertex_vectors</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">element_vectors</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Only one of 'vertex_vectors' and 'element_vectors' can be given."</span><span class="p">)</span>
         <span class="n">N_v</span><span class="p">,</span> <span class="n">N_e</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_vertices</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span>
-        <span class="n">is_segment</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_topological_dimensions</span> <span class="o">==</span> <span class="mi">1</span>
-        <span class="n">contours</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">[:,</span> <span class="n">_CONTOUR_NODES</span><span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="p">]]</span>  <span class="c1"># (N_e, N_c)</span>
 
         <span class="n">coordinates</span> <span class="o">=</span> <span class="n">_warped_coordinates</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="p">,</span> <span class="n">warp_by</span><span class="p">,</span> <span class="s2">"mesh vertices"</span><span class="p">)</span>  <span class="c1"># (N_v, E)</span>
         <span class="n">image_points</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_image_points</span><span class="p">(</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">projected</span><span class="p">,</span> <span class="n">camera</span><span class="p">)</span>  <span class="c1"># (N_v, 2)</span>
-        <span class="n">finite_vertices</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">image_points</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">element_coordinates</span> <span class="o">=</span> <span class="n">coordinates</span><span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">]</span>  <span class="c1"># (N_e, N_vpe, E)</span>
+
+        <span class="c1"># Points along the edges of each element (N_e, N_edges, n + 1, 2)</span>
+        <span class="n">edge_xi</span> <span class="o">=</span> <span class="n">_sample_reference_edges</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="p">)</span>  <span class="c1"># (N_edges, n + 1, K)</span>
+        <span class="n">N_edges</span><span class="p">,</span> <span class="n">n_points</span> <span class="o">=</span> <span class="n">edge_xi</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">edge_points</span> <span class="o">=</span> <span class="n">_map_reference_points</span><span class="p">(</span><span class="n">edge_xi</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">edge_xi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">2</span><span class="p">])),</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">element_coordinates</span><span class="p">)</span>
+        <span class="n">edge_points</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_image_points</span><span class="p">(</span>
+            <span class="n">edge_points</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])),</span> <span class="n">projected</span><span class="p">,</span> <span class="n">camera</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="n">N_edges</span><span class="p">,</span> <span class="n">n_points</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
 
         <span class="n">vertex_display</span> <span class="o">=</span> <span class="n">_as_bool_mask</span><span class="p">(</span><span class="n">vertex_mask</span><span class="p">,</span> <span class="n">N_v</span><span class="p">,</span> <span class="s2">"vertex_mask"</span><span class="p">)</span> <span class="k">if</span> <span class="n">vertex_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">N_v</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-        <span class="n">vertex_display</span> <span class="o">=</span> <span class="n">vertex_display</span> <span class="o">&amp;</span> <span class="n">finite_vertices</span>
+        <span class="n">vertex_display</span> <span class="o">=</span> <span class="n">vertex_display</span> <span class="o">&amp;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">image_points</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
         <span class="n">face_display</span> <span class="o">=</span> <span class="n">_as_bool_mask</span><span class="p">(</span><span class="n">face_mask</span><span class="p">,</span> <span class="n">N_e</span><span class="p">,</span> <span class="s2">"face_mask"</span><span class="p">)</span> <span class="k">if</span> <span class="n">face_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">N_e</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
-        <span class="n">face_display</span> <span class="o">=</span> <span class="n">face_display</span> <span class="o">&amp;</span> <span class="n">finite_vertices</span><span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">]</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">face_display</span> <span class="o">=</span> <span class="n">face_display</span> <span class="o">&amp;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">edge_points</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 
         <span class="k">if</span> <span class="p">(</span><span class="n">show_faces</span> <span class="ow">or</span> <span class="n">show_edges</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">face_display</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No face with finite vertices available for visualization."</span><span class="p">)</span>
-        <span class="n">polygons</span> <span class="o">=</span> <span class="n">image_points</span><span class="p">[</span><span class="n">contours</span><span class="p">[</span><span class="n">face_display</span><span class="p">]]</span>  <span class="c1"># (N_f, N_c, 2)</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"No element with finite points available for visualization."</span><span class="p">)</span>
 
-        <span class="k">if</span> <span class="n">show_faces</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_segment</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">show_faces</span><span class="p">:</span>
             <span class="n">face_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="n">_validate_opacity</span><span class="p">(</span><span class="n">face_opacity</span><span class="p">,</span> <span class="s2">"face_opacity"</span><span class="p">),</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+            <span class="c1"># Contour of each face: its edges (counterclockwise in the reference element), without</span>
+            <span class="c1"># the last point of each edge (first point of the next one)</span>
+            <span class="n">outlines</span> <span class="o">=</span> <span class="n">edge_points</span><span class="p">[</span><span class="n">face_display</span><span class="p">][:,</span> <span class="p">:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">N_edges</span> <span class="o">*</span> <span class="p">(</span><span class="n">n_points</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span> <span class="mi">2</span><span class="p">))</span>
             <span class="n">mappable</span> <span class="o">=</span> <span class="kc">None</span>
             <span class="k">if</span> <span class="n">vertex_property</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">vertex_values</span> <span class="o">=</span> <span class="n">_scalar_values</span><span class="p">(</span>
                     <span class="n">_resolve_values</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="p">,</span> <span class="n">vertex_property</span><span class="p">,</span> <span class="n">N_v</span><span class="p">,</span> <span class="s2">"vertex_property"</span><span class="p">,</span> <span class="s2">"mesh vertices"</span><span class="p">),</span>
                     <span class="n">property_axis</span><span class="p">,</span>
                 <span class="p">)</span>
-                <span class="c1"># Fan triangulation of the contour of each face, colors interpolated (Gouraud)</span>
-                <span class="n">n_c</span> <span class="o">=</span> <span class="n">contours</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-                <span class="n">fan</span> <span class="o">=</span> <span class="n">contours</span><span class="p">[</span><span class="n">face_display</span><span class="p">][:,</span> <span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_c</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)]]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
-                <span class="n">used</span><span class="p">,</span> <span class="n">fan</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">fan</span><span class="p">,</span> <span class="n">return_inverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># Only the finite vertices of the faces</span>
+                <span class="c1"># Regular subdivision of each face, positions and values given by the shape functions</span>
+                <span class="n">sub_xi</span><span class="p">,</span> <span class="n">sub_triangles</span> <span class="o">=</span> <span class="n">_subdivide_reference_element</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="p">)</span>
+                <span class="n">faces</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">face_display</span><span class="p">)</span>
+                <span class="n">sub_points</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_to_image_points</span><span class="p">(</span>
+                    <span class="n">_map_reference_points</span><span class="p">(</span><span class="n">sub_xi</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">element_coordinates</span><span class="p">[</span><span class="n">faces</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">coordinates</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])),</span>
+                    <span class="n">projected</span><span class="p">,</span> <span class="n">camera</span><span class="p">,</span>
+                <span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">faces</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">sub_xi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mi">2</span><span class="p">))</span>
+                <span class="n">sub_values</span> <span class="o">=</span> <span class="n">fem</span><span class="o">.</span><span class="n">compute_shape_functions</span><span class="p">(</span><span class="n">sub_xi</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">@</span> <span class="n">vertex_values</span><span class="p">[</span><span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">[</span><span class="n">faces</span><span class="p">]]</span><span class="o">.</span><span class="n">T</span>
+                <span class="n">finite</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">sub_points</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (N_f,)</span>
+                <span class="n">triangles</span> <span class="o">=</span> <span class="p">(</span><span class="n">sub_triangles</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">]</span> <span class="o">+</span> <span class="n">sub_xi</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">finite</span><span class="o">.</span><span class="n">sum</span><span class="p">()))[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">])</span>
                 <span class="n">mappable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ax</span><span class="o">.</span><span class="n">tripcolor</span><span class="p">(</span>
-                    <span class="n">image_points</span><span class="p">[</span><span class="n">used</span><span class="p">,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">image_points</span><span class="p">[</span><span class="n">used</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">fan</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">vertex_values</span><span class="p">[</span><span class="n">used</span><span class="p">],</span>
-                    <span class="n">shading</span><span class="o">=</span><span class="s2">"gouraud"</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                    <span class="n">sub_points</span><span class="p">[</span><span class="n">finite</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">sub_points</span><span class="p">[</span><span class="n">finite</span><span class="p">,</span> <span class="p">:,</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">triangles</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)),</span>
+                    <span class="n">sub_values</span><span class="o">.</span><span class="n">T</span><span class="p">[</span><span class="n">finite</span><span class="p">]</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">shading</span><span class="o">=</span><span class="s2">"gouraud"</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
                     <span class="o">**</span><span class="n">_color_kwargs</span><span class="p">(</span>
                         <span class="kc">None</span><span class="p">,</span> <span class="n">vertex_values</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">property_clim</span><span class="p">,</span> <span class="n">property_cmap</span><span class="p">,</span>
                         <span class="n">property_below_color</span><span class="p">,</span> <span class="n">property_above_color</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span>
                     <span class="p">),</span>
                 <span class="p">)</span>
                 <span class="c1"># The opacity is applied to the rendered faces as a whole: with an alpha per</span>
-                <span class="c1"># triangle, the borders of the triangles of the fans would be visible</span>
+                <span class="c1"># triangle, the borders of the triangles of the subdivision would be visible</span>
                 <span class="k">if</span> <span class="n">face_kwargs</span><span class="p">[</span><span class="s2">"alpha"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
                     <span class="n">mappable</span><span class="o">.</span><span class="n">set_agg_filter</span><span class="p">(</span><span class="n">_OpacityFilter</span><span class="p">(</span><span class="n">face_kwargs</span><span class="p">[</span><span class="s2">"alpha"</span><span class="p">]))</span>
             <span class="k">elif</span> <span class="n">element_property</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1560,7 +1589,7 @@
                     <span class="n">property_axis</span><span class="p">,</span>
                 <span class="p">)</span>
                 <span class="n">mappable</span> <span class="o">=</span> <span class="n">PolyCollection</span><span class="p">(</span>
-                    <span class="n">polygons</span><span class="p">,</span> <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="o">**</span><span class="n">face_kwargs</span><span class="p">,</span>
+                    <span class="n">outlines</span><span class="p">,</span> <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="o">**</span><span class="n">face_kwargs</span><span class="p">,</span>
                     <span class="o">**</span><span class="n">_color_kwargs</span><span class="p">(</span>
                         <span class="kc">None</span><span class="p">,</span> <span class="n">element_values</span><span class="p">,</span> <span class="n">face_display</span><span class="p">,</span> <span class="n">property_clim</span><span class="p">,</span> <span class="n">property_cmap</span><span class="p">,</span>
                         <span class="n">property_below_color</span><span class="p">,</span> <span class="n">property_above_color</span><span class="p">,</span> <span class="s2">"array"</span><span class="p">,</span>
@@ -1568,18 +1597,22 @@
                 <span class="p">)</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_ax</span><span class="o">.</span><span class="n">add_collection</span><span class="p">(</span><span class="n">mappable</span><span class="p">)</span>
             <span class="k">else</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">_ax</span><span class="o">.</span><span class="n">add_collection</span><span class="p">(</span><span class="n">PolyCollection</span><span class="p">(</span><span class="n">polygons</span><span class="p">,</span> <span class="n">facecolors</span><span class="o">=</span><span class="n">face_color</span><span class="p">,</span> <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="o">**</span><span class="n">face_kwargs</span><span class="p">))</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_ax</span><span class="o">.</span><span class="n">add_collection</span><span class="p">(</span><span class="n">PolyCollection</span><span class="p">(</span><span class="n">outlines</span><span class="p">,</span> <span class="n">facecolors</span><span class="o">=</span><span class="n">face_color</span><span class="p">,</span> <span class="n">edgecolors</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="o">**</span><span class="n">face_kwargs</span><span class="p">))</span>
             <span class="k">if</span> <span class="n">mappable</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">show_bar</span><span class="p">:</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">_add_colorbar</span><span class="p">(</span><span class="n">mappable</span><span class="p">,</span> <span class="n">bar</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">show_edges</span><span class="p">:</span>
             <span class="n">edge_width</span> <span class="o">=</span> <span class="n">_validate_real</span><span class="p">(</span><span class="n">edge_width</span><span class="p">,</span> <span class="s2">"edge_width"</span><span class="p">,</span> <span class="n">positive</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
             <span class="n">edge_opacity</span> <span class="o">=</span> <span class="n">_validate_opacity</span><span class="p">(</span><span class="n">edge_opacity</span><span class="p">,</span> <span class="s2">"edge_opacity"</span><span class="p">)</span>
-            <span class="n">edges</span> <span class="o">=</span> <span class="n">LineCollection</span><span class="p">(</span>
-                <span class="p">[</span><span class="n">polygon</span> <span class="k">for</span> <span class="n">polygon</span> <span class="ow">in</span> <span class="n">polygons</span><span class="p">]</span> <span class="k">if</span> <span class="n">is_segment</span> <span class="k">else</span> <span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">vstack</span><span class="p">((</span><span class="n">p</span><span class="p">,</span> <span class="n">p</span><span class="p">[:</span><span class="mi">1</span><span class="p">]))</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">polygons</span><span class="p">],</span>
-                <span class="n">colors</span><span class="o">=</span><span class="n">edge_color</span><span class="p">,</span> <span class="n">linewidths</span><span class="o">=</span><span class="n">edge_width</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">edge_opacity</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mf">2.5</span><span class="p">,</span>
+            <span class="c1"># Each edge once: the first displayed element using it (edges identified by their end nodes)</span>
+            <span class="n">local_ends</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">edge</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">edge</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="k">for</span> <span class="n">edge</span> <span class="ow">in</span> <span class="n">properties</span><span class="p">[</span><span class="s2">"edges"</span><span class="p">]])</span>  <span class="c1"># (N_edges, 2)</span>
+            <span class="n">displayed</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">face_display</span><span class="p">)</span>
+            <span class="n">ends</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">[</span><span class="n">displayed</span><span class="p">][:,</span> <span class="n">local_ends</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (N_f * N_edges, 2)</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">first</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">ends</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">return_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">curves</span> <span class="o">=</span> <span class="n">edge_points</span><span class="p">[</span><span class="n">displayed</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_points</span><span class="p">,</span> <span class="mi">2</span><span class="p">))[</span><span class="n">numpy</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">first</span><span class="p">)]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ax</span><span class="o">.</span><span class="n">add_collection</span><span class="p">(</span>
+                <span class="n">LineCollection</span><span class="p">(</span><span class="n">curves</span><span class="p">,</span> <span class="n">colors</span><span class="o">=</span><span class="n">edge_color</span><span class="p">,</span> <span class="n">linewidths</span><span class="o">=</span><span class="n">edge_width</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="n">edge_opacity</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mf">2.5</span><span class="p">)</span>
             <span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_ax</span><span class="o">.</span><span class="n">add_collection</span><span class="p">(</span><span class="n">edges</span><span class="p">)</span>
 
         <span class="k">if</span> <span class="n">show_vertices</span><span class="p">:</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">vertex_display</span><span class="p">):</span>
@@ -1696,6 +1729,10 @@
 
 <span class="sd">        ValueError</span>
 <span class="sd">            If the points are not consistent with the mesh, or see :meth:`add_point_cloud`.</span>
+
+<span class="sd">        IndexError</span>
+<span class="sd">            If a point refers to an element out of the mesh (see</span>
+<span class="sd">            :meth:`pysdic.Mesh.validate_integration_points`).</span>
 
 <span class="sd">        """</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>

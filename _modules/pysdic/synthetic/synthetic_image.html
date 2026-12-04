@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.synthetic.synthetic_image &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.synthetic.synthetic_image &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -375,8 +375,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..geometry.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..imaging.camera</span><span class="w"> </span><span class="kn">import</span> <span class="n">Camera</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..imaging.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span><span class="p">,</span> <span class="n">_as_flat_pixel_mask</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..imaging.mesh_projection</span><span class="w"> </span><span class="kn">import</span> <span class="n">_deformed_mesh</span><span class="p">,</span> <span class="n">compute_projected_bounding_box</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_integer</span><span class="p">,</span> <span class="n">_validate_real</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..imaging.mesh_projection</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_deformed_mesh</span><span class="p">,</span>
+    <span class="n">_METHODS</span><span class="p">,</span>
+    <span class="n">_rasterize_samples</span><span class="p">,</span>
+    <span class="n">compute_projected_bounding_box</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_choice</span><span class="p">,</span> <span class="n">_validate_integer</span><span class="p">,</span> <span class="n">_validate_real</span>
 
 
 <span class="c1"># Maximum number of samples (pixels x samples per pixel) processed at once</span>
@@ -421,7 +426,7 @@
     <span class="c1"># Surface mesh (K = 2) with an element type and a UV map. Returns the element type.</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must be a Mesh. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-    <span class="n">element_type</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_check_surface_mesh</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+    <span class="n">element_type</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_check_scope</span><span class="p">(</span><span class="n">feature</span><span class="p">,</span> <span class="n">K</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,))</span>
     <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">uvmap</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">feature</span><span class="si">}</span><span class="s2">' requires a mesh with a UV map ('mesh.uvmap')."</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">element_type</span>
@@ -517,6 +522,10 @@
 <span class="sd">        If the mesh is not a surface mesh with a UV map, the points are not consistent</span>
 <span class="sd">        with the mesh, or the texture has a wrong shape.</span>
 
+<span class="sd">    IndexError</span>
+<span class="sd">        If a point refers to an element out of the mesh (see</span>
+<span class="sd">        :meth:`pysdic.Mesh.validate_integration_points`).</span>
+
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
 <span class="sd">    Gray levels of a speckle texture at the Gauss points of a mesh:</span>
@@ -532,7 +541,7 @@
 <span class="sd">        values = interpolate_texture(mesh, integration_points, texture)  # (N_p, 1)</span>
 
 <span class="sd">    """</span>
-    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_check_textured_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="s2">"interpolate_texture"</span><span class="p">)</span>
+    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_check_textured_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="s2">"pysdic.interpolate_texture"</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">integration_points</span><span class="p">,</span> <span class="n">IntegrationPoints</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Input 'integration_points' must be an IntegrationPoints. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">integration_points</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
@@ -548,8 +557,8 @@
 <div class="viewcode-block" id="generate_synthetic_image">
 <a class="viewcode-back" href="../../../api/synthetic/generate_synthetic_image.html#pysdic.generate_synthetic_image">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">generate_synthetic_image</span><span class="p">(</span>
-    <span class="n">camera</span><span class="p">:</span> <span class="n">Camera</span><span class="p">,</span>
     <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
+    <span class="n">camera</span><span class="p">:</span> <span class="n">Camera</span><span class="p">,</span>
     <span class="n">texture</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="n">Image</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">displacement</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -557,6 +566,8 @@
     <span class="n">background</span><span class="p">:</span> <span class="n">Real</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
     <span class="n">mask</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">margin</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Real</span><span class="p">]</span> <span class="o">=</span> <span class="n">_DEFAULT_MARGIN</span><span class="p">,</span>
+    <span class="n">method</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"raycast"</span><span class="p">,</span>
+    <span class="n">n_subdivisions</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
 <span class="sd">    Generate the synthetic image of a textured surface mesh seen by a camera.</span>
@@ -567,8 +578,8 @@
 <span class="sd">    samples that see no point of the mesh get the ``background`` value. The value of a</span>
 <span class="sd">    pixel is the mean of its samples, which smooths the edges of the mesh (anti-aliasing).</span>
 
-<span class="sd">    The case is chosen from the dimension :math:`E` of the world points of the camera,</span>
-<span class="sd">    which must be the dimension of the mesh:</span>
+<span class="sd">    With ``method="raycast"`` (default, **exact**), the case is chosen from the dimension</span>
+<span class="sd">    :math:`E` of the world points of the camera, which must be the dimension of the mesh:</span>
 
 <span class="sd">    - :math:`E = 2` (**2D surface mesh**): the camera is inverted to get the world point of</span>
 <span class="sd">      each sample, :math:`\vec{x}_w = \text{Extrinsic}^{-1}(\text{Distortion}^{-1}(\text{Intrinsic}^{-1}(\vec{x}_i)))`</span>
@@ -585,6 +596,16 @@
 <span class="sd">      so the occlusions are taken into account. The surfaces seen from the back are rendered</span>
 <span class="sd">      as the others (the orientation of the surfaces is a convention of the user). Requires</span>
 <span class="sd">      the optional package ``open3d``.</span>
+
+<span class="sd">    With ``method="raster"`` (**approximate**, fast, for :math:`E = 2` or :math:`3` alike,</span>
+<span class="sd">    without ``open3d``), the mesh is rasterized at the samples as in</span>
+<span class="sd">    :func:`pysdic.compute_projected_elements_map` (with the occlusions): each sample gets the</span>
+<span class="sd">    element covering it and its natural coordinates, interpolated linearly in the projected</span>
+<span class="sd">    triangles of the element from those of the nodes. No ray casting, no inversion of the camera</span>
+<span class="sd">    and no Newton iterations. The error on the material points is the one of</span>
+<span class="sd">    :func:`pysdic.compute_pixel_integration_points` with ``method="raster"`` (a fraction of a</span>
+<span class="sd">    pixel, from the perspective inside the triangles, the distortion and the curvature of the</span>
+<span class="sd">    elements).</span>
 
 <span class="sd">    The sample :math:`(i, j)` of the pixel :math:`(u, v)` (row, column) is the image point:</span>
 
@@ -613,13 +634,13 @@
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
-<span class="sd">    camera : :class:`pysdic.Camera`</span>
-<span class="sd">        The camera, with world points of dimension :math:`E = 2` or :math:`3` (the dimension</span>
-<span class="sd">        of the mesh). The size of the image is the size of its sensor.</span>
-
 <span class="sd">    mesh : :class:`pysdic.Mesh`</span>
 <span class="sd">        The surface mesh (:math:`K = 2`) in the reference configuration, with an element type</span>
 <span class="sd">        and a UV map (see :attr:`pysdic.Mesh.uvmap`).</span>
+
+<span class="sd">    camera : :class:`pysdic.Camera`</span>
+<span class="sd">        The camera, with world points of dimension :math:`E = 2` or :math:`3` (the dimension</span>
+<span class="sd">        of the mesh). The size of the image is the size of its sensor.</span>
 
 <span class="sd">    texture : Union[:class:`pysdic.Image`, ArrayLike]</span>
 <span class="sd">        The texture of the mesh, an :class:`pysdic.Image` or an array of shape</span>
@@ -648,6 +669,16 @@
 <span class="sd">        behavior without restriction, e.g. if a part of the surface is projected far from</span>
 <span class="sd">        its vertices). If no vertex has a finite projection, all the pixels are computed.</span>
 
+<span class="sd">    method : str, optional (default: ``"raycast"``)</span>
+<span class="sd">        ``"raycast"`` for the exact material points, ``"raster"`` for the fast approximation.</span>
+
+<span class="sd">    n_subdivisions : Optional[Integral], optional</span>
+<span class="sd">        The number of segments per edge of the subdivision of the elements (:math:`\geq 1`),</span>
+<span class="sd">        used by the rasterization (``method="raster"``), by the first approximation of</span>
+<span class="sd">        :meth:`pysdic.Mesh.cast_rays` and :meth:`pysdic.Mesh.locate_points`</span>
+<span class="sd">        (``method="raycast"``) and by the bounding box of ``margin``. By default, the order</span>
+<span class="sd">        of the element.</span>
+
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    numpy.ndarray</span>
@@ -661,8 +692,8 @@
 
 <span class="sd">    ValueError</span>
 <span class="sd">        If the mesh is not a surface mesh with a UV map, the dimension of the camera is not</span>
-<span class="sd">        the dimension of the mesh, the extrinsic cannot be inverted (:math:`E = 2`), or an</span>
-<span class="sd">        input has a wrong shape or value.</span>
+<span class="sd">        the dimension of the mesh, the extrinsic cannot be inverted (:math:`E = 2` with</span>
+<span class="sd">        ``method="raycast"``), or an input has a wrong shape or value.</span>
 
 <span class="sd">    Examples</span>
 <span class="sd">    --------</span>
@@ -678,10 +709,10 @@
 <span class="sd">        texture = compute_wave_speckle(numpy.stack((u, v), axis=-1), wavelength=0.01)</span>
 
 <span class="sd">        camera = Camera(1024, 1280, extrinsic=extrinsic, distortion=distortion, intrinsic=intrinsic)</span>
-<span class="sd">        reference = generate_synthetic_image(camera, mesh, texture, n_samples=3)</span>
+<span class="sd">        reference = generate_synthetic_image(mesh, camera, texture, n_samples=3)</span>
 
 <span class="sd">        displacement = 0.01 * mesh.coordinates * [1.0, 0.0]  # 1 % along x</span>
-<span class="sd">        deformed = generate_synthetic_image(camera, mesh, texture, displacement=displacement, n_samples=3)</span>
+<span class="sd">        deformed = generate_synthetic_image(mesh, camera, texture, displacement=displacement, n_samples=3)</span>
 
 <span class="sd">        images = [</span>
 <span class="sd">            quantize_image(add_gaussian_noise(image[..., 0], std=1.0, seed=k), bit_depth=8)</span>
@@ -691,7 +722,7 @@
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">camera</span><span class="p">,</span> <span class="n">Camera</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'camera' must be a Camera. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">camera</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_check_textured_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="s2">"generate_synthetic_image"</span><span class="p">)</span>
+    <span class="n">element_type</span> <span class="o">=</span> <span class="n">_check_textured_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="s2">"pysdic.generate_synthetic_image"</span><span class="p">)</span>
     <span class="n">E</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span>
     <span class="k">if</span> <span class="n">E</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The mesh must be a 2D or 3D surface mesh. Got E=</span><span class="si">{</span><span class="n">E</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
@@ -700,7 +731,8 @@
             <span class="sa">f</span><span class="s2">"The dimension of the world points of the camera must be the dimension of the mesh. "</span>
             <span class="sa">f</span><span class="s2">"Got </span><span class="si">{</span><span class="n">camera</span><span class="o">.</span><span class="n">input_dim</span><span class="si">}</span><span class="s2"> for the camera and </span><span class="si">{</span><span class="n">E</span><span class="si">}</span><span class="s2"> for the mesh."</span>
         <span class="p">)</span>
-    <span class="k">if</span> <span class="n">E</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="o">.</span><span class="n">has_invert</span><span class="p">:</span>
+    <span class="n">method</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">,</span> <span class="n">_METHODS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"raycast"</span> <span class="ow">and</span> <span class="n">E</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="o">.</span><span class="n">has_invert</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"The extrinsic of the camera (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">) must implement 'invert' "</span>
             <span class="sa">f</span><span class="s2">"to generate the image of a 2D mesh."</span>
@@ -716,7 +748,7 @@
     <span class="n">pixel_mask</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">H</span> <span class="o">*</span> <span class="n">W</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span> <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_as_flat_pixel_mask</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">margin</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># Only the pixels around the projected vertices (one projection of the vertices)</span>
-        <span class="n">box</span> <span class="o">=</span> <span class="n">compute_projected_bounding_box</span><span class="p">(</span><span class="n">deformed_mesh</span><span class="p">,</span> <span class="n">camera</span><span class="p">,</span> <span class="n">margin</span><span class="o">=</span><span class="n">margin</span><span class="p">)</span>
+        <span class="n">box</span> <span class="o">=</span> <span class="n">compute_projected_bounding_box</span><span class="p">(</span><span class="n">deformed_mesh</span><span class="p">,</span> <span class="n">camera</span><span class="p">,</span> <span class="n">margin</span><span class="o">=</span><span class="n">margin</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="o">=</span><span class="n">n_subdivisions</span><span class="p">)</span>
         <span class="n">box_mask</span> <span class="o">=</span> <span class="n">_bounding_box_pixel_mask</span><span class="p">(</span><span class="n">box</span><span class="p">,</span> <span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">box_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">pixel_mask</span> <span class="o">=</span> <span class="n">pixel_mask</span> <span class="o">&amp;</span> <span class="n">box_mask</span>  <span class="c1"># Not in place: may be the array of the user</span>
@@ -736,25 +768,39 @@
         <span class="n">centers</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">columns</span><span class="p">,</span> <span class="n">rows</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>  <span class="c1"># (P, 2) as (x, y)</span>
         <span class="n">image_points</span> <span class="o">=</span> <span class="p">(</span><span class="n">centers</span><span class="p">[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+</span> <span class="n">offsets</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">newaxis</span><span class="p">])</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (P S, 2)</span>
 
-        <span class="c1"># Normalized points of the samples (NaN if the inversion fails)</span>
-        <span class="n">normalized_points</span> <span class="o">=</span> <span class="n">undistort_points</span><span class="p">(</span><span class="n">image_points</span><span class="p">,</span> <span class="n">camera</span><span class="o">.</span><span class="n">intrinsic</span><span class="p">,</span> <span class="n">camera</span><span class="o">.</span><span class="n">distortion</span><span class="p">)</span><span class="o">.</span><span class="n">x</span>
-        <span class="n">finite</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">normalized_points</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
-
-        <span class="k">if</span> <span class="n">finite</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">continue</span>  <span class="c1"># All the pixels of the chunk see the background</span>
-
-        <span class="c1"># Material points seen by the samples</span>
-        <span class="k">if</span> <span class="n">E</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-            <span class="n">world_points</span> <span class="o">=</span> <span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="o">.</span><span class="n">invert</span><span class="p">(</span><span class="n">normalized_points</span><span class="p">[</span><span class="n">finite</span><span class="p">])</span><span class="o">.</span><span class="n">x</span>
-            <span class="n">integration_points</span> <span class="o">=</span> <span class="n">deformed_mesh</span><span class="o">.</span><span class="n">locate_points</span><span class="p">(</span><span class="n">world_points</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">rays</span> <span class="o">=</span> <span class="n">compute_rays</span><span class="p">(</span><span class="n">normalized_points</span><span class="p">[</span><span class="n">finite</span><span class="p">],</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="p">)</span>
-            <span class="n">integration_points</span> <span class="o">=</span> <span class="n">deformed_mesh</span><span class="o">.</span><span class="n">cast_rays</span><span class="p">(</span><span class="n">rays</span><span class="p">)</span>
-
         <span class="n">values</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">image_points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">C</span><span class="p">),</span> <span class="n">background</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
-        <span class="n">seen</span> <span class="o">=</span> <span class="n">integration_points</span><span class="o">.</span><span class="n">is_located</span><span class="p">()</span>
-        <span class="n">texture_values</span> <span class="o">=</span> <span class="n">_texture_values</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">integration_points</span><span class="p">,</span> <span class="n">texture</span><span class="p">)</span>
-        <span class="n">values</span><span class="p">[</span><span class="n">finite</span><span class="p">[</span><span class="n">seen</span><span class="p">]]</span> <span class="o">=</span> <span class="n">texture_values</span><span class="p">[</span><span class="n">seen</span><span class="p">]</span>
+
+        <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"raster"</span><span class="p">:</span>
+            <span class="c1"># Element and natural coordinates of each sample by rasterization</span>
+            <span class="n">sample_elements</span><span class="p">,</span> <span class="n">sample_xi</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_rasterize_samples</span><span class="p">(</span>
+                <span class="n">deformed_mesh</span><span class="p">,</span> <span class="n">camera</span><span class="p">,</span> <span class="s2">"pysdic.generate_synthetic_image"</span><span class="p">,</span> <span class="n">image_points</span><span class="p">,</span>
+                <span class="n">occlusions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">natural_coordinates</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="o">=</span><span class="n">n_subdivisions</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">seen</span> <span class="o">=</span> <span class="n">sample_elements</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">seen</span><span class="p">):</span>
+                <span class="n">integration_points</span> <span class="o">=</span> <span class="n">IntegrationPoints</span><span class="p">(</span><span class="n">sample_xi</span><span class="p">[</span><span class="n">seen</span><span class="p">],</span> <span class="n">sample_elements</span><span class="p">[</span><span class="n">seen</span><span class="p">],</span> <span class="n">n_topological_dimensions</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">seen</span><span class="p">]</span> <span class="o">=</span> <span class="n">_texture_values</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">integration_points</span><span class="p">,</span> <span class="n">texture</span><span class="p">)</span>
+
+        <span class="k">elif</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"raycast"</span><span class="p">:</span>
+            <span class="c1"># Normalized points of the samples (NaN if the inversion fails)</span>
+            <span class="n">normalized_points</span> <span class="o">=</span> <span class="n">undistort_points</span><span class="p">(</span><span class="n">image_points</span><span class="p">,</span> <span class="n">camera</span><span class="o">.</span><span class="n">intrinsic</span><span class="p">,</span> <span class="n">camera</span><span class="o">.</span><span class="n">distortion</span><span class="p">)</span><span class="o">.</span><span class="n">x</span>
+            <span class="n">finite</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">normalized_points</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">finite</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="c1"># Material points seen by the samples</span>
+                <span class="k">if</span> <span class="n">E</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+                    <span class="n">world_points</span> <span class="o">=</span> <span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="o">.</span><span class="n">invert</span><span class="p">(</span><span class="n">normalized_points</span><span class="p">[</span><span class="n">finite</span><span class="p">])</span><span class="o">.</span><span class="n">x</span>
+                    <span class="n">integration_points</span> <span class="o">=</span> <span class="n">deformed_mesh</span><span class="o">.</span><span class="n">locate_points</span><span class="p">(</span><span class="n">world_points</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="o">=</span><span class="n">n_subdivisions</span><span class="p">)</span>
+                <span class="k">elif</span> <span class="n">E</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+                    <span class="n">rays</span> <span class="o">=</span> <span class="n">compute_rays</span><span class="p">(</span><span class="n">normalized_points</span><span class="p">[</span><span class="n">finite</span><span class="p">],</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">camera</span><span class="o">.</span><span class="n">extrinsic</span><span class="p">)</span>
+                    <span class="n">integration_points</span> <span class="o">=</span> <span class="n">deformed_mesh</span><span class="o">.</span><span class="n">cast_rays</span><span class="p">(</span><span class="n">rays</span><span class="p">,</span> <span class="n">n_subdivisions</span><span class="o">=</span><span class="n">n_subdivisions</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[INTERNAL] No ray casting method in dimension E=</span><span class="si">{</span><span class="n">E</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+                <span class="n">seen</span> <span class="o">=</span> <span class="n">integration_points</span><span class="o">.</span><span class="n">is_located</span><span class="p">()</span>
+                <span class="n">texture_values</span> <span class="o">=</span> <span class="n">_texture_values</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">element_type</span><span class="p">,</span> <span class="n">integration_points</span><span class="p">,</span> <span class="n">texture</span><span class="p">)</span>
+                <span class="n">values</span><span class="p">[</span><span class="n">finite</span><span class="p">[</span><span class="n">seen</span><span class="p">]]</span> <span class="o">=</span> <span class="n">texture_values</span><span class="p">[</span><span class="n">seen</span><span class="p">]</span>
+
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[INTERNAL] Unknown method </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
         <span class="n">image</span><span class="p">[</span><span class="n">chunk</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">chunk</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">S</span><span class="p">,</span> <span class="n">C</span><span class="p">))</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">image</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">H</span><span class="p">,</span> <span class="n">W</span><span class="p">,</span> <span class="n">C</span><span class="p">))</span></div>

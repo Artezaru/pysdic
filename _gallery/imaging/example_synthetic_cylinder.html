@@ -7,7 +7,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Synthetic stereo images of an inflated cylinder &#8212; pysdic 3.0.0 documentation</title>
+    <title>Synthetic stereo images of an inflated cylinder &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -43,7 +43,7 @@
   <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -56,7 +56,7 @@
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
     <link rel="next" title="Gray levels of a view" href="example_view_image_projection.html" />
-    <link rel="prev" title="Drawing on images with the ImagePlotter" href="example_image_plotter.html" />
+    <link rel="prev" title="Projection of a mesh on a camera" href="example_mesh_projection_functions.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
@@ -128,7 +128,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -326,6 +326,7 @@
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="index.html">Imaging</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="example_camera_projection.html">Projection of meshes with a camera</a></li>
 <li class="toctree-l2"><a class="reference internal" href="example_image_plotter.html">Drawing on images with the ImagePlotter</a></li>
+<li class="toctree-l2"><a class="reference internal" href="example_mesh_projection_functions.html">Projection of a mesh on a camera</a></li>
 <li class="toctree-l2 current active"><a aria-current="page" class="current reference internal" href="#">Synthetic stereo images of an inflated cylinder</a></li>
 <li class="toctree-l2"><a class="reference internal" href="example_view_image_projection.html">Gray levels of a view</a></li>
 </ul>
@@ -337,7 +338,9 @@
 </ul>
 </details></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../workflows/index.html">Workflows</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_camera_calibration.html">Calibrating a camera from 3D - 2D correspondences</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_displacement_tools.html">Interpolating and filtering displacements</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_image_quality.html">Checking the quality of the images</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_integration_points.html">Preparing the integration points</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_optical_flow.html">Initializing a displacement by optical flow</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../workflows/example_workflow_quality_control.html">Controlling the quality of a measure</a></li>
@@ -528,7 +531,7 @@ each image is the zone of the displaced mesh (see <a class="reference internal" 
 </span><span class="w">
 </span><span class="w">
 </span><span class="k">def</span><span class="w"> </span><span class="nf">acquire</span><span class="p">(</span><span class="n">camera</span><span class="p">:</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class reference internal" href="../../api/imaging/Camera.html#pysdic.Camera" title="pysdic.Camera"><span class="n">Camera</span></a><span class="p">,</span> <span class="n">displacement</span><span class="p">:</span> <a class="sphx-glr-backref-module-numpy sphx-glr-backref-type-py-class reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="numpy.ndarray"><span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span></a><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-</span><span class="o">&gt;</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class reference internal" href="../../api/imaging/View.html#pysdic.View" title="pysdic.View"><span class="n">View</span></a><span class="p">:</span><span class="w">
-</span>    <span class="n">rendered</span> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/generate_synthetic_image.html#pysdic.generate_synthetic_image" title="pysdic.generate_synthetic_image"><span class="n">generate_synthetic_image</span></a><span class="p">(</span><span class="n">camera</span><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">mesh</span></a><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/imaging/Image.html#pysdic.Image" title="pysdic.Image"><span class="n">texture</span></a><span class="p">,</span> <span class="n">displacement</span><span class="o">=</span><span class="n">displacement</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>  <span class="c1"># (H, W, 1)</span><span class="w">
+</span>    <span class="n">rendered</span> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/generate_synthetic_image.html#pysdic.generate_synthetic_image" title="pysdic.generate_synthetic_image"><span class="n">generate_synthetic_image</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">mesh</span></a><span class="p">,</span> <span class="n">camera</span><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/imaging/Image.html#pysdic.Image" title="pysdic.Image"><span class="n">texture</span></a><span class="p">,</span> <span class="n">displacement</span><span class="o">=</span><span class="n">displacement</span><span class="p">,</span> <span class="n">n_samples</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>  <span class="c1"># (H, W, 1)</span><span class="w">
 </span>    <span class="n">data</span> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/quantize_image.html#pysdic.quantize_image" title="pysdic.quantize_image"><span class="n">quantize_image</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/synthetic/add_gaussian_noise.html#pysdic.add_gaussian_noise" title="pysdic.add_gaussian_noise"><span class="n">add_gaussian_noise</span></a><span class="p">(</span><span class="n">rendered</span><span class="p">[</span><span class="o">.</span><span class="o">.</span><span class="o">.</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span><span class="p">,</span> <span class="n">std</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">)</span><span class="p">,</span> <span class="n">bit_depth</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span><span class="w">
 </span>    <span class="n">roi</span> <span class="o">=</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-function reference internal" href="../../api/imaging/compute_projected_roi.html#pysdic.compute_projected_roi" title="pysdic.compute_projected_roi"><span class="n">compute_projected_roi</span></a><span class="p">(</span><a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class sphx-glr-backref-instance reference internal" href="../../api/geometry/Mesh.html#pysdic.Mesh" title="pysdic.Mesh"><span class="n">mesh</span></a><span class="p">,</span> <span class="n">camera</span><span class="p">,</span> <span class="n">warp_by</span><span class="o">=</span><span class="n">displacement</span><span class="p">,</span> <span class="n">margin</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span><span class="w">
 </span>    <span class="k">return</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-class reference internal" href="../../api/imaging/View.html#pysdic.View" title="pysdic.View"><span class="n">View</span></a><span class="p">(</span><span class="n">camera</span><span class="p">,</span> <a class="sphx-glr-backref-module-pysdic sphx-glr-backref-type-py-method reference internal" href="../../api/imaging/_generated/pysdic.Image.from_array.html#pysdic.Image.from_array" title="pysdic.Image.from_array"><span class="n">Image</span><span class="o">.</span><span class="n">from_array</span></a><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">roi</span><span class="o">=</span><span class="n">roi</span><span class="p">)</span><span class="p">)</span><span class="w">
@@ -597,16 +600,16 @@ displacement, the temporal residuals are of the order of the contrast of the spe
 </span></pre></div></div>
 <div class="sphx-glr-script-out highlight-none notranslate"><div class="highlight"><pre><span></span>4608 visible integration points
 residual                         exact displacement    zero displacement
-stereo, frame 0                                2.26
-stereo, frame 1                                1.98
-stereo, frame 2                                1.91
-temporal left, frame 0 -&gt; 1                    1.61                76.90
-temporal right, frame 0 -&gt; 1                   1.64                76.63
-temporal left, frame 0 -&gt; 2                    1.67                76.55
-temporal right, frame 0 -&gt; 2                   1.66                77.15
+stereo, frame 0                                2.27
+stereo, frame 1                                1.96
+stereo, frame 2                                1.90
+temporal left, frame 0 -&gt; 1                    1.64                78.17
+temporal right, frame 0 -&gt; 1                   1.61                77.08
+temporal left, frame 0 -&gt; 2                    1.68                78.23
+temporal right, frame 0 -&gt; 2                   1.65                78.29
 </pre></div>
 </div>
-<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (1 minutes 12.786 seconds)</p>
+<p class="sphx-glr-timing"><strong>Total running time of the script:</strong> (0 minutes 52.353 seconds)</p>
 <div class="sphx-glr-footer sphx-glr-footer-example docutils container" id="sphx-glr-download-gallery-imaging-example-synthetic-cylinder-py">
 <div class="sphx-glr-download sphx-glr-download-jupyter docutils container">
 <p><a class="reference download internal" download="" href="../../_downloads/723121c448a90ae1f62b0b0f53c1ceba/example_synthetic_cylinder.ipynb"><code class="xref download docutils literal notranslate"><span class="pre">Download</span> <span class="pre">Jupyter</span> <span class="pre">notebook:</span> <span class="pre">example_synthetic_cylinder.ipynb</span></code></a></p>
@@ -633,12 +636,12 @@ temporal right, frame 0 -&gt; 2                   1.66                77.15
                   
 <div class="prev-next-area">
     <a class="left-prev"
-       href="example_image_plotter.html"
+       href="example_mesh_projection_functions.html"
        title="previous page">
       <i class="fa-solid fa-angle-left"></i>
       <div class="prev-next-info">
         <p class="prev-next-subtitle">previous</p>
-        <p class="prev-next-title">Drawing on images with the ImagePlotter</p>
+        <p class="prev-next-title">Projection of a mesh on a camera</p>
       </div>
     </a>
     <a class="right-next"

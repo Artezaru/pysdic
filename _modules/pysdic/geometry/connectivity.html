@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.connectivity &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.connectivity &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -386,7 +386,7 @@
     <span class="n">_as_bool_mask</span><span class="p">,</span>
     <span class="n">_as_index_array</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..fem._implemented_element_type</span><span class="w"> </span><span class="kn">import</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..fem.element_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_element_type_properties</span><span class="p">,</span> <span class="n">list_element_types</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..fem._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_element_type</span>
 
 
@@ -446,6 +446,16 @@
 <span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
 <span class="sd">    | "quadrangle_8"      | 8-node quadrilateral element                                      |</span>
 <span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
+<span class="sd">    | "quadrangle_9"      | 9-node quadrilateral element (Lagrange)                           |</span>
+<span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
+<span class="sd">    | "tetrahedron_4"     | 4-node tetrahedral element                                        |</span>
+<span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
+<span class="sd">    | "tetrahedron_10"    | 10-node tetrahedral element                                       |</span>
+<span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
+<span class="sd">    | "hexahedron_8"      | 8-node hexahedral element                                         |</span>
+<span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
+<span class="sd">    | "hexahedron_20"     | 20-node hexahedral element (serendipity)                          |</span>
+<span class="sd">    +---------------------+-------------------------------------------------------------------+</span>
 
 <span class="sd">    .. note::</span>
 
@@ -462,7 +472,8 @@
 <span class="sd">    .. important::</span>
 
 <span class="sd">        The properties are stored in a :class:`pysdic.core.property_container.PropertyContainer` with</span>
-<span class="sd">        ``force_2d=True``, i.e. with shape :math:`(N_e, P)`. A container given by the</span>
+<span class="sd">        ``force_2d=True``, i.e. as 2D arrays of shape :math:`(N_e, P)`: a 1D array of shape</span>
+<span class="sd">        :math:`(N_e,)` is stored (and read back) with shape :math:`(N_e, 1)`. A container given by the</span>
 <span class="sd">        user with other settings is accepted, but some operations (like VTK export) may</span>
 <span class="sd">        behave unexpectedly.</span>
 
@@ -555,10 +566,10 @@
         <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Input 'element_type' is required. Supported types are: "</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">list_element_types</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="n">value</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-        <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="n">value</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
+        <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">value</span><span class="p">)[</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">expected_N_vpe</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"The elements have </span><span class="si">{</span><span class="n">n_vertices_per_element</span><span class="si">}</span><span class="s2"> vertices per element, which "</span>
@@ -636,13 +647,13 @@
             <span class="p">)</span>
 
         <span class="c1"># --- element type consistency ---</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">list_element_types</span><span class="p">():</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"[Connectivity validate] Element type '</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="si">}</span><span class="s2">' is not "</span>
                 <span class="sa">f</span><span class="s2">"implemented. Supported types are: "</span>
-                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">list_element_types</span><span class="p">())</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
-        <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">][</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
+        <span class="n">expected_N_vpe</span> <span class="o">=</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">)[</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_vertices_per_element</span> <span class="o">!=</span> <span class="n">expected_N_vpe</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"[Connectivity validate] Current elements have "</span>
@@ -767,10 +778,6 @@
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_element_type_property</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
-        <span class="c1"># Property of the element type in the fem mapping</span>
-        <span class="k">return</span> <span class="n">_MAPPING_ELEMENT_TYPE_TO_PROPERTIES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">][</span><span class="n">name</span><span class="p">]</span>
-
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">n_topological_dimensions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
@@ -783,7 +790,7 @@
 <span class="sd">            The topological dimension of the elements.</span>
 
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"expected_K"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_element_type</span><span class="p">)[</span><span class="s2">"expected_K"</span><span class="p">]</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">shape</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
@@ -843,26 +850,6 @@
 
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_properties</span><span class="o">.</span><span class="n">n_properties</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_meshio_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-        <span class="c1"># meshio cell type of the elements</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"meshio_cell_type"</span><span class="p">)</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_vtk_cell_type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="c1"># VTK cell type of the elements</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"vtk_cell_type"</span><span class="p">)</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_expected_N_vpe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="c1"># Number of vertices of the element type</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"expected_N_vpe"</span><span class="p">)</span>
-
-    <span class="nd">@property</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">_expected_K</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-        <span class="c1"># Same as n_topological_dimensions (kept for internal callers)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_element_type_property</span><span class="p">(</span><span class="s2">"expected_K"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__repr__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">string</span> <span class="o">=</span> <span class="p">(</span>

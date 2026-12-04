@@ -96,7 +96,7 @@ print(f"Gray levels at the vertices: shape {result.gray_levels.shape}")
 from pysdic import IntegrationPoints
 
 integration_points = IntegrationPoints.from_gauss_points(mesh.element_type, mesh.n_elements)
-points = mesh.compute_integration_points_coordinates(integration_points)  # PointCloud in the world
+points = mesh.compute_integration_points_coordinates(integration_points)  # (N_p, 3) world points
 integration_points["gray"] = view.image_project(points).gray_levels[:, 0]
 
 plotter = ImagePlotter(view)

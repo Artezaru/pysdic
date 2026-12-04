@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pysdic.geometry.create_3D_volume_meshes &#8212; pysdic 4.0.0 documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=75c7c72ae941e8b558d8" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery.css?v=c83e6b79" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-binder.css?v=f4aeca0c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-dataframe.css?v=2082cf3c" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sg_gallery-rendered-html.css?v=1277b6f3" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=75c7c72ae941e8b558d8"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
+
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../../_static/copybutton.js?v=f281be69"></script>
+    <script src="../../../_static/sg-tags.js?v=d80f6fa4"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/pysdic/geometry/create_3D_volume_meshes';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../usage.html">
+    Usage
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../api.html">
+    API Reference
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../usage.html">
+    Usage
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">pysdic.geometry.create_3D_volume_meshes</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for pysdic.geometry.create_3D_volume_meshes</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""</span>
+<span class="sd">pysdic - Python Stereo-Digital Image Correlation (Computer Vision</span>
+<span class="sd">Cameras Models, Image Processing, Meshes and tools for SDIC analysis)</span>
+<span class="sd">Copyright (C) 2026 Artezaru, artezaru.github@proton.me</span>
+
+<span class="sd">This program is free software: you can redistribute it and/or modify</span>
+<span class="sd">it under the terms of the GNU General Public License as published by</span>
+<span class="sd">the Free Software Foundation, either version 3 of the License, or</span>
+<span class="sd">(at your option) any later version.</span>
+
+<span class="sd">This program is distributed in the hope that it will be useful,</span>
+<span class="sd">but WITHOUT ANY WARRANTY; without even the implied warranty of</span>
+<span class="sd">MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the</span>
+<span class="sd">GNU General Public License for more details.</span>
+
+<span class="sd">You should have received a copy of the GNU General Public License</span>
+<span class="sd">along with this program.  If not, see &lt;https://www.gnu.org/licenses/&gt;.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Tuple</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">Integral</span><span class="p">,</span> <span class="n">Real</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_as_array</span><span class="p">,</span> <span class="n">_validate_bool</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.mesh_conversion</span><span class="w"> </span><span class="kn">import</span> <span class="n">hexahedron_8_to_tetrahedron_4</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.grid_meshes</span><span class="w"> </span><span class="kn">import</span> <span class="n">_check_angle_span</span><span class="p">,</span> <span class="n">_grid_axis</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.create_3D_surface_meshes</span><span class="w"> </span><span class="kn">import</span> <span class="n">_local_frame_mesh</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">py3dframe</span>
+
+
+<span class="c1"># =============================================================================</span>
+<span class="c1"># Internal helpers</span>
+<span class="c1"># =============================================================================</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_box_mesh</span><span class="p">(</span><span class="n">x_bounds</span><span class="p">,</span> <span class="n">y_bounds</span><span class="p">,</span> <span class="n">z_bounds</span><span class="p">,</span> <span class="n">x_array</span><span class="p">,</span> <span class="n">y_array</span><span class="p">,</span> <span class="n">z_array</span><span class="p">,</span> <span class="n">n_x</span><span class="p">,</span> <span class="n">n_y</span><span class="p">,</span> <span class="n">n_z</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+    <span class="c1"># hexahedron_8 mesh of a box (grid (n_x, n_y, n_z)), in the local frame</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">x_bounds</span><span class="p">,</span> <span class="n">x_array</span><span class="p">,</span> <span class="n">n_x</span><span class="p">,</span> <span class="p">(</span><span class="s2">"x_bounds"</span><span class="p">,</span> <span class="s2">"x_array"</span><span class="p">,</span> <span class="s2">"n_x"</span><span class="p">))</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">y_bounds</span><span class="p">,</span> <span class="n">y_array</span><span class="p">,</span> <span class="n">n_y</span><span class="p">,</span> <span class="p">(</span><span class="s2">"y_bounds"</span><span class="p">,</span> <span class="s2">"y_array"</span><span class="p">,</span> <span class="s2">"n_y"</span><span class="p">))</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">z_bounds</span><span class="p">,</span> <span class="n">z_array</span><span class="p">,</span> <span class="n">n_z</span><span class="p">,</span> <span class="p">(</span><span class="s2">"z_bounds"</span><span class="p">,</span> <span class="s2">"z_array"</span><span class="p">,</span> <span class="s2">"n_z"</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">create_grid_hexahedron_8_mesh</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cylindrical_mesh</span><span class="p">(</span><span class="n">r_bounds</span><span class="p">,</span> <span class="n">t_bounds</span><span class="p">,</span> <span class="n">h_bounds</span><span class="p">,</span> <span class="n">r_array</span><span class="p">,</span> <span class="n">t_array</span><span class="p">,</span> <span class="n">h_array</span><span class="p">,</span> <span class="n">n_r</span><span class="p">,</span> <span class="n">n_t</span><span class="p">,</span> <span class="n">n_h</span><span class="p">,</span> <span class="n">close</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+    <span class="c1"># hexahedron_8 mesh of a thick cylinder (grid (n_r, n_t, n_h)), in the local frame. The axes (r, theta, h)</span>
+    <span class="c1"># are direct, so that the elements have a positive Jacobian for increasing coordinates</span>
+    <span class="n">close</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">close</span><span class="p">,</span> <span class="s2">"close"</span><span class="p">)</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">r_bounds</span><span class="p">,</span> <span class="n">r_array</span><span class="p">,</span> <span class="n">n_r</span><span class="p">,</span> <span class="p">(</span><span class="s2">"r_bounds"</span><span class="p">,</span> <span class="s2">"r_array"</span><span class="p">,</span> <span class="s2">"n_r"</span><span class="p">))</span>
+    <span class="n">t</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">t_bounds</span><span class="p">,</span> <span class="n">t_array</span><span class="p">,</span> <span class="n">n_t</span><span class="p">,</span> <span class="p">(</span><span class="s2">"t_bounds"</span><span class="p">,</span> <span class="s2">"t_array"</span><span class="p">,</span> <span class="s2">"n_t"</span><span class="p">))</span>
+    <span class="n">h</span> <span class="o">=</span> <span class="n">_grid_axis</span><span class="p">(</span><span class="n">h_bounds</span><span class="p">,</span> <span class="n">h_array</span><span class="p">,</span> <span class="n">n_h</span><span class="p">,</span> <span class="p">(</span><span class="s2">"h_bounds"</span><span class="p">,</span> <span class="s2">"h_array"</span><span class="p">,</span> <span class="s2">"n_h"</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">r</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"The radii (r_bounds or r_array) must be strictly positive (the elements on the axis would be "</span>
+            <span class="sa">f</span><span class="s2">"degenerate). Got a minimum of </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="n">_check_angle_span</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">close</span><span class="p">,</span> <span class="s2">"theta (t_bounds or t_array)"</span><span class="p">)</span>
+    <span class="n">r_grid</span><span class="p">,</span> <span class="n">t_grid</span><span class="p">,</span> <span class="n">h_grid</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">)</span>  <span class="c1"># (n_r, n_t, n_h)</span>
+    <span class="n">vertices</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">((</span><span class="n">r_grid</span> <span class="o">*</span> <span class="n">numpy</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">t_grid</span><span class="p">),</span> <span class="n">r_grid</span> <span class="o">*</span> <span class="n">numpy</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">t_grid</span><span class="p">),</span> <span class="n">h_grid</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">create_grid_hexahedron_8_mesh</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">y_connect</span><span class="o">=</span><span class="n">close</span><span class="p">)</span>
+
+
+<span class="c1"># =============================================================================</span>
+<span class="c1"># Grid of vertices</span>
+<span class="c1"># =============================================================================</span>
+<div class="viewcode-block" id="create_grid_hexahedron_8_mesh">
+<a class="viewcode-back" href="../../../api/geometry/create_grid_hexahedron_8_mesh.html#pysdic.create_grid_hexahedron_8_mesh">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_grid_hexahedron_8_mesh</span><span class="p">(</span>
+    <span class="n">vertices</span><span class="p">:</span> <span class="n">ArrayLike</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">x_connect</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">y_connect</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">z_connect</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Create a ``hexahedron_8`` mesh from a 3D grid of vertices.</span>
+
+<span class="sd">    The vertices are given as a grid of shape :math:`(n_x, n_y, n_z, 3)`: each vertex</span>
+<span class="sd">    ``vertices[i_x, i_y, i_z]`` is connected to its neighbors along the three axes of the</span>
+<span class="sd">    grid by hexahedra. The coordinates of the vertices are free, only the topology of the</span>
+<span class="sd">    grid is used. The volume mesh generators of the package are built on this function.</span>
+
+<span class="sd">    .. note::</span>
+
+<span class="sd">        The UV map is not defined for volume elements: :attr:`pysdic.Mesh.uvmap` raises a</span>
+<span class="sd">        ``ValueError`` (it does not return ``None``, which means a surface mesh without UV map).</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        :math:`n_x`, :math:`n_y` and :math:`n_z` are numbers of **vertices**, not elements.</span>
+
+<span class="sd">    **Indexing.** The vertex ``vertices[i_x, i_y, i_z]`` is</span>
+<span class="sd">    ``mesh.coordinates[(i_z * n_y + i_y) * n_x + i_x]``. The element whose first vertex is</span>
+<span class="sd">    :math:`(i_x, i_y, i_z)` is ``mesh.elements[(i_z * n_{qy} + i_y) * n_{qx} + i_x]``, with</span>
+<span class="sd">    :math:`n_{qx} = n_x - 1` elements along :math:`x` (:math:`n_x` if ``x_connect`` is True)</span>
+<span class="sd">    and :math:`n_{qy}` the same along :math:`y`.</span>
+
+<span class="sd">    **Connection.** If ``x_connect`` is True, the last layer of vertices</span>
+<span class="sd">    (:math:`i_x = n_x - 1`) is connected to the first one (:math:`i_x = 0`) by one more layer</span>
+<span class="sd">    of elements, the last one along :math:`x`. The same applies along :math:`y` and</span>
+<span class="sd">    :math:`z`.</span>
+
+<span class="sd">    **Orientation.** The vertices of the element :math:`(i_x, i_y, i_z)` are</span>
+<span class="sd">    :math:`(i_x, i_y, i_z), (i_x + 1, i_y, i_z), (i_x + 1, i_y + 1, i_z), (i_x, i_y + 1, i_z)`,</span>
+<span class="sd">    then the same at :math:`i_z + 1` (VTK order). The elements have a positive Jacobian if the</span>
+<span class="sd">    axes of the grid are direct, e.g. for a grid of increasing coordinates :math:`(x, y, z)`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    vertices: ArrayLike</span>
+<span class="sd">        An array of shape :math:`(n_x, n_y, n_z, 3)` with the coordinates of the vertices</span>
+<span class="sd">        (:math:`n_x, n_y, n_z \geq 2`).</span>
+
+<span class="sd">    x_connect, y_connect, z_connect: bool, optional (default: ``False``)</span>
+<span class="sd">        If True, the last layer of vertices along :math:`x` (:math:`y`, :math:`z`) is</span>
+<span class="sd">        connected to the first one.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``hexahedron_8`` mesh with :math:`n_x n_y n_z` vertices.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        import numpy</span>
+<span class="sd">        from pysdic import create_grid_hexahedron_8_mesh</span>
+
+<span class="sd">        x, y, z = numpy.meshgrid(numpy.linspace(0, 2, 3), numpy.linspace(0, 1, 2), numpy.linspace(0, 1, 2), indexing="ij")</span>
+<span class="sd">        mesh = create_grid_hexahedron_8_mesh(numpy.stack((x, y, z), axis=3))</span>
+<span class="sd">        print(mesh.n_vertices, mesh.n_elements)  # 12 2</span>
+<span class="sd">        print(mesh.elements[0])                  # [0 1 4 3 6 7 10 9]</span>
+
+<span class="sd">    """</span>
+    <span class="n">vertices</span> <span class="o">=</span> <span class="n">_as_array</span><span class="p">(</span>
+        <span class="n">vertices</span><span class="p">,</span> <span class="s2">"vertices"</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">,</span> <span class="n">shape</span><span class="o">=</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">shape_hint</span><span class="o">=</span><span class="s2">"(n_x, n_y, n_z, 3)"</span><span class="p">,</span> <span class="n">finite</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">min</span><span class="p">(</span><span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Input 'vertices' must have a shape (n_x, n_y, n_z, 3) with n_x, n_y, n_z &gt;= 2. Got shape </span><span class="si">{</span><span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="n">connect</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">_validate_bool</span><span class="p">(</span><span class="n">x_connect</span><span class="p">,</span> <span class="s2">"x_connect"</span><span class="p">),</span>
+        <span class="n">_validate_bool</span><span class="p">(</span><span class="n">y_connect</span><span class="p">,</span> <span class="s2">"y_connect"</span><span class="p">),</span>
+        <span class="n">_validate_bool</span><span class="p">(</span><span class="n">z_connect</span><span class="p">,</span> <span class="s2">"z_connect"</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">vertices</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span>
+    <span class="n">n_cells</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">n_a</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">+</span> <span class="nb">int</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">n_a</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">connect</span><span class="p">))</span>
+
+    <span class="c1"># First vertex (i, j, k) of each element, with i varying fastest</span>
+    <span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span> <span class="o">=</span> <span class="p">(</span><span class="n">axis</span><span class="o">.</span><span class="n">ravel</span><span class="p">(</span><span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span> <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="n">numpy</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">n_cells</span><span class="p">),</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">vertex</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">c</span><span class="p">):</span>
+        <span class="c1"># Index of the vertex (a, b, c) of the grid (a connected axis wraps around)</span>
+        <span class="k">return</span> <span class="p">((</span><span class="n">c</span> <span class="o">%</span> <span class="n">n</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">*</span> <span class="n">n</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">b</span> <span class="o">%</span> <span class="n">n</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span> <span class="o">*</span> <span class="n">n</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">a</span> <span class="o">%</span> <span class="n">n</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="n">elements</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+        <span class="p">(</span>
+            <span class="n">vertex</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span><span class="p">),</span> <span class="n">vertex</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span><span class="p">),</span> <span class="n">vertex</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">k</span><span class="p">),</span> <span class="n">vertex</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">k</span><span class="p">),</span>
+            <span class="n">vertex</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">vertex</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">vertex</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">vertex</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="p">),</span>
+        <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Mesh</span><span class="p">(</span><span class="n">vertices</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">),</span> <span class="n">elements</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="s2">"hexahedron_8"</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># =============================================================================</span>
+<span class="c1"># Boxes</span>
+<span class="c1"># =============================================================================</span>
+<div class="viewcode-block" id="create_3d_hexahedron_8_box">
+<a class="viewcode-back" href="../../../api/geometry/create_3d_hexahedron_8_box.html#pysdic.create_3d_hexahedron_8_box">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_3d_hexahedron_8_box</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">frame</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">py3dframe</span><span class="o">.</span><span class="n">Frame</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">x_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">y_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">z_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">x_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">y_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">z_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_x</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_y</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_z</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Create a 3D ``hexahedron_8`` mesh of a box.</span>
+
+<span class="sd">    **Local frame.** The box is defined in the local frame ``frame`` (the canonical frame by</span>
+<span class="sd">    default): the vertex at :math:`(x, y, z)` has these coordinates in this frame, then the</span>
+<span class="sd">    vertices are expressed in the canonical frame.</span>
+
+<span class="sd">    **Grid.** The grid of vertices is given, for each axis, either by bounds and a number of</span>
+<span class="sd">    vertices (uniform grid), or by an array of coordinates.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        ``n_x``, ``n_y`` and ``n_z`` are numbers of **vertices**, not elements.</span>
+
+<span class="sd">    **Indexing.** The vertex at :math:`(x_{i_x}, y_{i_y}, z_{i_z})` is</span>
+<span class="sd">    ``mesh.coordinates[(i_z * n_y + i_y) * n_x + i_x]`` and the element between the vertices</span>
+<span class="sd">    :math:`(i_x, i_y, i_z)` and :math:`(i_x + 1, i_y + 1, i_z + 1)` is</span>
+<span class="sd">    ``mesh.elements[(i_z * (n_y - 1) + i_y) * (n_x - 1) + i_x]``.</span>
+
+<span class="sd">    **Orientation.** For increasing coordinates, the elements have a positive Jacobian.</span>
+
+<span class="sd">    .. seealso::</span>
+
+<span class="sd">        - :func:`pysdic.create_3d_tetrahedron_4_box` for a ``tetrahedron_4`` mesh.</span>
+<span class="sd">        - :func:`pysdic.create_grid_hexahedron_8_mesh` for the details of the grid.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    frame: Optional[:class:`py3dframe.Frame`], optional (default: ``None``)</span>
+<span class="sd">        The local frame of the box (see above). By default, the canonical frame. Requires the</span>
+<span class="sd">        optional package ``py3dframe``.</span>
+
+<span class="sd">    x_bounds, y_bounds, z_bounds: Optional[Tuple[Real, Real]], optional</span>
+<span class="sd">        The bounds of the uniform grid along :math:`x`, :math:`y` and :math:`z` (with</span>
+<span class="sd">        ``n_x``, ``n_y`` and ``n_z``).</span>
+
+<span class="sd">    x_array, y_array, z_array: Optional[ArrayLike], optional</span>
+<span class="sd">        The coordinates of the grid along :math:`x`, :math:`y` and :math:`z` (instead of the</span>
+<span class="sd">        bounds), with at least 2 values.</span>
+
+<span class="sd">    n_x, n_y, n_z: Optional[Integral], optional</span>
+<span class="sd">        The numbers of vertices along :math:`x`, :math:`y` and :math:`z` (:math:`\geq 2`).</span>
+<span class="sd">        Required with the bounds, checked against the arrays if given.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``hexahedron_8`` mesh, with :math:`n_x n_y n_z` vertices and</span>
+<span class="sd">        :math:`(n_x - 1)(n_y - 1)(n_z - 1)` elements.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        from pysdic import create_3d_hexahedron_8_box</span>
+
+<span class="sd">        mesh = create_3d_hexahedron_8_box(x_bounds=(0, 2), y_bounds=(0, 1), z_bounds=(0, 1), n_x=5, n_y=3, n_z=2)</span>
+<span class="sd">        print(mesh.n_vertices, mesh.n_elements)       # 30 8</span>
+<span class="sd">        print(mesh.compute_elements_volumes().sum())  # 2.0</span>
+
+<span class="sd">    """</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">_box_mesh</span><span class="p">(</span><span class="n">x_bounds</span><span class="p">,</span> <span class="n">y_bounds</span><span class="p">,</span> <span class="n">z_bounds</span><span class="p">,</span> <span class="n">x_array</span><span class="p">,</span> <span class="n">y_array</span><span class="p">,</span> <span class="n">z_array</span><span class="p">,</span> <span class="n">n_x</span><span class="p">,</span> <span class="n">n_y</span><span class="p">,</span> <span class="n">n_z</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_local_frame_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">frame</span><span class="p">,</span> <span class="s2">"create_3d_hexahedron_8_box"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="create_3d_tetrahedron_4_box">
+<a class="viewcode-back" href="../../../api/geometry/create_3d_tetrahedron_4_box.html#pysdic.create_3d_tetrahedron_4_box">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_3d_tetrahedron_4_box</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">frame</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">py3dframe</span><span class="o">.</span><span class="n">Frame</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">x_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">y_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">z_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">x_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">y_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">z_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_x</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_y</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_z</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Create a 3D ``tetrahedron_4`` mesh of a box.</span>
+
+<span class="sd">    The hexahedra of :func:`pysdic.create_3d_hexahedron_8_box` are split into six tetrahedra</span>
+<span class="sd">    each (see :func:`pysdic.hexahedron_8_to_tetrahedron_4`): the hexahedron :math:`h` gives</span>
+<span class="sd">    the tetrahedra :math:`6h` to :math:`6h + 5`. The vertices are the same.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        ``n_x``, ``n_y`` and ``n_z`` are numbers of **vertices**, not elements.</span>
+
+<span class="sd">    .. seealso::</span>
+
+<span class="sd">        - :func:`pysdic.create_3d_hexahedron_8_box` for the ``hexahedron_8`` mesh and the</span>
+<span class="sd">          details of the parameters.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    frame, x_bounds, y_bounds, z_bounds, x_array, y_array, z_array, n_x, n_y, n_z: optional</span>
+<span class="sd">        The local frame and the grid (see :func:`pysdic.create_3d_hexahedron_8_box`).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``tetrahedron_4`` mesh, with :math:`n_x n_y n_z` vertices and</span>
+<span class="sd">        :math:`6 (n_x - 1)(n_y - 1)(n_z - 1)` elements.</span>
+
+<span class="sd">    """</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">_box_mesh</span><span class="p">(</span><span class="n">x_bounds</span><span class="p">,</span> <span class="n">y_bounds</span><span class="p">,</span> <span class="n">z_bounds</span><span class="p">,</span> <span class="n">x_array</span><span class="p">,</span> <span class="n">y_array</span><span class="p">,</span> <span class="n">z_array</span><span class="p">,</span> <span class="n">n_x</span><span class="p">,</span> <span class="n">n_y</span><span class="p">,</span> <span class="n">n_z</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_local_frame_mesh</span><span class="p">(</span><span class="n">hexahedron_8_to_tetrahedron_4</span><span class="p">(</span><span class="n">mesh</span><span class="p">),</span> <span class="n">frame</span><span class="p">,</span> <span class="s2">"create_3d_tetrahedron_4_box"</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># =============================================================================</span>
+<span class="c1"># Thick cylinders</span>
+<span class="c1"># =============================================================================</span>
+<div class="viewcode-block" id="create_3d_hexahedron_8_cylindrical">
+<a class="viewcode-back" href="../../../api/geometry/create_3d_hexahedron_8_cylindrical.html#pysdic.create_3d_hexahedron_8_cylindrical">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_3d_hexahedron_8_cylindrical</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">frame</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">py3dframe</span><span class="o">.</span><span class="n">Frame</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">r_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">t_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">h_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">r_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">t_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">h_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_r</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_t</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_h</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">close</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Create a 3D ``hexahedron_8`` mesh of a thick cylinder (tube) or of a sector of it.</span>
+
+<span class="sd">    **Local frame.** The cylinder is defined in the local frame ``frame`` (the canonical</span>
+<span class="sd">    frame by default): its axis is the :math:`z`-axis, the height :math:`h` is measured along</span>
+<span class="sd">    it and the angle :math:`\theta` is measured from the :math:`x`-axis (towards the</span>
+<span class="sd">    :math:`y`-axis). The vertex at :math:`(r, \theta, h)` is</span>
+<span class="sd">    :math:`(r \cos\theta, r \sin\theta, h)` in this frame, then the vertices are expressed in</span>
+<span class="sd">    the canonical frame.</span>
+
+<span class="sd">    **Grid.** The radius :math:`r`, the angle :math:`\theta` and the height :math:`h` play the</span>
+<span class="sd">    roles of :math:`x`, :math:`y` and :math:`z` in :func:`pysdic.create_grid_hexahedron_8_mesh`.</span>
+<span class="sd">    The grid of vertices is given, for each axis, either by bounds and a number of vertices</span>
+<span class="sd">    (uniform grid), or by an array of coordinates. The radii must be strictly positive (the</span>
+<span class="sd">    elements on the axis would be degenerate). The angles can take any values, as long as</span>
+<span class="sd">    they span at most :math:`2\pi`. If ``close`` is True, the last and first angles are</span>
+<span class="sd">    connected by one more layer of elements, and the angles must span less than</span>
+<span class="sd">    :math:`2\pi`. For a uniform closed grid, use ``t_bounds=(-pi, pi - 2 * pi / n_t)``.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        ``n_r``, ``n_t`` and ``n_h`` are numbers of **vertices**, not elements.</span>
+
+<span class="sd">    **Indexing.** The vertex at :math:`(r_{i_r}, \theta_{i_t}, h_{i_h})` is</span>
+<span class="sd">    ``mesh.coordinates[(i_h * n_t + i_t) * n_r + i_r]`` and the element between the vertices</span>
+<span class="sd">    :math:`(i_r, i_t, i_h)` and :math:`(i_r + 1, i_t + 1, i_h + 1)` is</span>
+<span class="sd">    ``mesh.elements[(i_h * n_{qt} + i_t) * (n_r - 1) + i_r]``, with :math:`n_{qt} = n_t - 1`</span>
+<span class="sd">    (:math:`n_t` if ``close`` is True: the closing layer is :math:`i_t = n_t - 1`).</span>
+
+<span class="sd">    **Orientation.** For increasing radii, angles and heights, the elements have a positive</span>
+<span class="sd">    Jacobian.</span>
+
+<span class="sd">    .. seealso::</span>
+
+<span class="sd">        - :func:`pysdic.create_3d_tetrahedron_4_cylindrical` for a ``tetrahedron_4`` mesh.</span>
+<span class="sd">        - :func:`pysdic.create_grid_hexahedron_8_mesh` for the details of the grid.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    frame: Optional[:class:`py3dframe.Frame`], optional (default: ``None``)</span>
+<span class="sd">        The local frame of the cylinder (see above). By default, the canonical frame.</span>
+<span class="sd">        Requires the optional package ``py3dframe``.</span>
+
+<span class="sd">    r_bounds, t_bounds, h_bounds: Optional[Tuple[Real, Real]], optional</span>
+<span class="sd">        The bounds of the uniform grid along :math:`r`, :math:`\theta` and :math:`h` (with</span>
+<span class="sd">        ``n_r``, ``n_t`` and ``n_h``).</span>
+
+<span class="sd">    r_array, t_array, h_array: Optional[ArrayLike], optional</span>
+<span class="sd">        The coordinates of the grid along :math:`r`, :math:`\theta` and :math:`h` (instead of</span>
+<span class="sd">        the bounds), with at least 2 values.</span>
+
+<span class="sd">    n_r, n_t, n_h: Optional[Integral], optional</span>
+<span class="sd">        The numbers of vertices along :math:`r`, :math:`\theta` and :math:`h`</span>
+<span class="sd">        (:math:`\geq 2`). Required with the bounds, checked against the arrays if given.</span>
+
+<span class="sd">    close: bool, optional (default: ``False``)</span>
+<span class="sd">        If True, the mesh is closed along :math:`\theta`.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``hexahedron_8`` mesh, with :math:`n_r n_t n_h` vertices.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    ValueError</span>
+<span class="sd">        If a radius is not strictly positive, or if an input has a wrong value.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    A closed tube of radii 1 and 2 and height 1.</span>
+
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        import numpy</span>
+<span class="sd">        from pysdic import create_3d_hexahedron_8_cylindrical</span>
+
+<span class="sd">        n_t = 36</span>
+<span class="sd">        mesh = create_3d_hexahedron_8_cylindrical(</span>
+<span class="sd">            r_bounds=(1, 2), n_r=3, t_bounds=(-numpy.pi, numpy.pi - 2 * numpy.pi / n_t), n_t=n_t,</span>
+<span class="sd">            h_bounds=(0, 1), n_h=2, close=True,</span>
+<span class="sd">        )</span>
+<span class="sd">        print(mesh.n_vertices, mesh.n_elements)  # 216 72</span>
+
+<span class="sd">    """</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">_cylindrical_mesh</span><span class="p">(</span><span class="n">r_bounds</span><span class="p">,</span> <span class="n">t_bounds</span><span class="p">,</span> <span class="n">h_bounds</span><span class="p">,</span> <span class="n">r_array</span><span class="p">,</span> <span class="n">t_array</span><span class="p">,</span> <span class="n">h_array</span><span class="p">,</span> <span class="n">n_r</span><span class="p">,</span> <span class="n">n_t</span><span class="p">,</span> <span class="n">n_h</span><span class="p">,</span> <span class="n">close</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_local_frame_mesh</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">frame</span><span class="p">,</span> <span class="s2">"create_3d_hexahedron_8_cylindrical"</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="create_3d_tetrahedron_4_cylindrical">
+<a class="viewcode-back" href="../../../api/geometry/create_3d_tetrahedron_4_cylindrical.html#pysdic.create_3d_tetrahedron_4_cylindrical">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_3d_tetrahedron_4_cylindrical</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">frame</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">py3dframe</span><span class="o">.</span><span class="n">Frame</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">r_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">t_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">h_bounds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="n">Real</span><span class="p">,</span> <span class="n">Real</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">r_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">t_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">h_array</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ArrayLike</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_r</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_t</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_h</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Integral</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">close</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Create a 3D ``tetrahedron_4`` mesh of a thick cylinder (tube) or of a sector of it.</span>
+
+<span class="sd">    The hexahedra of :func:`pysdic.create_3d_hexahedron_8_cylindrical` are split into six</span>
+<span class="sd">    tetrahedra each (see :func:`pysdic.hexahedron_8_to_tetrahedron_4`): the hexahedron</span>
+<span class="sd">    :math:`h` gives the tetrahedra :math:`6h` to :math:`6h + 5`. The vertices are the same.</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        ``n_r``, ``n_t`` and ``n_h`` are numbers of **vertices**, not elements.</span>
+
+<span class="sd">    .. seealso::</span>
+
+<span class="sd">        - :func:`pysdic.create_3d_hexahedron_8_cylindrical` for the ``hexahedron_8`` mesh and</span>
+<span class="sd">          the details of the parameters.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    frame, r_bounds, t_bounds, h_bounds, r_array, t_array, h_array, n_r, n_t, n_h, close: optional</span>
+<span class="sd">        The local frame, the grid and the closure (see</span>
+<span class="sd">        :func:`pysdic.create_3d_hexahedron_8_cylindrical`).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``tetrahedron_4`` mesh, with :math:`n_r n_t n_h` vertices.</span>
+
+<span class="sd">    """</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">_cylindrical_mesh</span><span class="p">(</span><span class="n">r_bounds</span><span class="p">,</span> <span class="n">t_bounds</span><span class="p">,</span> <span class="n">h_bounds</span><span class="p">,</span> <span class="n">r_array</span><span class="p">,</span> <span class="n">t_array</span><span class="p">,</span> <span class="n">h_array</span><span class="p">,</span> <span class="n">n_r</span><span class="p">,</span> <span class="n">n_t</span><span class="p">,</span> <span class="n">n_h</span><span class="p">,</span> <span class="n">close</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_local_frame_mesh</span><span class="p">(</span><span class="n">hexahedron_8_to_tetrahedron_4</span><span class="p">(</span><span class="n">mesh</span><span class="p">),</span> <span class="n">frame</span><span class="p">,</span> <span class="s2">"create_3d_tetrahedron_4_cylindrical"</span><span class="p">)</span></div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026-2026, Artezaru.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.24.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

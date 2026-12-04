@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.integration_points &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.integration_points &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -378,6 +378,7 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">_validate_bool</span><span class="p">,</span>
+    <span class="n">_validate_choice</span><span class="p">,</span>
     <span class="n">_validate_integer</span><span class="p">,</span>
     <span class="n">_as_array</span><span class="p">,</span>
     <span class="n">_as_integer_array</span><span class="p">,</span>
@@ -386,6 +387,7 @@
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..fem._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_element_type</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..fem.gauss_points</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_gauss_points</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..fem.grid_points</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_grid_points</span>
 
 
 <div class="viewcode-block" id="IntegrationPoints">
@@ -425,7 +427,8 @@
 <span class="sd">    .. important::</span>
 
 <span class="sd">        The properties are stored in a :class:`pysdic.core.property_container.PropertyContainer` with</span>
-<span class="sd">        ``force_2d=True``, i.e. with shape :math:`(N_p, P)`. A container given by the</span>
+<span class="sd">        ``force_2d=True``, i.e. as 2D arrays of shape :math:`(N_p, P)`: a 1D array of shape</span>
+<span class="sd">        :math:`(N_p,)` is stored (and read back) with shape :math:`(N_p, 1)`. A container given by the</span>
 <span class="sd">        user with other settings is accepted, but some operations may behave</span>
 <span class="sd">        unexpectedly.</span>
 
@@ -969,6 +972,81 @@
             <span class="n">element_indices</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_elements</span><span class="p">),</span> <span class="n">n_gauss</span><span class="p">),</span>
             <span class="n">weights</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">gauss_weights</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">),</span>
             <span class="n">n_topological_dimensions</span><span class="o">=</span><span class="n">gauss_points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="IntegrationPoints.from_grid">
+<a class="viewcode-back" href="../../../api/geometry/_generated/pysdic.IntegrationPoints.from_grid.html#pysdic.IntegrationPoints.from_grid">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_grid</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">element_type</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">:</span> <span class="n">Integral</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="n">Integral</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">weights</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"area"</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">IntegrationPoints</span><span class="p">:</span>
+<span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">        Create a regular grid of :math:`n^K` points in each element of a mesh.</span>
+
+<span class="sd">        The grid points of the element type (see :func:`pysdic.fem.get_grid_points`: each edge</span>
+<span class="sd">        of the reference element is divided into :math:`n` segments, and a point is placed at</span>
+<span class="sd">        the center of each cell) are repeated for each element. The points are sorted by</span>
+<span class="sd">        element: the points :math:`e n^K` to :math:`(e + 1) n^K - 1` belong to the element</span>
+<span class="sd">        :math:`e`. The weight of each point is:</span>
+
+<span class="sd">        - ``weights="area"`` (default): the measure of its cell in the reference element</span>
+<span class="sd">          (midpoint rule), so that the weights of an element sum to the measure of the</span>
+<span class="sd">          reference element, as the Gauss weights;</span>
+<span class="sd">        - ``weights="unit"``: :math:`1.0`, each point counts the same in the sums over the</span>
+<span class="sd">          points (e.g. a correlation over the pixels).</span>
+
+<span class="sd">        .. seealso::</span>
+
+<span class="sd">            - :meth:`from_gauss_points` for the Gauss quadrature points.</span>
+<span class="sd">            - :meth:`filter_elements` (``renumber=False``) to keep the points of some</span>
+<span class="sd">              elements only.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        element_type: str</span>
+<span class="sd">            The type of the elements (case insensitive, see</span>
+<span class="sd">            :class:`pysdic.Connectivity`).</span>
+
+<span class="sd">        n_elements: Integral</span>
+<span class="sd">            The number of elements :math:`N_e` of the mesh (non-negative).</span>
+
+<span class="sd">        n: Integral</span>
+<span class="sd">            The number of subdivisions of each edge of the reference element</span>
+<span class="sd">            (:math:`n \geq 1`): :math:`n^2` points per element for a surface element.</span>
+
+<span class="sd">        weights: str, optional (default: ``"area"``)</span>
+<span class="sd">            ``"area"`` for the measure of the cell of each point, ``"unit"`` for :math:`1.0`.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        :class:`pysdic.IntegrationPoints`</span>
+<span class="sd">            :math:`N_p = N_e n^K` integration points, all located.</span>
+
+<span class="sd">        Examples</span>
+<span class="sd">        --------</span>
+<span class="sd">        .. code-block:: python</span>
+<span class="sd">            :linenos:</span>
+
+<span class="sd">            from pysdic import IntegrationPoints</span>
+
+<span class="sd">            integration_points = IntegrationPoints.from_grid("quadrangle_4", mesh.n_elements, 6)  # 36 points per element</span>
+
+<span class="sd">            # Only in some elements (e.g. a boolean mask of the elements to keep)</span>
+<span class="sd">            integration_points = integration_points.filter_elements(mask, renumber=False)</span>
+
+<span class="sd">        """</span>
+        <span class="n">element_type</span> <span class="o">=</span> <span class="n">_validate_element_type</span><span class="p">(</span><span class="n">element_type</span><span class="p">)</span>
+        <span class="n">n_elements</span> <span class="o">=</span> <span class="n">_validate_integer</span><span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="s2">"n_elements"</span><span class="p">,</span> <span class="n">min_value</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">_validate_choice</span><span class="p">(</span><span class="n">weights</span><span class="p">,</span> <span class="s2">"weights"</span><span class="p">,</span> <span class="p">(</span><span class="s2">"area"</span><span class="p">,</span> <span class="s2">"unit"</span><span class="p">))</span>
+
+        <span class="n">grid_points</span><span class="p">,</span> <span class="n">grid_weights</span> <span class="o">=</span> <span class="n">get_grid_points</span><span class="p">(</span><span class="n">element_type</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">return_weights</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">n_grid</span> <span class="o">=</span> <span class="n">grid_points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span>
+            <span class="n">natural_coordinates</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">grid_points</span><span class="p">,</span> <span class="p">(</span><span class="n">n_elements</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
+            <span class="n">element_indices</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n_elements</span><span class="p">),</span> <span class="n">n_grid</span><span class="p">),</span>
+            <span class="n">weights</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">grid_weights</span><span class="p">,</span> <span class="n">n_elements</span><span class="p">)</span> <span class="k">if</span> <span class="n">weights</span> <span class="o">==</span> <span class="s2">"area"</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">n_topological_dimensions</span><span class="o">=</span><span class="n">grid_points</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
         <span class="p">)</span></div>
 
 

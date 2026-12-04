@@ -6,7 +6,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>pysdic.geometry.mesh_conversion &#8212; pysdic 3.0.0 documentation</title>
+    <title>pysdic.geometry.mesh_conversion &#8212; pysdic 4.0.0 documentation</title>
   
   
   
@@ -42,7 +42,7 @@
   <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=75c7c72ae941e8b558d8" />
 <link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=75c7c72ae941e8b558d8" />
 
-    <script src="../../../_static/documentation_options.js?v=acc74ff5"></script>
+    <script src="../../../_static/documentation_options.js?v=3304f9e4"></script>
     <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/clipboard.min.js?v=a7894cd8"></script>
@@ -124,7 +124,7 @@
   
   
   
-    <p class="title logo__title">pysdic 3.0.0 documentation</p>
+    <p class="title logo__title">pysdic 4.0.0 documentation</p>
   
 </a></div>
     
@@ -368,6 +368,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._validation</span><span class="w"> </span><span class="kn">import</span> <span class="n">_validate_bool</span><span class="p">,</span> <span class="n">_validate_choice</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..fem.element_types</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_element_type_properties</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mesh</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.connectivity</span><span class="w"> </span><span class="kn">import</span> <span class="n">Connectivity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.point_cloud</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointCloud</span>
@@ -379,12 +380,10 @@
     <span class="s2">"second"</span><span class="p">:</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)),</span>  <span class="c1"># diagonal v1 - v3</span>
 <span class="p">}</span>
 
-<span class="c1"># Local edges (corner a, corner b) of the linear elements, in the order of their mid-edge</span>
-<span class="c1"># nodes in the quadratic elements (triangle_6: 3, 4, 5 / quadrangle_8: 4, 5, 6, 7)</span>
-<span class="n">_LINEAR_EDGES</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"triangle_3"</span><span class="p">:</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span>
-    <span class="s2">"quadrangle_4"</span><span class="p">:</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span>
-<span class="p">}</span>
+<span class="c1"># Vertices (v0, ..., v7) of a hexahedron used by its six tetrahedra (Kuhn subdivision along the</span>
+<span class="c1"># diagonal v0 - v6, positive volume). The subdivision is conforming between hexahedra whose local</span>
+<span class="c1"># numbering is a translation of each other, as in a structured grid.</span>
+<span class="n">_HEXAHEDRON_SPLIT</span> <span class="o">=</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">6</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="mi">7</span><span class="p">))</span>
 
 
 <span class="c1"># =============================================================================</span>
@@ -397,23 +396,33 @@
     <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
-    <span class="c1"># Quadratic mesh with one new vertex at the middle of each edge (shared by the elements of the edge)</span>
+    <span class="c1"># Quadratic mesh with one new vertex at the middle of each edge (shared by the elements of the edge).</span>
+    <span class="c1"># The edges (corner a, middle node, corner b) of the quadratic type give the corners of each edge and</span>
+    <span class="c1"># the local index of its middle node.</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must be a Mesh. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span> <span class="o">!=</span> <span class="n">linear_type</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must have the element type </span><span class="si">{</span><span class="n">linear_type</span><span class="si">!r}</span><span class="s2">. Got </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
     <span class="n">propagate_vertex_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="s2">"propagate_vertex_properties"</span><span class="p">)</span>
     <span class="n">propagate_element_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_element_properties</span><span class="p">,</span> <span class="s2">"propagate_element_properties"</span><span class="p">)</span>
-    <span class="n">N_v</span><span class="p">,</span> <span class="n">N_e</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_vertices</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span>
-    <span class="n">local_edges</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">_LINEAR_EDGES</span><span class="p">[</span><span class="n">linear_type</span><span class="p">])</span>  <span class="c1"># (N_c, 2)</span>
-    <span class="n">N_c</span> <span class="o">=</span> <span class="n">local_edges</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">N_v</span><span class="p">,</span> <span class="n">N_e</span><span class="p">,</span> <span class="n">N_lin</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_vertices</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_vertices_per_element</span>
+    <span class="n">quadratic_edges</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">quadratic_type</span><span class="p">)[</span><span class="s2">"edges"</span><span class="p">])</span>  <span class="c1"># (N_c, 3)</span>
+    <span class="n">corners</span><span class="p">,</span> <span class="n">middles</span> <span class="o">=</span> <span class="n">quadratic_edges</span><span class="p">[:,</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">]],</span> <span class="n">quadratic_edges</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span>  <span class="c1"># (N_c, 2), (N_c,)</span>
+    <span class="n">N_quad</span> <span class="o">=</span> <span class="n">get_element_type_properties</span><span class="p">(</span><span class="n">quadratic_type</span><span class="p">)[</span><span class="s2">"expected_N_vpe"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">N_lin</span> <span class="o">+</span> <span class="n">middles</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">N_quad</span> <span class="ow">or</span> <span class="n">numpy</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">corners</span> <span class="o">&gt;=</span> <span class="n">N_lin</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"[INTERNAL] The nodes of '</span><span class="si">{</span><span class="n">quadratic_type</span><span class="si">}</span><span class="s2">' are not the corners of '</span><span class="si">{</span><span class="n">linear_type</span><span class="si">}</span><span class="s2">' and one "</span>
+            <span class="sa">f</span><span class="s2">"middle node per edge."</span>
+        <span class="p">)</span>
 
     <span class="c1"># Edges of the elements (N_e, N_c, 2) and unique edges (N_m, 2), sorted by their vertices</span>
-    <span class="n">element_edges</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">[:,</span> <span class="n">local_edges</span><span class="p">]</span>
+    <span class="n">element_edges</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">[:,</span> <span class="n">corners</span><span class="p">]</span>
     <span class="n">edges</span><span class="p">,</span> <span class="n">edge_indices</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span>
         <span class="n">numpy</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">element_edges</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">return_inverse</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)</span>
-    <span class="n">elements</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">mesh</span><span class="o">.</span><span class="n">elements</span><span class="p">,</span> <span class="n">N_v</span> <span class="o">+</span> <span class="n">edge_indices</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="n">N_c</span><span class="p">))),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">elements</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="n">N_quad</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">elements</span><span class="p">[:,</span> <span class="p">:</span><span class="n">N_lin</span><span class="p">]</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">elements</span>
+    <span class="n">elements</span><span class="p">[:,</span> <span class="n">middles</span><span class="p">]</span> <span class="o">=</span> <span class="n">N_v</span> <span class="o">+</span> <span class="n">edge_indices</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
 
     <span class="c1"># Mid-edge vertices at the middle of the straight edges, with the mean of the vertex properties</span>
     <span class="n">coordinates</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">mesh</span><span class="o">.</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">mesh</span><span class="o">.</span><span class="n">coordinates</span><span class="p">[</span><span class="n">edges</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
@@ -436,12 +445,15 @@
         <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">copy</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-    <span class="c1"># UV map (always converted): interpolated at the mid-edge nodes in each element (the seams are respected)</span>
+    <span class="c1"># UV map (surface meshes, always converted): interpolated at the mid-edge nodes in each element (the</span>
+    <span class="c1"># seams are respected)</span>
     <span class="n">uvmap</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">uv</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (N_e, N_c, 2): (u, v) of the corners</span>
-        <span class="n">mid_uv</span> <span class="o">=</span> <span class="n">uv</span><span class="p">[:,</span> <span class="n">local_edges</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>  <span class="c1"># (N_e, N_c, 2)</span>
-        <span class="n">uvmap</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">uv</span><span class="p">,</span> <span class="n">mid_uv</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">uv</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">_uvmap</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="n">N_lin</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>  <span class="c1"># (u, v) of the corners</span>
+        <span class="n">quadratic_uv</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="n">N_quad</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">quadratic_uv</span><span class="p">[:,</span> <span class="p">:</span><span class="n">N_lin</span><span class="p">]</span> <span class="o">=</span> <span class="n">uv</span>
+        <span class="n">quadratic_uv</span><span class="p">[:,</span> <span class="n">middles</span><span class="p">]</span> <span class="o">=</span> <span class="n">uv</span><span class="p">[:,</span> <span class="n">corners</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+        <span class="n">uvmap</span> <span class="o">=</span> <span class="n">quadratic_uv</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="n">N_e</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">))</span>
 
     <span class="n">vertices</span> <span class="o">=</span> <span class="n">PointCloud</span><span class="p">(</span><span class="n">coordinates</span><span class="p">,</span> <span class="n">n_dimensions</span><span class="o">=</span><span class="n">mesh</span><span class="o">.</span><span class="n">n_dimensions</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">vertex_properties</span><span class="p">)</span>
     <span class="n">connectivity</span> <span class="o">=</span> <span class="n">Connectivity</span><span class="p">(</span><span class="n">elements</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">element_properties</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="n">quadratic_type</span><span class="p">)</span>
@@ -529,12 +541,14 @@
         <span class="n">use_first</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">N_e</span><span class="p">,</span> <span class="n">diagonal</span> <span class="o">==</span> <span class="s2">"first"</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">diagonal</span> <span class="o">==</span> <span class="s2">"alternate"</span><span class="p">:</span>
         <span class="n">use_first</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">N_e</span><span class="p">)</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">0</span>
-    <span class="k">else</span><span class="p">:</span>
+    <span class="k">elif</span> <span class="n">diagonal</span> <span class="o">==</span> <span class="s2">"random"</span><span class="p">:</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">seed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="p">(</span><span class="n">Integral</span><span class="p">,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">))):</span>
             <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Input 'seed' must be None, an integer or a numpy.random.Generator. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
             <span class="p">)</span>
         <span class="n">use_first</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">N_e</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[INTERNAL] Unknown diagonal </span><span class="si">{</span><span class="n">diagonal</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
 
     <span class="c1"># Local indices (0..3) of the vertices of the two triangles of each quadrangle: (N_e, 2, 3)</span>
     <span class="n">local</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
@@ -562,6 +576,83 @@
     <span class="n">vertices</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">copy_properties</span><span class="o">=</span><span class="n">propagate_vertex_properties</span><span class="p">)</span>
     <span class="n">connectivity</span> <span class="o">=</span> <span class="n">Connectivity</span><span class="p">(</span><span class="n">triangles</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">element_properties</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="s2">"triangle_3"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Mesh</span><span class="o">.</span><span class="n">_from_owned</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">connectivity</span><span class="p">,</span> <span class="n">uvmap</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="hexahedron_8_to_tetrahedron_4">
+<a class="viewcode-back" href="../../../api/geometry/hexahedron_8_to_tetrahedron_4.html#pysdic.hexahedron_8_to_tetrahedron_4">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">hexahedron_8_to_tetrahedron_4</span><span class="p">(</span>
+    <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Convert a ``hexahedron_8`` mesh to a ``tetrahedron_4`` mesh by splitting each</span>
+<span class="sd">    hexahedron into six tetrahedra.</span>
+
+<span class="sd">    The hexahedron :math:`h` with vertices :math:`(v_0, \dots, v_7)` gives the tetrahedra</span>
+<span class="sd">    :math:`6h` to :math:`6h + 5` around its diagonal :math:`v_0 - v_6` (Kuhn subdivision):</span>
+<span class="sd">    :math:`(v_0, v_1, v_2, v_6)`, :math:`(v_0, v_1, v_6, v_5)`, :math:`(v_0, v_3, v_6, v_2)`,</span>
+<span class="sd">    :math:`(v_0, v_3, v_7, v_6)`, :math:`(v_0, v_4, v_5, v_6)` and :math:`(v_0, v_4, v_6, v_7)`.</span>
+<span class="sd">    The tetrahedra have the orientation of the hexahedra (positive volume for a hexahedron</span>
+<span class="sd">    with a positive Jacobian). The vertices are unchanged (same order).</span>
+
+<span class="sd">    .. important::</span>
+
+<span class="sd">        The mesh stays conforming (the faces shared by two hexahedra are split along the</span>
+<span class="sd">        same diagonal) if the local numbering of the neighboring hexahedra is a translation</span>
+<span class="sd">        of each other, as in the meshes of :func:`pysdic.create_grid_hexahedron_8_mesh`.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mesh: :class:`pysdic.Mesh`</span>
+<span class="sd">        A mesh with element type ``"hexahedron_8"``.</span>
+
+<span class="sd">    propagate_vertex_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the vertex properties are copied to the tetrahedron mesh.</span>
+
+<span class="sd">    propagate_element_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the element properties are copied to the six tetrahedra of each</span>
+<span class="sd">        hexahedron.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``tetrahedron_4`` mesh, with :math:`6 N_e` elements.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        from pysdic import create_3d_hexahedron_8_box, hexahedron_8_to_tetrahedron_4</span>
+
+<span class="sd">        mesh = create_3d_hexahedron_8_box(x_bounds=(0, 1), y_bounds=(0, 1), z_bounds=(0, 1), n_x=2, n_y=2, n_z=2)</span>
+<span class="sd">        tetrahedron_mesh = hexahedron_8_to_tetrahedron_4(mesh)</span>
+<span class="sd">        print(tetrahedron_mesh.n_elements, round(tetrahedron_mesh.compute_elements_volumes().sum(), 6))  # 6 1.0</span>
+
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">Mesh</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Input 'mesh' must be a Mesh. Got type </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">mesh</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span> <span class="o">!=</span> <span class="s2">"hexahedron_8"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Input 'mesh' must have the element type 'hexahedron_8'. Got </span><span class="si">{</span><span class="n">mesh</span><span class="o">.</span><span class="n">element_type</span><span class="si">!r}</span><span class="s2">."</span>
+        <span class="p">)</span>
+    <span class="n">propagate_vertex_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="s2">"propagate_vertex_properties"</span><span class="p">)</span>
+    <span class="n">propagate_element_properties</span> <span class="o">=</span> <span class="n">_validate_bool</span><span class="p">(</span><span class="n">propagate_element_properties</span><span class="p">,</span> <span class="s2">"propagate_element_properties"</span><span class="p">)</span>
+    <span class="n">N_e</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">n_elements</span>
+
+    <span class="n">tetrahedra</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="o">.</span><span class="n">_elements</span><span class="p">[:,</span> <span class="n">numpy</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">_HEXAHEDRON_SPLIT</span><span class="p">)]</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="mi">6</span> <span class="o">*</span> <span class="n">N_e</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+    <span class="n">element_properties</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">propagate_element_properties</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">mesh</span><span class="o">.</span><span class="n">connectivity</span><span class="o">.</span><span class="n">properties</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">element_properties</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="n">vertices</span> <span class="o">=</span> <span class="n">mesh</span><span class="o">.</span><span class="n">vertices</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">copy_properties</span><span class="o">=</span><span class="n">propagate_vertex_properties</span><span class="p">)</span>
+    <span class="n">connectivity</span> <span class="o">=</span> <span class="n">Connectivity</span><span class="p">(</span><span class="n">tetrahedra</span><span class="p">,</span> <span class="n">properties</span><span class="o">=</span><span class="n">element_properties</span><span class="p">,</span> <span class="n">element_type</span><span class="o">=</span><span class="s2">"tetrahedron_4"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Mesh</span><span class="o">.</span><span class="n">_from_owned</span><span class="p">(</span><span class="n">vertices</span><span class="p">,</span> <span class="n">connectivity</span><span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="triangle_3_to_triangle_6">
@@ -715,6 +806,127 @@
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">_add_mid_edge_nodes</span><span class="p">(</span>
         <span class="n">mesh</span><span class="p">,</span> <span class="s2">"quadrangle_4"</span><span class="p">,</span> <span class="s2">"quadrangle_8"</span><span class="p">,</span> <span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="n">propagate_element_properties</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="tetrahedron_4_to_tetrahedron_10">
+<a class="viewcode-back" href="../../../api/geometry/tetrahedron_4_to_tetrahedron_10.html#pysdic.tetrahedron_4_to_tetrahedron_10">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tetrahedron_4_to_tetrahedron_10</span><span class="p">(</span>
+    <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Convert a ``tetrahedron_4`` mesh to a ``tetrahedron_10`` mesh by adding a vertex at the</span>
+<span class="sd">    middle of each edge.</span>
+
+<span class="sd">    The tetrahedron :math:`(v_0, v_1, v_2, v_3)` gives the element</span>
+<span class="sd">    :math:`(v_0, v_1, v_2, v_3, m_{01}, m_{12}, m_{20}, m_{03}, m_{13}, m_{23})`, where</span>
+<span class="sd">    :math:`m_{ab}` is the mid-edge vertex of the edge :math:`v_a - v_b` (VTK order). The</span>
+<span class="sd">    mid-edge vertices are added as in :func:`pysdic.triangle_3_to_triangle_6` (shared by the</span>
+<span class="sd">    elements of their edge, at the middle of the straight edges, after the original</span>
+<span class="sd">    vertices).</span>
+
+<span class="sd">    .. warning::</span>
+
+<span class="sd">        With ``propagate_vertex_properties=True``, all the vertex properties must be</span>
+<span class="sd">        floating point properties (see :func:`pysdic.triangle_3_to_triangle_6`).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mesh: :class:`pysdic.Mesh`</span>
+<span class="sd">        A mesh with element type ``"tetrahedron_4"``.</span>
+
+<span class="sd">    propagate_vertex_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the vertex properties are copied to the original vertices and interpolated</span>
+<span class="sd">        (mean of the two vertices of the edge) at the mid-edge vertices.</span>
+
+<span class="sd">    propagate_element_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the element properties are copied (same elements).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``tetrahedron_10`` mesh, with the same :math:`N_e` elements and</span>
+<span class="sd">        :math:`N_v + N_{edges}` vertices.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        from pysdic import Mesh, tetrahedron_4_to_tetrahedron_10</span>
+
+<span class="sd">        mesh = Mesh([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], [[0, 1, 2, 3]], element_type="tetrahedron_4")</span>
+<span class="sd">        quadratic_mesh = tetrahedron_4_to_tetrahedron_10(mesh)</span>
+<span class="sd">        print(quadratic_mesh.n_vertices)  # 10: 4 corners and 6 edges</span>
+
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_add_mid_edge_nodes</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="p">,</span> <span class="s2">"tetrahedron_4"</span><span class="p">,</span> <span class="s2">"tetrahedron_10"</span><span class="p">,</span> <span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="n">propagate_element_properties</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="hexahedron_8_to_hexahedron_20">
+<a class="viewcode-back" href="../../../api/geometry/hexahedron_8_to_hexahedron_20.html#pysdic.hexahedron_8_to_hexahedron_20">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">hexahedron_8_to_hexahedron_20</span><span class="p">(</span>
+    <span class="n">mesh</span><span class="p">:</span> <span class="n">Mesh</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">propagate_vertex_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">propagate_element_properties</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mesh</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""</span>
+<span class="sd">    Convert a ``hexahedron_8`` mesh to a serendipity ``hexahedron_20`` mesh by adding a</span>
+<span class="sd">    vertex at the middle of each edge.</span>
+
+<span class="sd">    The hexahedron :math:`(v_0, \dots, v_7)` gives the element with the 8 corners followed by</span>
+<span class="sd">    the 12 mid-edge vertices of the edges :math:`v_0 - v_1`, :math:`v_1 - v_2`,</span>
+<span class="sd">    :math:`v_2 - v_3`, :math:`v_3 - v_0` (bottom face), :math:`v_4 - v_5`, :math:`v_5 - v_6`,</span>
+<span class="sd">    :math:`v_6 - v_7`, :math:`v_7 - v_4` (top face), :math:`v_0 - v_4`, :math:`v_1 - v_5`,</span>
+<span class="sd">    :math:`v_2 - v_6` and :math:`v_3 - v_7` (VTK order). The mid-edge vertices are added as in</span>
+<span class="sd">    :func:`pysdic.quadrangle_4_to_quadrangle_8` (shared by the elements of their edge, at the</span>
+<span class="sd">    middle of the straight edges, after the original vertices).</span>
+
+<span class="sd">    .. warning::</span>
+
+<span class="sd">        With ``propagate_vertex_properties=True``, all the vertex properties must be</span>
+<span class="sd">        floating point properties (see :func:`pysdic.quadrangle_4_to_quadrangle_8`).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    mesh: :class:`pysdic.Mesh`</span>
+<span class="sd">        A mesh with element type ``"hexahedron_8"``.</span>
+
+<span class="sd">    propagate_vertex_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the vertex properties are copied to the original vertices and interpolated</span>
+<span class="sd">        (mean of the two vertices of the edge) at the mid-edge vertices.</span>
+
+<span class="sd">    propagate_element_properties: bool, optional (default: ``True``)</span>
+<span class="sd">        If True, the element properties are copied (same elements).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    :class:`pysdic.Mesh`</span>
+<span class="sd">        The ``hexahedron_20`` mesh, with the same :math:`N_e` elements and</span>
+<span class="sd">        :math:`N_v + N_{edges}` vertices.</span>
+
+<span class="sd">    Examples</span>
+<span class="sd">    --------</span>
+<span class="sd">    .. code-block:: python</span>
+<span class="sd">        :linenos:</span>
+
+<span class="sd">        from pysdic import create_3d_hexahedron_8_box, hexahedron_8_to_hexahedron_20</span>
+
+<span class="sd">        mesh = create_3d_hexahedron_8_box(x_bounds=(0, 1), y_bounds=(0, 1), z_bounds=(0, 1), n_x=2, n_y=2, n_z=2)</span>
+<span class="sd">        quadratic_mesh = hexahedron_8_to_hexahedron_20(mesh)</span>
+<span class="sd">        print(quadratic_mesh.n_vertices)  # 20: 8 corners and 12 edges</span>
+
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">_add_mid_edge_nodes</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="p">,</span> <span class="s2">"hexahedron_8"</span><span class="p">,</span> <span class="s2">"hexahedron_20"</span><span class="p">,</span> <span class="n">propagate_vertex_properties</span><span class="p">,</span> <span class="n">propagate_element_properties</span>
     <span class="p">)</span></div>
 
 </pre></div>

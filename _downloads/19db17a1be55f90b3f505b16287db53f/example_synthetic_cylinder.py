@@ -119,7 +119,7 @@ displacements = [U * radial_direction for U in displacement_levels]
 
 
 def acquire(camera: Camera, displacement: numpy.ndarray, seed: int) -> View:
-    rendered = generate_synthetic_image(camera, mesh, texture, displacement=displacement, n_samples=3)  # (H, W, 1)
+    rendered = generate_synthetic_image(mesh, camera, texture, displacement=displacement, n_samples=3)  # (H, W, 1)
     data = quantize_image(add_gaussian_noise(rendered[..., 0], std=1.0, seed=seed), bit_depth=8)
     roi = compute_projected_roi(mesh, camera, warp_by=displacement, margin=5)
     return View(camera, Image.from_array(data, roi=roi))
